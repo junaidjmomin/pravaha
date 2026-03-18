@@ -1,0 +1,705 @@
+from datetime import datetime, timedelta
+from typing import Any, Dict, List, Optional
+import os
+import uuid
+
+from dotenv import load_dotenv
+from pymongo import MongoClient
+
+
+load_dotenv()
+
+
+class Database:
+    def __init__(self, db_name: str):
+        self.client = MongoClient(os.environ["CONNECTION_STRING"])
+        self.db = self.client[db_name]
+
+        self.chats = self.db["chats"]
+        self.endpoints = self.db["endpoints"]
+        self.legacy_proposals = self.db["proposal"]
+        self.proposals_col = self.db["proposals"]
+        self.calls_col = self.db["calls"]
+        self.sync_log = self.db["sync_log"]
+        self.onboarding = self.db["onboarding"]
+        self.agent_actions = self.db["agent_actions"]
+        self.automations = self.db["automations"]
+        self.automation_runs = self.db["automation_runs"]
+        self.proposal_revision_suggestions = self.db["proposal_revision_suggestions"]
+        self.daily_briefs = self.db["daily_briefs"]
+        self.next_best_actions = self.db["next_best_actions"]
+
+    def _now(self) -> datetime:
+        return datetime.utcnow()
+
+    def _clean_doc(self, doc: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        if not doc:
+            return None
+        return {key: value for key, value in doc.items() if key != "_id"}
+
+    def _parse_dt(self, value: Any) -> Optional[datetime]:
+        if isinstance(value, datetime):
+            return value
+        return None
+
+    def _question_count(self, messages: List[Dict[str, Any]]) -> int:
+        return len([message for message in messages if message.get("role") == "user"])
+
+    def _buyer_session_summary(self, session: Dict[str, Any]) -> Dict[str, Any]:
+        messages = session.get("messages", [])
+        return {
+            "session_id": session.get("session_id"),
+            "buyer_name": session.get("buyer_name"),
+            "buyer_email": session.get("buyer_email"),
+            "questions_asked": self._question_count(messages),
+            "started_at": session.get("started_at"),
+            "last_active": session.get("last_active") or session.get("started_at"),
+            "messages": messages,
+        }
+
+    def _proposal_metrics(self, proposal: Dict[str, Any]) -> Dict[str, Any]:
+        sessions = proposal.get("buyer_sessions", [])
+        buyer_messages = sum(len(session.get("messages", [])) for session in sessions)
+        questions = sum(self._question_count(session.get("messages", [])) for session in sessions)
+        return {
+            "views": proposal.get("views", 0),
+            "unique_buyers": len(sessions),
+            "buyer_message_count": buyer_messages,
+            "buyer_question_count": questions,
+            "last_view_at": proposal.get("last_view_at"),
+        }
+
+    def _merge_proposal_projection(self, proposal: Dict[str, Any], include_html: bool = False) -> Dict[str, Any]:
+        clean = self._clean_doc(proposal) or {}
+        if not include_html:
+            clean.pop("html_content", None)
+            clean.pop("markdown_content", None)
+        clean.update(self._proposal_metrics(clean))
+        return clean
+
+    def get_sessions_by_user_id(self, user_id: str, limit: int = 10):
+        doc = self.chats.find_one() or {}
+        sessions = doc.get("sessions", [])
+        user_sessions = [session for session in sessions if session.get("session", [{}])[0].get("user") == user_id]
+        return user_sessions[-limit:]
+
+    def insert_call_chats(self, messages):
+        self.chats.insert_one(messages)
+
+    def get_all_proposals(self):
+        legacy = list(self.legacy_proposals.find())
+        modern = list(self.proposals_col.find())
+        return legacy + modern
+
+    def get_texts_by_user_id(self, user_id):
+        doc = self.chats.find_one() or {}
+        sessions = doc.get("sessions", [])
+        user_sessions = [session for session in sessions if session.get("user") == user_id]
+        return [session.get("message") for session in user_sessions]
+
+    def save_proposal(self, proposal_data):
+        self.legacy_proposals.delete_many({})
+        self.legacy_proposals.insert_one(proposal_data)
+
+    def append_session(self, session):
+        if self.chats.count_documents({}) == 0:
+            self.chats.insert_one({"sessions": []})
+
+        doc = self.chats.find_one() or {}
+        sessions = doc.get("sessions", [])
+        sessions.append(session)
+        self.chats.update_one({}, {"$set": {"sessions": sessions}})
+
+    async def update_endpoint(self, endpoint):
+        filter_query = {"endpoint": endpoint}
+        update_operation = {"$inc": {"count": 1}}
+        self.endpoints.update_one(filter_query, update_operation, upsert=True)
+
+    # Proposals
+    def save_proposal_with_id(
+        self,
+        html_content: str,
+        markdown_content: str,
+        created_by: str,
+        documents_used: list,
+        proposal_id: Optional[str] = None,
+        title: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        proposal_id = proposal_id or str(uuid.uuid4())
+        document = {
+            "proposal_id": proposal_id,
+            "created_by": created_by,
+            "created_at": self._now(),
+            "documents_used": documents_used,
+            "html_content": html_content,
+            "markdown_content": markdown_content,
+            "status": "active",
+            "views": 0,
+            "buyer_sessions": [],
+        }
+        if title:
+            document["title"] = title
+        if metadata:
+            document["metadata"] = metadata
+        self.proposals_col.insert_one(document)
+        return proposal_id
+
+    def get_proposal_by_id(self, proposal_id: str, include_html: bool = True):
+        proposal = self.proposals_col.find_one({"proposal_id": proposal_id}, {"_id": 0})
+        if not proposal:
+            proposal = self.legacy_proposals.find_one({"proposal_id": proposal_id}, {"_id": 0})
+        if not proposal:
+            return None
+        if not include_html:
+            proposal.pop("html_content", None)
+            proposal.pop("markdown_content", None)
+        return proposal
+
+    def get_all_proposals_list(self):
+        proposals = list(
+            self.proposals_col.find({}, {"_id": 0, "html_content": 0, "markdown_content": 0}).sort("created_at", -1)
+        )
+        return [self._merge_proposal_projection(proposal, include_html=False) for proposal in proposals]
+
+    def update_proposal_status(self, proposal_id: str, status: str):
+        self.proposals_col.update_one(
+            {"proposal_id": proposal_id},
+            {"$set": {"status": status, "updated_at": self._now()}},
+            upsert=False,
+        )
+
+    def increment_proposal_view(
+        self,
+        proposal_id: str,
+        viewer_session: Optional[str] = None,
+        viewer_ip: Optional[str] = None,
+        referrer: Optional[str] = None,
+    ):
+        view_event = {
+            "viewed_at": self._now(),
+            "viewer_session": viewer_session,
+            "viewer_ip": viewer_ip,
+            "referrer": referrer,
+        }
+        self.proposals_col.update_one(
+            {"proposal_id": proposal_id},
+            {"$inc": {"views": 1}, "$push": {"view_log": view_event}, "$set": {"last_view_at": self._now()}},
+        )
+
+    def add_buyer_message(
+        self,
+        proposal_id: str,
+        session_id: str,
+        buyer_name: str,
+        buyer_email: str,
+        role: str,
+        content: str,
+    ):
+        message = {"role": role, "content": content, "timestamp": self._now()}
+        existing = self.proposals_col.find_one({"proposal_id": proposal_id, "buyer_sessions.session_id": session_id})
+        if existing:
+            self.proposals_col.update_one(
+                {"proposal_id": proposal_id, "buyer_sessions.session_id": session_id},
+                {
+                    "$push": {"buyer_sessions.$.messages": message},
+                    "$set": {"buyer_sessions.$.last_active": self._now()},
+                },
+            )
+            return
+
+        self.proposals_col.update_one(
+            {"proposal_id": proposal_id},
+            {
+                "$push": {
+                    "buyer_sessions": {
+                        "session_id": session_id,
+                        "buyer_name": buyer_name,
+                        "buyer_email": buyer_email,
+                        "started_at": self._now(),
+                        "last_active": self._now(),
+                        "messages": [message],
+                    }
+                }
+            },
+        )
+
+    def get_proposal_engagement(self, proposal_id: str):
+        doc = self.proposals_col.find_one({"proposal_id": proposal_id}, {"_id": 0})
+        if not doc:
+            doc = self.legacy_proposals.find_one({"proposal_id": proposal_id}, {"_id": 0})
+        if not doc:
+            return None
+
+        sessions = doc.get("buyer_sessions", [])
+        flattened_questions = []
+        for session in sessions:
+            for message in session.get("messages", []):
+                if message.get("role") == "user":
+                    flattened_questions.append(message.get("content"))
+
+        return {
+            "proposal_id": proposal_id,
+            "title": doc.get("title"),
+            "status": doc.get("status", "active"),
+            "views": doc.get("views", 0),
+            "view_log": doc.get("view_log", []),
+            "unique_buyers": len(sessions),
+            "buyer_message_count": sum(len(session.get("messages", [])) for session in sessions),
+            "buyer_question_count": len(flattened_questions),
+            "most_asked_questions": flattened_questions[-10:],
+            "buyer_sessions": [self._buyer_session_summary(session) for session in sessions],
+        }
+
+    def get_proposal_buyer_questions(self, proposal_id: str):
+        engagement = self.get_proposal_engagement(proposal_id)
+        if not engagement:
+            return []
+
+        questions = []
+        for session in engagement.get("buyer_sessions", []):
+            for message in session.get("messages", []):
+                if message.get("role") == "user":
+                    questions.append(
+                        {
+                            "proposal_id": proposal_id,
+                            "session_id": session.get("session_id"),
+                            "buyer_name": session.get("buyer_name"),
+                            "buyer_email": session.get("buyer_email"),
+                            "content": message.get("content"),
+                            "timestamp": message.get("timestamp"),
+                        }
+                    )
+        return questions
+
+    def get_proposal_activity(self, proposal_id: str):
+        proposal = self.get_proposal_by_id(proposal_id, include_html=False)
+        if not proposal:
+            return None
+        engagement = self.get_proposal_engagement(proposal_id) or {}
+        suggestions = self.get_proposal_revision_suggestions(proposal_id=proposal_id)
+        return {
+            "proposal": proposal,
+            "engagement": engagement,
+            "suggestions": suggestions,
+        }
+
+    # Proposal revision suggestions
+    def save_proposal_revision_suggestion(
+        self,
+        proposal_id: str,
+        section: str,
+        reason: str,
+        suggested_text: str,
+        source_questions: Optional[List[Dict[str, Any]]] = None,
+        created_by: Optional[str] = None,
+        status: str = "pending",
+    ) -> str:
+        suggestion_id = str(uuid.uuid4())
+        self.proposal_revision_suggestions.insert_one(
+            {
+                "suggestion_id": suggestion_id,
+                "proposal_id": proposal_id,
+                "section": section,
+                "reason": reason,
+                "suggested_text": suggested_text,
+                "source_questions": source_questions or [],
+                "created_by": created_by,
+                "status": status,
+                "created_at": self._now(),
+                "updated_at": self._now(),
+            }
+        )
+        return suggestion_id
+
+    def get_proposal_revision_suggestions(
+        self,
+        proposal_id: Optional[str] = None,
+        status: Optional[str] = None,
+        section: Optional[str] = None,
+    ):
+        query: Dict[str, Any] = {}
+        if proposal_id:
+            query["proposal_id"] = proposal_id
+        if status:
+            query["status"] = status
+        if section:
+            query["section"] = section
+        return list(self.proposal_revision_suggestions.find(query, {"_id": 0}).sort("created_at", -1))
+
+    def update_proposal_revision_suggestion(self, suggestion_id: str, update: Dict[str, Any]):
+        payload = dict(update)
+        payload["updated_at"] = self._now()
+        self.proposal_revision_suggestions.update_one({"suggestion_id": suggestion_id}, {"$set": payload})
+        return self.get_proposal_revision_suggestion_by_id(suggestion_id)
+
+    def get_proposal_revision_suggestion_by_id(self, suggestion_id: str):
+        return self.proposal_revision_suggestions.find_one({"suggestion_id": suggestion_id}, {"_id": 0})
+
+    def apply_proposal_revision_suggestion(self, suggestion_id: str):
+        self.proposal_revision_suggestions.update_one(
+            {"suggestion_id": suggestion_id},
+            {"$set": {"status": "applied", "updated_at": self._now(), "resolved_at": self._now()}},
+        )
+        return self.get_proposal_revision_suggestion_by_id(suggestion_id)
+
+    def dismiss_proposal_revision_suggestion(self, suggestion_id: str):
+        self.proposal_revision_suggestions.update_one(
+            {"suggestion_id": suggestion_id},
+            {"$set": {"status": "dismissed", "updated_at": self._now(), "resolved_at": self._now()}},
+        )
+        return self.get_proposal_revision_suggestion_by_id(suggestion_id)
+
+    # Call summaries
+    def save_call_summary(
+        self,
+        call_id: str,
+        phone: str,
+        summary: str,
+        transcript: str,
+        duration: int,
+        key_points: Optional[List[str]] = None,
+        next_steps: Optional[List[str]] = None,
+        objection_summary: Optional[Dict[str, Any]] = None,
+        crm_note: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ):
+        document = {
+            "call_id": call_id,
+            "phone_number": phone,
+            "summary": summary,
+            "transcript": transcript,
+            "duration_seconds": duration,
+            "key_points": key_points or [],
+            "next_steps": next_steps or [],
+            "objection_summary": objection_summary or {},
+            "crm_note": crm_note,
+            "metadata": metadata or {},
+            "created_at": self._now(),
+            "updated_at": self._now(),
+        }
+        self.calls_col.insert_one(document)
+
+    def get_call_by_id(self, call_id: str):
+        return self.calls_col.find_one({"call_id": call_id}, {"_id": 0})
+
+    def get_recent_calls(self, limit: int = 10):
+        return list(self.calls_col.find({}, {"_id": 0}).sort("created_at", -1).limit(limit))
+
+    def get_recent_call_insights(self, limit: int = 5):
+        calls = self.get_recent_calls(limit)
+        insights = []
+        for call in calls:
+            insights.append(
+                {
+                    "call_id": call.get("call_id"),
+                    "phone_number": call.get("phone_number"),
+                    "summary": call.get("summary"),
+                    "key_points": call.get("key_points", []),
+                    "next_steps": call.get("next_steps", []),
+                    "objection_summary": call.get("objection_summary", {}),
+                    "crm_note": call.get("crm_note"),
+                    "created_at": call.get("created_at"),
+                    "duration_seconds": call.get("duration_seconds", 0),
+                }
+            )
+        return insights
+
+    # Agent actions
+    def save_agent_action(
+        self,
+        agent: str,
+        action: str,
+        input_data: Optional[Dict[str, Any]] = None,
+        output_data: Optional[Dict[str, Any]] = None,
+        status: str = "success",
+        user_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        action_id = str(uuid.uuid4())
+        self.agent_actions.insert_one(
+            {
+                "action_id": action_id,
+                "agent": agent,
+                "action": action,
+                "input": input_data or {},
+                "output": output_data or {},
+                "status": status,
+                "user_id": user_id,
+                "metadata": metadata or {},
+                "created_at": self._now(),
+            }
+        )
+        return action_id
+
+    def get_agent_actions(
+        self,
+        limit: int = 50,
+        agent: Optional[str] = None,
+        action: Optional[str] = None,
+        status: Optional[str] = None,
+    ):
+        query: Dict[str, Any] = {}
+        if agent:
+            query["agent"] = agent
+        if action:
+            query["action"] = action
+        if status:
+            query["status"] = status
+        return list(self.agent_actions.find(query, {"_id": 0}).sort("created_at", -1).limit(limit))
+
+    # Automations
+    def save_automation_definition(
+        self,
+        name: str,
+        trigger: str,
+        enabled: bool = True,
+        scope: Optional[Dict[str, Any]] = None,
+        config: Optional[Dict[str, Any]] = None,
+        owner_id: Optional[str] = None,
+        description: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        now = self._now()
+        document = {
+            "name": name,
+            "trigger": trigger,
+            "enabled": enabled,
+            "scope": scope or {},
+            "config": config or {},
+            "owner_id": owner_id,
+            "description": description,
+            "created_at": now,
+            "updated_at": now,
+            "last_run_at": None,
+            "last_status": None,
+            "last_error": None,
+        }
+        self.automations.update_one(
+            {"name": name},
+            {
+                "$set": {
+                    "trigger": trigger,
+                    "enabled": enabled,
+                    "scope": scope or {},
+                    "config": config or {},
+                    "owner_id": owner_id,
+                    "description": description,
+                    "updated_at": now,
+                },
+                "$setOnInsert": {
+                    "name": name,
+                    "created_at": now,
+                    "last_run_at": None,
+                    "last_status": None,
+                    "last_error": None,
+                },
+            },
+            upsert=True,
+        )
+        return self.get_automation_definition(name) or document
+
+    def get_automation_definition(self, name: str):
+        return self.automations.find_one({"name": name}, {"_id": 0})
+
+    def list_automation_definitions(self, enabled_only: bool = False):
+        query: Dict[str, Any] = {}
+        if enabled_only:
+            query["enabled"] = True
+        return list(self.automations.find(query, {"_id": 0}).sort("updated_at", -1))
+
+    def update_automation_definition(self, name: str, update: Dict[str, Any]):
+        payload = dict(update)
+        payload["updated_at"] = self._now()
+        self.automations.update_one({"name": name}, {"$set": payload}, upsert=False)
+        return self.get_automation_definition(name)
+
+    def toggle_automation_definition(self, name: str, enabled: bool):
+        return self.update_automation_definition(name, {"enabled": enabled})
+
+    def delete_automation_definition(self, name: str):
+        self.automations.delete_one({"name": name})
+
+    def save_automation_run(
+        self,
+        automation_name: str,
+        status: str,
+        input_data: Optional[Dict[str, Any]] = None,
+        output_data: Optional[Dict[str, Any]] = None,
+        error: Optional[str] = None,
+        started_at: Optional[datetime] = None,
+        finished_at: Optional[datetime] = None,
+        run_id: Optional[str] = None,
+        scope: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        run_id = run_id or str(uuid.uuid4())
+        now = self._now()
+        self.automation_runs.insert_one(
+            {
+                "run_id": run_id,
+                "automation_name": automation_name,
+                "status": status,
+                "input": input_data or {},
+                "output": output_data or {},
+                "error": error,
+                "scope": scope or {},
+                "started_at": started_at or now,
+                "finished_at": finished_at,
+                "created_at": now,
+            }
+        )
+        self.automations.update_one(
+            {"name": automation_name},
+            {
+                "$set": {
+                    "last_run_at": now,
+                    "last_status": status,
+                    "last_error": error,
+                    "updated_at": now,
+                }
+            },
+            upsert=False,
+        )
+        return run_id
+
+    def get_automation_runs(self, automation_name: Optional[str] = None, limit: int = 50):
+        query: Dict[str, Any] = {}
+        if automation_name:
+            query["automation_name"] = automation_name
+        return list(self.automation_runs.find(query, {"_id": 0}).sort("created_at", -1).limit(limit))
+
+    # Daily briefs / caches
+    def save_daily_brief(
+        self,
+        scope_key: str,
+        brief_type: str,
+        content: Dict[str, Any],
+        ttl_seconds: int = 86400,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        brief_id = str(uuid.uuid4())
+        document = {
+            "brief_id": brief_id,
+            "scope_key": scope_key,
+            "brief_type": brief_type,
+            "content": content,
+            "metadata": metadata or {},
+            "created_at": self._now(),
+            "expires_at": self._now() + timedelta(seconds=ttl_seconds),
+        }
+        self.daily_briefs.insert_one(document)
+        return brief_id
+
+    def get_daily_brief(self, scope_key: str, brief_type: str):
+        now = self._now()
+        brief = self.daily_briefs.find_one(
+            {"scope_key": scope_key, "brief_type": brief_type},
+            {"_id": 0},
+            sort=[("created_at", -1)],
+        )
+        if not brief:
+            return None
+        expires_at = self._parse_dt(brief.get("expires_at"))
+        if expires_at and expires_at < now:
+            self.daily_briefs.delete_many({"scope_key": scope_key, "brief_type": brief_type})
+            return None
+        return brief
+
+    def get_latest_daily_briefs(self, limit: int = 20):
+        now = self._now()
+        briefs = list(self.daily_briefs.find({}, {"_id": 0}).sort("created_at", -1).limit(limit))
+        return [brief for brief in briefs if not self._parse_dt(brief.get("expires_at")) or self._parse_dt(brief.get("expires_at")) >= now]
+
+    # Next-best-action
+    def save_next_best_action(
+        self,
+        rep_id: str,
+        action: Dict[str, Any],
+        source: Optional[str] = None,
+        expires_in_seconds: int = 86400,
+    ) -> str:
+        action_id = str(uuid.uuid4())
+        now = self._now()
+        document = {
+            "action_id": action_id,
+            "rep_id": rep_id,
+            "action": action,
+            "source": source,
+            "created_at": now,
+            "updated_at": now,
+            "expires_at": now + timedelta(seconds=expires_in_seconds),
+        }
+        self.next_best_actions.update_one({"rep_id": rep_id}, {"$set": document}, upsert=True)
+        return action_id
+
+    def get_next_best_action(self, rep_id: str):
+        action = self.next_best_actions.find_one({"rep_id": rep_id}, {"_id": 0})
+        if not action:
+            return None
+        expires_at = self._parse_dt(action.get("expires_at"))
+        if expires_at and expires_at < self._now():
+            self.next_best_actions.delete_one({"rep_id": rep_id})
+            return None
+        return action
+
+    # Metrics helpers for manager briefs / rep dashboards
+    def get_manager_daily_metrics(self, manager_id: str, lookback_days: int = 7):
+        since = self._now() - timedelta(days=lookback_days)
+
+        proposals = list(self.proposals_col.find({"created_by": manager_id, "created_at": {"$gte": since}}, {"_id": 0}))
+        calls = list(self.calls_col.find({"created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1))
+        sync_events = list(self.sync_log.find({"timestamp": {"$gte": since}}, {"_id": 0}).sort("timestamp", -1))
+        suggestions = list(
+            self.proposal_revision_suggestions.find({"created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1)
+        )
+
+        return {
+            "manager_id": manager_id,
+            "lookback_days": lookback_days,
+            "proposal_count": len(proposals),
+            "call_count": len(calls),
+            "sync_event_count": len(sync_events),
+            "revision_suggestion_count": len(suggestions),
+            "top_proposals": [self._merge_proposal_projection(proposal, include_html=False) for proposal in proposals[:10]],
+            "recent_calls": calls[:10],
+            "recent_sync_events": sync_events[:10],
+            "recent_suggestions": suggestions[:10],
+        }
+
+    def get_rep_activity(self, rep_id: str, lookback_days: int = 7):
+        since = self._now() - timedelta(days=lookback_days)
+
+        proposals = list(self.proposals_col.find({"created_by": rep_id, "created_at": {"$gte": since}}, {"_id": 0}))
+        calls = list(self.calls_col.find({"created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1))
+        actions = list(self.agent_actions.find({"user_id": rep_id, "created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1))
+        automations = list(self.automation_runs.find({"scope.rep_id": rep_id, "created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1))
+
+        return {
+            "rep_id": rep_id,
+            "lookback_days": lookback_days,
+            "proposal_count": len(proposals),
+            "call_count": len(calls),
+            "agent_action_count": len(actions),
+            "automation_run_count": len(automations),
+            "recent_proposals": [self._merge_proposal_projection(proposal, include_html=False) for proposal in proposals[:10]],
+            "recent_calls": calls[:10],
+            "recent_agent_actions": actions[:10],
+            "recent_automation_runs": automations[:10],
+        }
+
+    def get_cross_channel_insights(self, lookback_days: int = 7):
+        since = self._now() - timedelta(days=lookback_days)
+        proposals = list(self.proposals_col.find({"created_at": {"$gte": since}}, {"_id": 0}))
+        calls = list(self.calls_col.find({"created_at": {"$gte": since}}, {"_id": 0}))
+        sync_events = list(self.sync_log.find({"timestamp": {"$gte": since}}, {"_id": 0}))
+        return {
+            "lookback_days": lookback_days,
+            "proposal_count": len(proposals),
+            "call_count": len(calls),
+            "sync_event_count": len(sync_events),
+            "proposal_views": sum(proposal.get("views", 0) for proposal in proposals),
+            "buyer_questions": sum(
+                self._question_count(session.get("messages", []))
+                for proposal in proposals
+                for session in proposal.get("buyer_sessions", [])
+            ),
+        }

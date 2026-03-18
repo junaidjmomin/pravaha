@@ -1,0 +1,76 @@
+import uuid
+
+from fastapi import Depends, Request
+from fastapi.routing import APIRouter
+from utils.chatbot import ChatBot
+from utils.database import Database
+from utils.auth import SECRET_KEY, ALGORITHM, oauth2_scheme
+from jose import jwt, JWTError
+
+from .response import respond
+
+router = APIRouter(
+    prefix="/chat",
+    tags=["chat"],
+    responses={404: {"description": "Not found"}},
+)
+
+chatbots = {}
+
+
+def get_role_from_request(request: Request) -> str:
+    """Extract user role from Bearer token in Authorization header."""
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:]
+        try:
+            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+            return payload.get("role", "user")
+        except JWTError:
+            pass
+    return "user"
+
+
+def get_chatbot(request: Request):
+    session_id = request.session.get("session_id")
+    if not session_id:
+        session_id = str(uuid.uuid4())
+        request.session["session_id"] = session_id
+    role = get_role_from_request(request)
+    # Key by session + role so role switches get a fresh bot
+    key = f"{session_id}:{role}"
+    if key not in chatbots:
+        chatbots[key] = ChatBot(role=role)
+    return chatbots[key]
+
+
+@router.get("/")
+async def check():
+    return {"message": "Hello World"}
+
+
+@router.post("/response")
+async def response(query: str, request: Request, _: str = Depends(oauth2_scheme), chatbot=Depends(get_chatbot)):
+    db = Database("pravaha")
+    await db.update_endpoint("/chat/response")
+    role = get_role_from_request(request)
+    query = query.strip()
+    ai_response = await respond(chatbot, query)
+    return {"response": ai_response, "role": role}
+
+
+@router.get("/close_session")
+async def close_session(request: Request):
+
+    current_chatbot = get_chatbot(request)
+    # Remove the ChatBot for the current session
+    session_id = request.session.get("session_id")
+    role = get_role_from_request(request)
+    key = f"{session_id}:{role}"
+    if key in chatbots:
+        del chatbots[key]
+
+    if current_chatbot is not None:
+        await current_chatbot.append_session(session_id)
+
+    return {"message": "Session closed"}
