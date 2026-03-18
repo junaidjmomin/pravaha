@@ -1,0 +1,185 @@
+"use client";
+
+import Link from "next/link";
+import { LuArrowRight, LuCheck, LuPhoneCall, LuBot, LuBadgeDollarSign, LuShieldCheck, LuWorkflow } from "react-icons/lu";
+
+const PLANS = [
+  {
+    name: "Starter",
+    price: "$49",
+    accent: "#FDE68A",
+    subtitle: "For early sales teams proving AI-assisted outreach.",
+    features: [
+      "Role-based AI chat",
+      "Proposal generation and buyer chat",
+      "Bulk email campaigns",
+      "Basic analytics dashboard",
+      "1 workspace, 10 active proposals",
+    ],
+  },
+  {
+    name: "Growth",
+    price: "$99",
+    accent: "#C4B5FD",
+    subtitle: "For teams that want calls, coaching, CRM sync, and automations.",
+    featured: true,
+    features: [
+      "Everything in Starter",
+      "AI agent calls + live coaching",
+      "HubSpot sync",
+      "Proposal engagement intelligence",
+      "Next-best-action recommendations",
+      "Manager daily brief",
+    ],
+  },
+  {
+    name: "Enterprise",
+    price: "Custom",
+    accent: "#86EFAC",
+    subtitle: "For larger orgs needing compliance, support, and customization.",
+    features: [
+      "Everything in Growth",
+      "Custom integrations",
+      "White-label proposal portal",
+      "Priority support and onboarding",
+      "Advanced automation controls",
+      "Security and audit workflows",
+    ],
+  },
+];
+
+const FAQ = [
+  ["What counts as a call?", "A completed or in-progress agent call session initiated from Pravaha. We do not hide usage behind credits."],
+  ["Is HubSpot included?", "Growth includes HubSpot sync. Enterprise covers custom CRM workflows and deeper field mapping."],
+  ["Are proposal links public?", "Yes. Buyers can open proposal links without logging in, and every interaction is tracked in the admin dashboard."],
+  ["Can automations be reviewed before action?", "Yes. CRM notes, reminders, and proposal suggestions can be reviewed before you apply or send them."],
+];
+
+export default function PricingPage() {
+  return (
+    <main className="min-h-screen bg-[#FAFAF5] bg-[linear-gradient(#E5E5DD_1px,transparent_1px),linear-gradient(90deg,#E5E5DD_1px,transparent_1px)] bg-[size:24px_24px] px-4 py-8 text-slate-950 md:px-8">
+      <div className="mx-auto max-w-7xl space-y-8">
+        <section className="rounded-[32px] border-2 border-black bg-white p-6 shadow-[10px_10px_0_#000] md:p-10">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-3xl">
+              <div className="inline-flex items-center gap-2 rounded-full border-2 border-black bg-[#FDE68A] px-4 py-2 text-xs font-black uppercase tracking-[0.25em]">
+                <LuBadgeDollarSign size={14} />
+                No credits. No surprises.
+              </div>
+              <h1 className="mt-5 text-4xl font-black leading-tight md:text-6xl">
+                Transparent pricing for AI sales teams.
+              </h1>
+              <p className="mt-4 max-w-2xl text-base font-medium leading-7 text-slate-700">
+                Pravaha bundles chat, proposals, calls, CRM sync, coaching, and automations into clear plans. No hidden metering.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border-2 border-black bg-[#E0F2FE] p-4 shadow-[4px_4px_0_#000]">
+                <div className="text-xs font-black uppercase tracking-[0.2em] text-sky-700">Chat + Proposals</div>
+                <div className="mt-2 text-sm font-semibold">Buyer-facing proposal chat built in.</div>
+              </div>
+              <div className="rounded-2xl border-2 border-black bg-[#FCE7F3] p-4 shadow-[4px_4px_0_#000]">
+                <div className="text-xs font-black uppercase tracking-[0.2em] text-pink-700">Calls + Coaching</div>
+                <div className="mt-2 text-sm font-semibold">Live objection detection and summaries.</div>
+              </div>
+              <div className="rounded-2xl border-2 border-black bg-[#DCFCE7] p-4 shadow-[4px_4px_0_#000]">
+                <div className="text-xs font-black uppercase tracking-[0.2em] text-emerald-700">CRM + Automation</div>
+                <div className="mt-2 text-sm font-semibold">Sync and follow-ups without double entry.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid gap-6 xl:grid-cols-3">
+          {PLANS.map((plan) => (
+            <article
+              key={plan.name}
+              className={`rounded-[28px] border-2 border-black p-6 shadow-[10px_10px_0_#000] ${
+                plan.featured ? "bg-[#EEF2FF]" : "bg-white"
+              }`}
+            >
+              <div
+                className="inline-flex items-center rounded-full border-2 border-black px-3 py-1 text-xs font-black uppercase tracking-[0.22em]"
+                style={{ backgroundColor: plan.accent }}
+              >
+                {plan.name}
+              </div>
+              <div className="mt-5 flex items-end gap-2">
+                <div className="text-5xl font-black">{plan.price}</div>
+                {plan.price !== "Custom" && <div className="pb-1 text-sm font-bold uppercase tracking-[0.18em] text-slate-500">per user / month</div>}
+              </div>
+              <p className="mt-3 text-sm font-medium leading-6 text-slate-700">{plan.subtitle}</p>
+
+              <div className="mt-6 space-y-3">
+                {plan.features.map((feature) => (
+                  <div key={feature} className="flex items-start gap-3 rounded-2xl border-2 border-black bg-[#FFFDF7] px-4 py-3 shadow-[4px_4px_0_#000]">
+                    <LuCheck className="mt-0.5 shrink-0" size={18} />
+                    <span className="text-sm font-semibold leading-6">{feature}</span>
+                  </div>
+                ))}
+              </div>
+
+              <Link
+                href="/sign-up"
+                className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-black px-5 py-3 text-sm font-black shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px] ${
+                  plan.featured ? "bg-black text-white" : "bg-white text-black"
+                }`}
+              >
+                Choose {plan.name}
+                <LuArrowRight size={16} />
+              </Link>
+            </article>
+          ))}
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="rounded-[28px] border-2 border-black bg-white p-6 shadow-[10px_10px_0_#000]">
+            <div className="flex items-center gap-3">
+              <div className="rounded-2xl border-2 border-black bg-[#C4B5FD] p-3 shadow-[4px_4px_0_#000]">
+                <LuWorkflow size={24} />
+              </div>
+              <div>
+                <h2 className="text-2xl font-black">What every paid plan includes</h2>
+                <p className="text-sm font-medium text-slate-600">The product gets more capable as you go up, but the fundamentals are not artificially withheld.</p>
+              </div>
+            </div>
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
+              <div className="rounded-2xl border-2 border-black bg-[#FFF7ED] p-4 shadow-[4px_4px_0_#000]">
+                <LuBot size={20} />
+                <div className="mt-3 text-sm font-black uppercase tracking-[0.18em] text-slate-500">AI Assistants</div>
+                <p className="mt-2 text-sm font-medium leading-6">Role-based AI for buyers, reps, and managers with document-aware responses.</p>
+              </div>
+              <div className="rounded-2xl border-2 border-black bg-[#ECFCCB] p-4 shadow-[4px_4px_0_#000]">
+                <LuPhoneCall size={20} />
+                <div className="mt-3 text-sm font-black uppercase tracking-[0.18em] text-slate-500">Sales Workflows</div>
+                <p className="mt-2 text-sm font-medium leading-6">Proposal generation, buyer engagement tracking, and outbound workflows stay in one system.</p>
+              </div>
+              <div className="rounded-2xl border-2 border-black bg-[#FCE7F3] p-4 shadow-[4px_4px_0_#000]">
+                <LuShieldCheck size={20} />
+                <div className="mt-3 text-sm font-black uppercase tracking-[0.18em] text-slate-500">Auditability</div>
+                <p className="mt-2 text-sm font-medium leading-6">Proposal events, CRM syncs, and future agent actions are visible to admins.</p>
+              </div>
+              <div className="rounded-2xl border-2 border-black bg-[#DBEAFE] p-4 shadow-[4px_4px_0_#000]">
+                <LuBadgeDollarSign size={20} />
+                <div className="mt-3 text-sm font-black uppercase tracking-[0.18em] text-slate-500">No Hidden Metering</div>
+                <p className="mt-2 text-sm font-medium leading-6">Plans are seat-based. Usage guardrails are operational, not surprise billing instruments.</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-[28px] border-2 border-black bg-white p-6 shadow-[10px_10px_0_#000]">
+            <h2 className="text-2xl font-black">FAQ</h2>
+            <div className="mt-5 space-y-4">
+              {FAQ.map(([question, answer]) => (
+                <div key={question} className="rounded-2xl border-2 border-black bg-[#FFFDF7] p-4 shadow-[4px_4px_0_#000]">
+                  <div className="text-sm font-black uppercase tracking-[0.18em] text-slate-600">{question}</div>
+                  <p className="mt-2 text-sm font-medium leading-6 text-slate-700">{answer}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}

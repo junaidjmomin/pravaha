@@ -1,0 +1,500 @@
+"use client";
+
+import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import axios from "axios";
+import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
+
+type CallStatus = {
+  call_id?: string;
+  status?: string;
+  phone_number?: string;
+  customer?: {
+    name?: string;
+    number?: string;
+  };
+  started_at?: string;
+  ended_at?: string;
+  duration_seconds?: number;
+  summary?: string;
+  key_points?: string[];
+  next_steps?: string[];
+  objection_summary?: {
+    has_objection?: boolean;
+    risk_level?: string;
+    objections?: Array<{ label?: string; evidence?: string; type?: string }>;
+    buying_signals?: Array<{ label?: string; evidence?: string; type?: string }>;
+    questions?: string[];
+    action_items?: string[];
+    recommended_next_step?: string;
+    summary_text?: string;
+  };
+  crm_note?: string;
+  crm_note_title?: string;
+  follow_up_actions?: string[];
+  automation_followups?: string[];
+  automation_suggestions?: Array<string | { title?: string; description?: string; action?: string }>;
+  buying_signals?: Array<{ label?: string; evidence?: string; type?: string }>;
+  open_questions?: string[];
+  risk_level?: string;
+  recommended_next_step?: string;
+  transcript?: string;
+  recording_url?: string;
+};
+
+type CallHistoryItem = {
+  callId: string;
+  phoneNumber: string;
+  status: string;
+  startedAt: string;
+  summary?: string;
+};
+
+const DEFAULT_SCRIPT = `You are a sales assistant whose primary purpose is to increase the company sales using the proposal context.
+Ask concise discovery questions, handle objections naturally, and keep responses to 2-3 lines.
+Use a friendly call style with light acknowledgement words like "hmmm" and "I understand" when appropriate.`;
+
+function formatTime(value?: string) {
+  if (!value) return "pending";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+export function VoiceCall() {
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [script, setScript] = useState(DEFAULT_SCRIPT);
+  const [context, setContext] = useState("Use the active proposal and document context.");
+  const [loading, setLoading] = useState(false);
+  const [callId, setCallId] = useState<string | null>(null);
+  const [status, setStatus] = useState<CallStatus | null>(null);
+  const [summary, setSummary] = useState<CallStatus | null>(null);
+  const [history, setHistory] = useState<CallHistoryItem[]>([]);
+  const [refreshingSummary, setRefreshingSummary] = useState(false);
+  const [copiedCrmNote, setCopiedCrmNote] = useState(false);
+
+  const isTerminal = useMemo(
+    () => ["completed", "ended", "done", "failed", "canceled"].includes((status?.status || "").toLowerCase()),
+    [status?.status]
+  );
+
+  const objectionSummary = summary?.objection_summary;
+  const objectionItems = objectionSummary?.objections || [];
+  const crmNote = summary?.crm_note || "";
+  const automationSuggestions =
+    summary?.automation_suggestions ||
+    summary?.automation_followups ||
+    summary?.follow_up_actions ||
+    [];
+
+  useEffect(() => {
+    if (!callId) return;
+
+    let active = true;
+    const pollStatus = async () => {
+      try {
+        const response = await axios.get(`${API_BASE_URL}/admin/call_status`, {
+          params: { call_id: callId },
+          headers: getAuthHeaders(),
+        });
+        if (!active) return;
+        setStatus(response.data);
+
+        const normalized = (response.data?.status || "").toLowerCase();
+        if (["completed", "ended", "done", "failed", "canceled"].includes(normalized)) {
+          await fetchSummary(callId);
+          window.clearInterval(interval);
+        }
+      } catch {
+        if (active) {
+          setStatus((current) => current || { call_id: callId, status: "unknown" });
+        }
+      }
+    };
+
+    pollStatus();
+    const interval = window.setInterval(pollStatus, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [callId]);
+
+  useEffect(() => {
+    if (!callId || !status?.status) return;
+
+    setHistory((current) => {
+      const next = current.filter((item) => item.callId !== callId);
+      return [
+        {
+          callId,
+          phoneNumber: phoneNumber || status.phone_number || "",
+          status: status.status || "unknown",
+          startedAt: status.started_at || new Date().toISOString(),
+          summary: summary?.summary,
+        },
+        ...next,
+      ].slice(0, 5);
+    });
+  }, [callId, status?.status, status?.started_at, summary?.summary, phoneNumber, status?.phone_number]);
+
+  const fetchSummary = async (targetCallId?: string) => {
+    setRefreshingSummary(true);
+    try {
+      const response = await axios.get(`${API_BASE_URL}/admin/get_last_summary`, {
+        params: targetCallId ? { call_id: targetCallId } : undefined,
+        headers: getAuthHeaders(),
+      });
+      setSummary(response.data);
+      setCopiedCrmNote(false);
+      toast.success("Call summary refreshed");
+    } catch (error: any) {
+      const message = error?.response?.data?.detail || error?.message || "Failed to fetch call summary";
+      toast.error(message);
+    } finally {
+      setRefreshingSummary(false);
+    }
+  };
+
+  const copyCrmNote = async () => {
+    if (!crmNote.trim()) {
+      toast.error("No CRM note available to copy");
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(crmNote);
+      setCopiedCrmNote(true);
+      toast.success("CRM note copied");
+      window.setTimeout(() => setCopiedCrmNote(false), 2000);
+    } catch {
+      toast.error("Could not copy CRM note");
+    }
+  };
+
+  const callUser = async () => {
+    if (!phoneNumber.trim()) {
+      toast.error("Enter a phone number");
+      return;
+    }
+
+    setLoading(true);
+    setStatus(null);
+    setSummary(null);
+
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/admin/call`,
+        {
+          phone_number: phoneNumber.trim(),
+          script: script.trim(),
+          context: context.trim(),
+        },
+        { headers: getAuthHeaders() }
+      );
+
+      const nextCallId = response.data?.call_id || response.data?.raw?.id || null;
+      setCallId(nextCallId);
+      setStatus(response.data);
+      toast.success(nextCallId ? `Call initiated: ${nextCallId}` : "Call initiated");
+      if (!nextCallId) {
+        await fetchSummary();
+      }
+    } catch (error: any) {
+      const message = error?.response?.data?.detail || error?.message || "Call failed";
+      toast.error(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <main className="mx-auto flex min-h-full w-full max-w-7xl flex-col gap-6 px-4 py-6 text-slate-950">
+      <section className="rounded-[28px] border-2 border-black bg-[linear-gradient(135deg,#E4F2FF_0%,#D7FFD8_100%)] p-6 shadow-[10px_10px_0_#000]">
+        <div className="max-w-3xl space-y-3">
+          <p className="text-xs font-black uppercase tracking-[0.25em] text-sky-800">Agent Calls</p>
+          <h1 className="text-4xl font-black leading-tight">Start a local voice call and track its status live.</h1>
+          <p className="max-w-2xl text-sm font-medium text-slate-700">
+            The backend returns a real call id now, so the UI can poll status and show the latest summary once the call
+            finishes.
+          </p>
+        </div>
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
+        <section className="space-y-6">
+          <div className="rounded-[28px] border-2 border-black bg-white p-5 shadow-[8px_8px_0_#000]">
+            <div className="space-y-4">
+              <div>
+                <label className="mb-2 block text-sm font-black uppercase tracking-[0.2em]">Phone number</label>
+                <Input
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="+91XXXXXXXXXX"
+                  type="tel"
+                  className="border-2 border-black bg-[#FFFDF7] font-medium shadow-[4px_4px_0_#000] focus-visible:ring-0"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-black uppercase tracking-[0.2em]">Call script</label>
+                <Textarea
+                  value={script}
+                  onChange={(e) => setScript(e.target.value)}
+                  rows={8}
+                  className="min-h-[220px] border-2 border-black bg-[#FFFDF7] font-medium shadow-[4px_4px_0_#000] focus-visible:ring-0"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-black uppercase tracking-[0.2em]">Context</label>
+                <Textarea
+                  value={context}
+                  onChange={(e) => setContext(e.target.value)}
+                  rows={4}
+                  className="min-h-[120px] border-2 border-black bg-[#FFFDF7] font-medium shadow-[4px_4px_0_#000] focus-visible:ring-0"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  type="button"
+                  onClick={callUser}
+                  disabled={loading}
+                  className="border-2 border-black bg-fuchsia-300 px-5 py-2 font-black text-black shadow-[4px_4px_0_#000] transition-transform hover:translate-x-0.5 hover:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {loading ? "Starting..." : "Give a call"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fetchSummary(callId || undefined)}
+                  disabled={refreshingSummary}
+                  className="border-2 border-black bg-white px-5 py-2 font-black text-black shadow-[4px_4px_0_#000]"
+                >
+                  {refreshingSummary ? "Refreshing..." : "Refresh summary"}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="rounded-[24px] border-2 border-black bg-white p-4 shadow-[6px_6px_0_#000]">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Call id</p>
+              <p className="mt-2 break-all text-sm font-black">{callId || "waiting"}</p>
+            </div>
+            <div className="rounded-[24px] border-2 border-black bg-white p-4 shadow-[6px_6px_0_#000]">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Status</p>
+              <p className="mt-2 text-sm font-black uppercase tracking-[0.15em] text-sky-700">
+                {status?.status || "idle"}
+              </p>
+            </div>
+            <div className="rounded-[24px] border-2 border-black bg-white p-4 shadow-[6px_6px_0_#000]">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Duration</p>
+              <p className="mt-2 text-sm font-black">{status?.duration_seconds ? `${status.duration_seconds}s` : "pending"}</p>
+            </div>
+          </div>
+
+          {status && (
+            <div className="rounded-[28px] border-2 border-black bg-[#FFF5DA] p-5 shadow-[8px_8px_0_#000]">
+              <p className="text-sm font-black uppercase tracking-[0.2em] text-amber-900">Live status</p>
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                <div className="rounded-2xl border-2 border-black bg-white p-4 shadow-[4px_4px_0_#000]">
+                  <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Phone</p>
+                  <p className="mt-1 text-sm font-medium">{status.phone_number || phoneNumber || "unknown"}</p>
+                  <p className="mt-3 text-xs font-black uppercase tracking-[0.2em] text-slate-500">Started</p>
+                  <p className="mt-1 text-sm font-medium">{formatTime(status.started_at)}</p>
+                  <p className="mt-3 text-xs font-black uppercase tracking-[0.2em] text-slate-500">Ended</p>
+                  <p className="mt-1 text-sm font-medium">{formatTime(status.ended_at)}</p>
+                </div>
+                <div className="rounded-2xl border-2 border-black bg-white p-4 shadow-[4px_4px_0_#000]">
+                  <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">State</p>
+                  <p className="mt-1 text-2xl font-black uppercase tracking-[0.1em] text-slate-900">
+                    {status.status || "unknown"}
+                  </p>
+                  <p className="mt-3 text-sm font-medium text-slate-700">
+                    {isTerminal
+                      ? "The call has finished. Refresh the summary panel to pull the latest result."
+                      : "The call is still in progress. The backend will keep this status fresh through polling."}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <aside className="space-y-6">
+          <section className="rounded-[28px] border-2 border-black bg-[#DCFCE7] p-5 shadow-[8px_8px_0_#000]">
+            <p className="text-sm font-black uppercase tracking-[0.2em] text-emerald-900">Summary</p>
+            <div className="mt-4 rounded-2xl border-2 border-black bg-white p-4 shadow-[4px_4px_0_#000]">
+              {summary ? (
+                <>
+                  <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Customer</p>
+                  <p className="mt-1 text-sm font-medium">{summary?.customer?.name || summary?.phone_number || "unknown"}</p>
+                  <p className="mt-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">Summary</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-800">
+                    {summary.summary || "No summary available yet."}
+                  </p>
+
+                  {(objectionSummary || objectionItems.length > 0) && (
+                    <>
+                      <p className="mt-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">Objection summary</p>
+                      {objectionSummary?.summary_text && (
+                        <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{objectionSummary.summary_text}</p>
+                      )}
+                      {summary?.risk_level && (
+                        <div className="mt-2 inline-flex rounded-full border-2 border-black bg-[#FDE68A] px-3 py-1 text-xs font-black uppercase tracking-[0.18em]">
+                          Risk: {summary.risk_level}
+                        </div>
+                      )}
+                      {!!objectionItems.length && (
+                        <div className="mt-2 space-y-2">
+                          {objectionItems.map((item, index) => (
+                            <div key={`${item.label || item.type || "objection"}-${index}`} className="rounded-xl border-2 border-black bg-[#FFFDF7] px-3 py-2 text-sm font-medium leading-6 shadow-[3px_3px_0_#000]">
+                              <div className="font-black">{item.label || item.type || "Objection"}</div>
+                              {item.evidence && <div className="mt-1 text-slate-700">{item.evidence}</div>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {!!summary?.buying_signals?.length && (
+                        <div className="mt-3 space-y-2">
+                          <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Buying signals</p>
+                          {summary.buying_signals.map((signal, index) => (
+                            <div key={`${signal.label || signal.type || "signal"}-${index}`} className="rounded-xl border-2 border-black bg-[#ECFCCB] px-3 py-2 text-sm font-medium leading-6 shadow-[3px_3px_0_#000]">
+                              <div className="font-black">{signal.label || signal.type || "Signal"}</div>
+                              {signal.evidence && <div className="mt-1 text-slate-700">{signal.evidence}</div>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {!!summary?.open_questions?.length && (
+                        <div className="mt-3 space-y-2">
+                          <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Open questions</p>
+                          {summary.open_questions.map((question, index) => (
+                            <div key={`${question}-${index}`} className="rounded-xl border-2 border-black bg-[#E0F2FE] px-3 py-2 text-sm font-medium leading-6 shadow-[3px_3px_0_#000]">
+                              {question}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {crmNote && (
+                    <>
+                      <div className="mt-4 flex items-center justify-between gap-3">
+                        <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">CRM note</p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={copyCrmNote}
+                          className="border-2 border-black bg-white px-3 py-1 text-xs font-black uppercase tracking-[0.15em] shadow-[3px_3px_0_#000]"
+                        >
+                          {copiedCrmNote ? "Copied" : "Copy note"}
+                        </Button>
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{crmNote}</p>
+                    </>
+                  )}
+
+                  {!!automationSuggestions.length && (
+                    <>
+                      <p className="mt-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">Automation follow-up</p>
+                      <div className="mt-2 space-y-2">
+                        {automationSuggestions.map((suggestion, index) => {
+                          const label =
+                            typeof suggestion === "string"
+                              ? suggestion
+                              : [suggestion.title, suggestion.description, suggestion.action].filter(Boolean).join(" - ");
+
+                          return (
+                            <div
+                              key={`${index}-${label}`}
+                              className="rounded-xl border-2 border-black bg-[#FFFDF7] px-3 py-2 text-sm font-medium leading-6 shadow-[3px_3px_0_#000]"
+                            >
+                              {label || "Follow-up suggestion available"}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+
+                  {summary?.recommended_next_step && (
+                    <>
+                      <p className="mt-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">Recommended next step</p>
+                      <div className="mt-2 rounded-xl border-2 border-black bg-[#FDE68A] px-3 py-2 text-sm font-black leading-6 shadow-[3px_3px_0_#000]">
+                        {summary.recommended_next_step}
+                      </div>
+                    </>
+                  )}
+
+                  {!!summary.key_points?.length && (
+                    <>
+                      <p className="mt-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">Key points</p>
+                      <ul className="mt-2 space-y-2 text-sm font-medium text-slate-800">
+                        {summary.key_points.map((point: string, index: number) => (
+                          <li key={`${point}-${index}`} className="rounded-xl border-2 border-black bg-[#FFFDF7] px-3 py-2 shadow-[3px_3px_0_#000]">
+                            {point}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+
+                  {!!summary.transcript && (
+                    <>
+                      <p className="mt-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">Transcript</p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{summary.transcript}</p>
+                    </>
+                  )}
+
+                  {summary.recording_url && (
+                    <a
+                      href={summary.recording_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-4 inline-flex rounded-xl border-2 border-black bg-lime-300 px-4 py-2 text-sm font-black shadow-[3px_3px_0_#000]"
+                    >
+                      Open recording
+                    </a>
+                  )}
+                </>
+              ) : (
+                <p className="text-sm font-medium text-slate-700">
+                  The latest call summary appears here after a call completes. Use the refresh button once the backend has
+                  a finished call.
+                </p>
+              )}
+            </div>
+          </section>
+
+          <section className="rounded-[28px] border-2 border-black bg-[#FDE2FF] p-5 shadow-[8px_8px_0_#000]">
+            <p className="text-sm font-black uppercase tracking-[0.2em] text-fuchsia-900">Recent calls</p>
+            <div className="mt-4 space-y-3">
+              {history.length ? (
+                history.map((item) => (
+                  <div key={item.callId} className="rounded-2xl border-2 border-black bg-white p-3 shadow-[4px_4px_0_#000]">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="break-all text-xs font-black uppercase tracking-[0.15em] text-slate-500">{item.callId}</p>
+                      <span className="rounded-full border-2 border-black bg-yellow-300 px-2 py-1 text-[10px] font-black uppercase">
+                        {item.status}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm font-medium">{item.phoneNumber}</p>
+                    <p className="mt-1 text-xs text-slate-600">{formatTime(item.startedAt)}</p>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm font-medium text-slate-700">No calls yet. Start one to populate the history.</p>
+              )}
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  );
+}

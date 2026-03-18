@@ -1,0 +1,101 @@
+export type AuthRole = "user" | "team" | "admin";
+
+export const AUTH_TOKEN_KEY = "accessToken";
+export const AUTH_ROLE_KEY = "userRole";
+export const AUTH_COOKIE_NAME = "accessToken";
+export const AUTH_ROLE_COOKIE_NAME = "userRole";
+export const AUTH_API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export const getPostLoginRoute = (role?: string | null) => {
+  if (role === "admin") return "/dashboard";
+  return "/chat";
+};
+
+const cookieOptions = (maxAgeSeconds: number) => {
+  const secure = typeof window !== "undefined" && window.location.protocol === "https:";
+  return [
+    `Max-Age=${maxAgeSeconds}`,
+    "Path=/",
+    "SameSite=Lax",
+    secure ? "Secure" : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
+};
+
+const setCookie = (name: string, value: string, maxAgeSeconds: number) => {
+  document.cookie = `${name}=${encodeURIComponent(value)}; ${cookieOptions(maxAgeSeconds)}`;
+};
+
+const clearCookie = (name: string) => {
+  document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
+};
+
+export const setAuthSession = (accessToken: string, role: AuthRole, expiresInSeconds = 60 * 60 * 6) => {
+  if (typeof window === "undefined") return;
+
+  localStorage.setItem(AUTH_TOKEN_KEY, accessToken);
+  localStorage.setItem(AUTH_ROLE_KEY, role);
+  setCookie(AUTH_COOKIE_NAME, accessToken, expiresInSeconds);
+  setCookie(AUTH_ROLE_COOKIE_NAME, role, expiresInSeconds);
+};
+
+export const clearAuthSession = () => {
+  if (typeof window === "undefined") return;
+
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem(AUTH_ROLE_KEY);
+  clearCookie(AUTH_COOKIE_NAME);
+  clearCookie(AUTH_ROLE_COOKIE_NAME);
+};
+
+export const signInWithCredentials = async (identifier: string, password: string) => {
+  const body = new URLSearchParams();
+  body.set("username", identifier);
+  body.set("password", password);
+
+  const response = await fetch(`${AUTH_API_BASE_URL}/token`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+    },
+    body,
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data?.detail || "Unable to sign in");
+  }
+
+  const role = (data.role || "user") as AuthRole;
+  setAuthSession(data.access_token, role);
+  return { accessToken: data.access_token as string, role };
+};
+
+export const registerAndSignIn = async ({
+  username,
+  email,
+  password,
+}: {
+  username: string;
+  email: string;
+  password: string;
+}) => {
+  const response = await fetch(`${AUTH_API_BASE_URL}/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ username, email, password }),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data?.detail || "Unable to create account");
+  }
+
+  return signInWithCredentials(email, password);
+};
