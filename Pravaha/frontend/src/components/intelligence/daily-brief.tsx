@@ -48,7 +48,7 @@ export default function DailyBriefPanel({ className }: Props) {
   const load = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(`${API_BASE_URL}/admin/daily_brief`, {
+      const response = await axios.get(`${API_BASE_URL}/admin/intelligence/daily_brief`, {
         headers: getAuthHeaders(),
       });
       setBrief(normalizeBrief(response.data));
