@@ -125,7 +125,8 @@ celerybeat.pid
 *.sage.py
 
 # Environments
-.env
+# .env removed to allow pushing secrets (User Request)
+# .env
 .venv
 env/
 venv/
