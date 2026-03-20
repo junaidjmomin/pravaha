@@ -21,7 +21,7 @@ const SkewedInfiniteScroll = () => {
     
     <div>
         <p className="scroll-m-20 text-4xl mb-6 mx-auto text-center text-black font-extrabold tracking-tight lg:text-3xl dark:drop-shadow-[0_0_0.1rem_#15a9ed] dark:invert">
-      Streamline your process Today with Cleo!
+      Streamline your process Today with Pravaha!
     </p>
         
     <div className="flex items-center justify-center">

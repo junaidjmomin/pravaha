@@ -36,7 +36,7 @@ prompt=PromptTemplate(
     """,
 )
 # Embeddings and LLM setup
-llm = ChatGroq(temperature=0, model_name="Llama3-8b-8192")
+llm = ChatGroq(temperature=0, model_name="llama-3.1-8b-instant")
 embeddings=CohereEmbeddings()
 llm2 = llm|prompt
 prompt_template = PromptTemplate(

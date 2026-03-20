@@ -18,7 +18,7 @@ from langchain.document_loaders import PyPDFLoader, PyPDFDirectoryLoader
 
 os.environ["LANGCHAIN_TRACING_V2"] = "true"
 os.environ["LANGCHAIN_API_KEY"] = os.getenv("LANGCHAIN_API_KEY")
-chat = ChatGroq(temperature=0, model_name="Llama3-8b-8192")
+chat = ChatGroq(temperature=0, model_name="llama-3.1-8b-instant")
 
 
 def generate_proposal(created_by: str = "admin", documents_used: list = None):

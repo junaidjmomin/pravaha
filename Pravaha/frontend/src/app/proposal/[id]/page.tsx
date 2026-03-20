@@ -233,7 +233,7 @@ export default function ProposalPage() {
           <div className="flex items-center justify-between border-b-2 border-black bg-amber-200 px-4 py-3">
             <div>
               <div className="text-xs font-black uppercase tracking-[0.3em] text-slate-600">Buyer Chat</div>
-              <div className="text-sm font-black text-slate-950">Ask CLEO about this proposal</div>
+              <div className="text-sm font-black text-slate-950">Ask Pravaha about this proposal</div>
             </div>
             <button onClick={() => setChatOpen(false)} className="rounded-full border-2 border-black bg-white p-2">
               <LuX size={14} />

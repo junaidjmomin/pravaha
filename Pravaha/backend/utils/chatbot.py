@@ -48,7 +48,7 @@ Context from analytics and documents: {text}
 
 
 class ChatBot:
-    def __init__(self, temperature=0, model_name="Llama3-8b-8192", role="user"):
+    def __init__(self, temperature=0, model_name="llama-3.1-8b-instant", role="user"):
         self.chat = ChatGroq(temperature=temperature, model_name=model_name)
         self.role = role
         self.memory = ConversationBufferMemory(

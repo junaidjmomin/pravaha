@@ -9,7 +9,7 @@ from langchain_groq.chat_models import ChatGroq
 from langchain.prompts import ChatPromptTemplate
 from langchain.chains import LLMChain
 
-llm = ChatGroq(temperature=0, model_name="Llama3-8b-8192")
+llm = ChatGroq(temperature=0, model_name="llama-3.1-8b-instant")
 
 COACHING_PROMPT = ChatPromptTemplate.from_template("""
 You are an expert real-time sales coach. A sales rep is on a live call.

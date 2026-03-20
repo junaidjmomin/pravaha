@@ -8,7 +8,7 @@ const Footer = () => {
         <div className="w-full md:max-w-[420px]">
           
           <p className="font-medium text-black  mt-6 dark:drop-shadow-[0_0_0.3rem_#2b15ed] dark:invert">
-          CLEO is a revolutionary tool designed to streamline the sales process by gathering customer data and generating tailored sales proposals efficiently.
+          Pravaha is a revolutionary tool designed to streamline the sales process by gathering customer data and generating tailored sales proposals efficiently.
           </p>
         </div>
         <div className="w-full md:max-w-[650px] flex flex-col md:flex-row justify-between gap-10">

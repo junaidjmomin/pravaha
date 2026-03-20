@@ -11,7 +11,7 @@ from langchain.memory import ConversationBufferMemory
 from pymongo import MongoClient
 from langchain.memory import ConversationBufferWindowMemory
 class ChatBot:
-    def __init__(self, temperature=0, model_name="Llama3-8b-8192"):
+    def __init__(self, temperature=0, model_name="llama-3.1-8b-instant"):
         self.chat = ChatGroq(temperature=temperature, model_name=model_name)
         self.memory = ConversationBufferMemory(memory_key="chat_history", return_messages=True)
         self.prompt = ChatPromptTemplate.from_template(

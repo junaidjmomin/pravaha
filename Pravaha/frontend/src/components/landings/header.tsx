@@ -19,11 +19,11 @@ const Header = ({ className, ...props }: Props) => {
         <h4 className="mt-4 text-5xl font-bold text-secondary-foreground">
           Start Your Sales Process with Our{" "}
           <p className="scroll-m-20 text-4xl text-black font-extrabold tracking-tight lg:text-5xl dark:drop-shadow-[0_0_0.3rem_#2b15ed] dark:invert">
-            Cleo
+            Pravaha
           </p>
         </h4>
         <p className="text-lg font-medium text-secondary-foreground my-7">
-          CLEO is a revolutionary tool designed to streamline the sales process by gathering customer data and generating tailored sales proposals efficiently.
+          Pravaha is a revolutionary tool designed to streamline the sales process by gathering customer data and generating tailored sales proposals efficiently.
         </p>
         <Link href="/sign-up">
           <button className="mt-4 group relative rounded-lg border-2 border-white bg-black px-5 py-1 font-medium text-white duration-1000 hover:shadow-lg hover:shadow-blue-500/50">
@@ -51,7 +51,7 @@ const Header = ({ className, ...props }: Props) => {
           width={2000}
           height={2000}
           lightSrc="/"
-          darkSrc="/cleo.png"
+          darkSrc="/"
           alt="shadcnkit"
           className="rounded-lg"
         />
