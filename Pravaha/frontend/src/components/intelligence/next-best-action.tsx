@@ -43,7 +43,7 @@ export default function NextBestActionPanel({ className }: Props) {
   const load = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(`${API_BASE_URL}/admin/next_best_action`, {
+      const response = await axios.get(`${API_BASE_URL}/admin/intelligence/next_best_action`, {
         headers: getAuthHeaders(),
       });
       setItems(normalizeActions(response.data));
