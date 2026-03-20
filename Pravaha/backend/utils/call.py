@@ -181,7 +181,7 @@ def _assistant_payload(system_prompt: str, context: str, webhook_url: str, webho
             "provider": DEFAULT_VAPI_VOICE_PROVIDER,
             "voiceId": DEFAULT_VAPI_VOICE_ID,
         },
-        "firstMessage": "Hello, this is Cleo from Pravaha. How can I assist you today?",
+        "firstMessage": "Hello, this is pravaha from Pravaha. How can I assist you today?",
         "endCallFunctionEnabled": True,
         "endCallMessage": "Happy to help! Goodbye!",
     }

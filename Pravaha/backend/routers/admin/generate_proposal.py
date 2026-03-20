@@ -1,8 +1,8 @@
 import os
 import dotenv
 import requests
-from langchain.prompts import ChatPromptTemplate
-from langchain_groq.chat_models import ChatGroq
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_groq import ChatGroq
 from langchain.globals import set_llm_cache
 from langchain.cache import InMemoryCache
 import pypandoc
@@ -14,7 +14,7 @@ from utils.database import Database
 
 dotenv.load_dotenv()
 from langchain.chains.summarize import load_summarize_chain
-from langchain.document_loaders import PyPDFLoader, PyPDFDirectoryLoader
+from langchain_community.document_loaders import PyPDFLoader, PyPDFDirectoryLoader
 
 os.environ["LANGCHAIN_TRACING_V2"] = "true"
 os.environ["LANGCHAIN_API_KEY"] = os.getenv("LANGCHAIN_API_KEY")

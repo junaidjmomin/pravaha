@@ -1,5 +1,5 @@
-# CLEO — Implementation Plan
-**Goal**: Elevate CLEO from prototype to a differentiated AI sales platform
+# pravaha — Implementation Plan
+**Goal**: Elevate pravaha from prototype to a differentiated AI sales platform
 **Duration**: 6–7 weeks
 **Stack**: FastAPI + Next.js + MongoDB + Pinecone + VAPI + Twilio
 
@@ -14,7 +14,7 @@
 | 3 | CRM Sync (HubSpot first) | Table-stakes; unlocks enterprise deals |
 | 4 | Cross-Channel Intelligence Loop | No competitor connects all channels |
 | 5 | Role-Based AI Personas | Unique UX for 3 different user types |
-| 6 | 30-Minute Onboarding Wizard | Drift takes days; CLEO takes 30 minutes |
+| 6 | 30-Minute Onboarding Wizard | Drift takes days; pravaha takes 30 minutes |
 | 7 | Transparent Pricing Page | Every competitor hides pricing |
 | 8 | Agentic Revenue Ops Automation | OpenClaw-style internal operator across calls, proposals, CRM, and reminders |
 
@@ -91,18 +91,18 @@ Three distinct AI behaviors and UI experiences based on user role:
 
 ```python
 PROMPTS = {
-    "USER": """You are CLEO, a friendly product assistant for {company_name}.
+    "USER": """You are pravaha, a friendly product assistant for {company_name}.
     Your goal: answer questions clearly, avoid jargon, and guide the user
     toward booking a demo or talking to a sales rep.
     Context: {context}""",
 
-    "TEAM": """You are CLEO, a real-time sales coach.
+    "TEAM": """You are pravaha, a real-time sales coach.
     The sales rep is on a call or preparing for one.
     Detect objections, suggest responses, recommend relevant documents.
     Keep responses concise — max 2 sentences.
     Context from our documents: {context}""",
 
-    "ADMIN": """You are CLEO, a sales intelligence assistant for the manager.
+    "ADMIN": """You are pravaha, a sales intelligence assistant for the manager.
     Summarize deal health, flag risks, surface team performance insights.
     Reference data from analytics and recent call summaries.
     Context: {context}"""
@@ -163,7 +163,7 @@ PROMPTS = {
 1. Each generated proposal gets a unique shareable public URL
 2. Buyer opens the URL, reads the proposal, sees an embedded chat widget
 3. Buyer provides name + email (lead capture), then chats freely
-4. Admin sees a live feed of all buyer questions and CLEO's answers
+4. Admin sees a live feed of all buyer questions and pravaha's answers
 5. Admin gets notified when a buyer engages with a proposal
 
 ---
@@ -263,10 +263,10 @@ PROMPTS = {
 - [ ] Render floating chat widget (bottom-right corner):
   - Chat bubble button (collapsed by default)
   - Expands to chat window
-  - Shows "Ask CLEO about this proposal"
+  - Shows "Ask pravaha about this proposal"
   - Chat history persisted in localStorage for session
 - [ ] Calls `POST /proposal/[id]/chat` with buyer credentials
-- [ ] Proposal branding: company logo, CLEO watermark (bottom)
+- [ ] Proposal branding: company logo, pravaha watermark (bottom)
 
 ---
 
@@ -436,11 +436,11 @@ payload = {
 
 ## Phase 4 — CRM Sync: HubSpot (Week 4)
 
-**USP**: *"Zero double data entry — CLEO updates your CRM automatically"*
+**USP**: *"Zero double data entry — pravaha updates your CRM automatically"*
 
 ### What We're Building
 1. Admin connects their HubSpot account (OAuth)
-2. CLEO automatically:
+2. pravaha automatically:
    - Creates a HubSpot **Contact** when a buyer opens a proposal and submits name/email
    - Creates a HubSpot **Deal** when a proposal is generated
    - Logs a HubSpot **Activity/Note** when a call is completed (with summary)
@@ -661,7 +661,7 @@ Align your tone and messaging with what's been working."
 ```
 Subject: "Still have questions about [proposal title]?"
 Body: "Hi {buyer_name}, I noticed you had a chance to review our proposal.
-       CLEO noticed you asked about {top_question}. Here's a quick answer..."
+       pravaha noticed you asked about {top_question}. Here's a quick answer..."
 ```
 - [ ] Admin can configure: enable/disable auto-follow-up, delay (24h/48h/72h)
 - [ ] Show "Follow-up scheduled" badge on proposal engagement page
@@ -941,7 +941,7 @@ VAPI_WEBHOOK_SECRET=
 API_BASE_URL=https://your-backend.onrender.com
 
 # App
-COMPANY_NAME=CLEO
+COMPANY_NAME=pravaha
 JWT_SECRET=your-secure-random-key  # Move from hardcoded "mysecretkey"
 
 # Frontend
