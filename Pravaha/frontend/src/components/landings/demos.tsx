@@ -9,7 +9,7 @@ const Demos = () => {
         <div className="text-start max-w-[496px] flex flex-col gap-[30px]">
           <div className="font-bold text-5xl">Track and analyze sales</div>
           <p className="font-medium text-secondary-foreground">
-          Cleo also offers an AI Voice Call feature, enabling communication between the assistant and the customer.
+          Pravaha also offers an AI Voice Call feature, enabling communication between the assistant and the customer.
           </p>
 
           <div>
@@ -57,7 +57,7 @@ const Demos = () => {
         <div className="text-start max-w-[420px] flex flex-col gap-[30px]">
           <h4 className="font-bold text-5xl">Sales Proposal Generation</h4>
           <p className="font-medium text-secondary-foreground">
-          Cleo generates effective sales proposals based on previous chats, analytics and company documents.
+          Pravaha generates effective sales proposals based on previous chats, analytics and company documents.
           </p>
 
           <div>

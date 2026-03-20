@@ -12,7 +12,7 @@ const FEATURES = [
   { icon: <LuBarChart4 size={22} />, title: "Sales Analytics", desc: "Pipeline health, conversion trends, deal risks — all in one dashboard.", color: "#FBBF24", bg: "#FFFBEB" },
 ];
 
-const TICKER_ITEMS = ["GROQ · LLAMA3", "RAG PIPELINE", "PINECONE VECTOR DB", "COHERE EMBEDDINGS", "VAPI + TWILIO", "LANGCHAIN", "MONGODB ATLAS", "NEOBRUTALISM UI"];
+const TICKER_ITEMS = ["FASTER LEAD RESPONSE", "LIVE CALL COACHING", "SMART PROPOSALS IN MINUTES", "PERSONALIZED BULK OUTREACH", "ROLE-BASED AI ASSISTANTS", "PIPELINE RISK ALERTS", "BUYER ENGAGEMENT TRACKING", "SINGLE SALES WORKSPACE"];
 
 export default function LandingPage() {
   return (
@@ -45,10 +45,6 @@ export default function LandingPage() {
         <div style={{ position: "absolute", top: "60px", right: "40px", width: "80px", height: "80px", backgroundColor: "#FF6B9D", border: "2px solid #1A1A1A", borderRadius: "14px", boxShadow: "4px 4px 0px #1A1A1A", transform: "rotate(12deg)", opacity: 0.8 }} />
         <div style={{ position: "absolute", top: "160px", right: "160px", width: "50px", height: "50px", backgroundColor: "#FBBF24", border: "2px solid #1A1A1A", borderRadius: "50%", boxShadow: "3px 3px 0px #1A1A1A", opacity: 0.8 }} />
         <div style={{ position: "absolute", bottom: "20px", left: "10px", width: "60px", height: "60px", backgroundColor: "#C4B5FD", border: "2px solid #1A1A1A", borderRadius: "10px", boxShadow: "4px 4px 0px #1A1A1A", transform: "rotate(-8deg)", opacity: 0.8 }} />
-
-        <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "5px 14px", backgroundColor: "#FBBF24", border: "2px solid #1A1A1A", borderRadius: "9999px", boxShadow: "3px 3px 0px #1A1A1A", fontSize: "0.75rem", fontWeight: 800, color: "#1A1A1A", marginBottom: "24px" }}>
-          <LuZap size={12} /> BUILT FOR 100x BUILDATHON
-        </div>
 
         <h1 style={{ fontSize: "clamp(2.5rem, 6vw, 4.5rem)", fontWeight: 800, color: "#1A1A1A", lineHeight: 1.05, letterSpacing: "-0.02em", marginBottom: "20px", maxWidth: "800px" }}>
           Close More Deals<br />
@@ -132,7 +128,7 @@ export default function LandingPage() {
           </div>
           <span style={{ fontWeight: 800, color: "#1A1A1A", fontSize: "0.9rem" }}>Pravaha</span>
         </div>
-        <p style={{ fontSize: "0.78rem", color: "#9CA3AF", margin: 0 }}>Built with ⚡ for 100x Buildathon · Powered by Groq + Pinecone + VAPI</p>
+        <p style={{ fontSize: "0.78rem", color: "#9CA3AF", margin: 0 }}>AI sales execution platform for faster deal cycles.</p>
       </footer>
 
       <style>{`

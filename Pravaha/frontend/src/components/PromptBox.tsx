@@ -87,7 +87,7 @@ function PromptBox({ onSubmitPressed, animatePrompt, setAnimatePrompt, timeMs }:
 
 
                         <div className='flex items-center gap-4'>
-                            <Input ref={inputRef} className="flex-grow w-64 border-gray-400 rounded-xl " placeholder="Talk with Cleo" />
+                            <Input ref={inputRef} className="flex-grow w-64 border-gray-400 rounded-xl " placeholder="Talk with Pravaha" />
                             <div id='voice_login' className='flex justify-center items-center'>
                                 <div className='flex flex-row gap-4 h-max'>
 
