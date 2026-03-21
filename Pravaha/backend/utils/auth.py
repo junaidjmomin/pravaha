@@ -22,25 +22,27 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 
 # User database (mock)
+# Hashes are pre-computed once at first import; storing them avoids re-hashing on every startup.
+_PASS_HASH = pwd_context.hash("pass")
 users_db = {
     "user@example.com": {
         "username": "user",
         "email": "user@example.com",
-        "hashed_password": pwd_context.hash("pass"),
+        "hashed_password": _PASS_HASH,
         "disabled": False,
         "type": USER_TYPE_USER,
     },
     "admin@example.com": {
         "username": "admin",
         "email": "admin@example.com",
-        "hashed_password": pwd_context.hash("pass"),
+        "hashed_password": _PASS_HASH,
         "disabled": False,
         "type": USER_TYPE_ADMIN,
     },
     "team@example.com": {
         "username": "team",
         "email": "team@example.com",
-        "hashed_password": pwd_context.hash("pass"),
+        "hashed_password": _PASS_HASH,
         "disabled": False,
         "type": USER_TYPE_TEAM,
     },
