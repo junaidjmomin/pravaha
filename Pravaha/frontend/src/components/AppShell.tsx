@@ -1,0 +1,125 @@
+"use client";
+
+import { Sidebar } from "@/components/Sidebar";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { LuSearch } from "react-icons/lu";
+
+const QUICK_NAV = [
+  { label: "Dashboard", href: "/dashboard", keywords: "home analytics brief actions" },
+  { label: "AI Chat", href: "/chat", keywords: "chat assistant buyer team admin" },
+  { label: "PDF Ingestion", href: "/dashboard/pdf", keywords: "pdf upload ingest documents" },
+  { label: "Agent Calls", href: "/dashboard/voice", keywords: "voice calls coaching transcript objections" },
+  { label: "Mass Mail", href: "/dashboard/email", keywords: "email campaigns outreach bulk" },
+  { label: "Proposals", href: "/dashboard/proposals", keywords: "proposal buyer engagement revisions" },
+  { label: "Sales Coach", href: "/salesteam_chatbot", keywords: "sales rep objections coach" },
+  { label: "Settings", href: "/dashboard/settings", keywords: "hubspot crm automations integration" },
+  { label: "Onboarding", href: "/onboarding", keywords: "setup wizard company docs" },
+  { label: "Pricing", href: "/pricing", keywords: "plans subscription enterprise growth starter" },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const results = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    if (!normalized) return QUICK_NAV;
+    return QUICK_NAV.filter((item) =>
+      `${item.label} ${item.keywords}`.toLowerCase().includes(normalized)
+    );
+  }, [query]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setOpen((value) => !value);
+      }
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    setOpen(false);
+    setQuery("");
+  }, [pathname]);
+
+  return (
+    <div
+      className="flex h-screen w-screen overflow-hidden"
+      style={{
+        backgroundColor: "#FAFAF5",
+        backgroundImage: "linear-gradient(#E5E5DD 1px, transparent 1px), linear-gradient(90deg, #E5E5DD 1px, transparent 1px)",
+        backgroundSize: "24px 24px",
+      }}
+    >
+      <Sidebar />
+      <div className="flex-1 h-full flex flex-col overflow-hidden">
+        <div className="border-b-2 border-black bg-white px-4 py-3 lg:px-6">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="flex w-full max-w-xl items-center gap-3 rounded-2xl border-2 border-black bg-[#FFFDF7] px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
+          >
+            <LuSearch className="text-slate-500" size={18} />
+            <span className="flex-1 text-sm font-semibold text-slate-600">
+              Search pages, automations, proposals, or settings
+            </span>
+            <span className="rounded-lg border-2 border-black bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-slate-600">
+              Ctrl K
+            </span>
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4 lg:p-6">
+          {children}
+        </div>
+      </div>
+      {open && (
+        <div className="absolute inset-0 z-50 flex items-start justify-center bg-black/20 px-4 py-16" onClick={() => setOpen(false)}>
+          <div
+            className="w-full max-w-2xl rounded-[28px] border-2 border-black bg-white p-5 shadow-[10px_10px_0_#000]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 rounded-2xl border-2 border-black bg-[#FFFDF7] px-4 py-3 shadow-[4px_4px_0_#000]">
+              <LuSearch className="text-slate-500" size={18} />
+              <input
+                autoFocus
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Jump to dashboard pages and key workflows"
+                className="w-full bg-transparent text-sm font-semibold text-slate-800 outline-none"
+              />
+            </div>
+            <div className="mt-4 space-y-3">
+              {results.length ? (
+                results.map((item) => (
+                  <button
+                    key={item.href}
+                    type="button"
+                    onClick={() => router.push(item.href)}
+                    className="block w-full rounded-2xl border-2 border-black bg-slate-50 px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
+                  >
+                    <div className="text-sm font-black text-slate-950">{item.label}</div>
+                    <div className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{item.href}</div>
+                  </button>
+                ))
+              ) : (
+                <div className="rounded-2xl border-2 border-dashed border-black bg-slate-50 px-4 py-6 text-sm font-semibold text-slate-500">
+                  No matches. Try &quot;proposal&quot;, &quot;crm&quot;, &quot;calls&quot;, or &quot;pricing&quot;.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
