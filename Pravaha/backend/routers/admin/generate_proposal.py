@@ -4,7 +4,7 @@ import requests
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_groq import ChatGroq
 from langchain.globals import set_llm_cache
-from langchain.cache import InMemoryCache
+from langchain_community.cache import InMemoryCache
 import pypandoc
 
 set_llm_cache(InMemoryCache())

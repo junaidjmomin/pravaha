@@ -9,10 +9,23 @@ from pymongo import MongoClient
 
 load_dotenv()
 
+# Singleton MongoClient — created once, reused across all requests
+_mongo_client: Optional[MongoClient] = None
+
+
+def _get_client() -> MongoClient:
+    global _mongo_client
+    if _mongo_client is None:
+        _mongo_client = MongoClient(
+            os.environ["CONNECTION_STRING"],
+            serverSelectionTimeoutMS=5000,
+        )
+    return _mongo_client
+
 
 class Database:
     def __init__(self, db_name: str):
-        self.client = MongoClient(os.environ["CONNECTION_STRING"])
+        self.client = _get_client()
         self.db = self.client[db_name]
 
         self.chats = self.db["chats"]
