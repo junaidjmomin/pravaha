@@ -184,7 +184,7 @@ export default function ProposalPage() {
                   Proposal {proposalId}
                   {createdAt ? ` - ${new Date(createdAt).toLocaleString()}` : ""}
                 </div>
-                <div className="max-h-[calc(100vh-240px)] overflow-auto bg-white p-4 prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
+                <div className="max-h-[calc(100vh-240px)] overflow-auto bg-white p-4 prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />
               </div>
             )}
           </section>

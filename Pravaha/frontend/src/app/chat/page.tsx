@@ -216,7 +216,7 @@ function ChatPage() {
           </div>
 
           {/* Input area */}
-          <div style={{ padding: "16px 20px", borderTop: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", flexShrink: 0 }}>
+          <div className="pb-16 md:pb-0" style={{ padding: "16px 20px", borderTop: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", flexShrink: 0 }}>
             <div style={{ display: "flex", gap: "10px", maxWidth: "800px", margin: "0 auto" }}>
               <input
                 value={input}
@@ -251,6 +251,7 @@ function ChatPage() {
               animate={{ width: 280, opacity: 1 }}
               exit={{ width: 0, opacity: 0 }}
               transition={{ duration: 0.2 }}
+              className="fixed inset-y-0 right-0 z-40 md:relative md:inset-auto md:z-auto"
               style={{ borderLeft: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", overflow: "hidden", flexShrink: 0 }}
             >
               <div style={{ width: 280, height: "100%", overflowY: "auto", padding: "16px" }}>
