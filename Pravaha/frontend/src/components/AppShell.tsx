@@ -4,6 +4,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LuSearch } from "react-icons/lu";
+import { API_BASE_URL } from "@/lib/api";
 
 const QUICK_NAV = [
   { label: "Dashboard", href: "/dashboard", keywords: "home analytics brief actions" },
@@ -18,18 +19,55 @@ const QUICK_NAV = [
   { label: "Pricing", href: "/pricing", keywords: "plans subscription enterprise growth starter" },
 ];
 
+interface SearchResult {
+  type: "document" | "proposal" | "call";
+  id: string;
+  title: string;
+  snippet: string;
+  score: number;
+  created_at: string;
+}
+
+const RESULT_HREF: Record<string, string> = {
+  document: "/dashboard/pdf",
+  proposal: "/dashboard/proposals",
+  call: "/dashboard/voice",
+};
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const pathname = usePathname();
   const router = useRouter();
 
-  const results = useMemo(() => {
+  const navResults = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     if (!normalized) return QUICK_NAV;
     return QUICK_NAV.filter((item) =>
       `${item.label} ${item.keywords}`.toLowerCase().includes(normalized)
     );
+  }, [query]);
+
+  useEffect(() => {
+    if (query.length < 3) {
+      setSearchResults([]);
+      return;
+    }
+    const timeout = setTimeout(async () => {
+      try {
+        const token = localStorage.getItem("accessToken");
+        const res = await fetch(
+          `${API_BASE_URL}/admin/search?q=${encodeURIComponent(query)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setSearchResults(data.results || []);
+        }
+      } catch { /* ignore */ }
+    }, 300);
+    return () => clearTimeout(timeout);
   }, [query]);
 
   useEffect(() => {
@@ -98,20 +136,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="w-full bg-transparent text-sm font-semibold text-slate-800 outline-none"
               />
             </div>
-            <div className="mt-4 space-y-3">
-              {results.length ? (
-                results.map((item) => (
-                  <button
-                    key={item.href}
-                    type="button"
-                    onClick={() => router.push(item.href)}
-                    className="block w-full rounded-2xl border-2 border-black bg-slate-50 px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
-                  >
-                    <div className="text-sm font-black text-slate-950">{item.label}</div>
-                    <div className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{item.href}</div>
-                  </button>
-                ))
-              ) : (
+            <div className="mt-4 space-y-3 max-h-[60vh] overflow-y-auto">
+              {navResults.length > 0 && (
+                <>
+                  <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-400 px-1">Pages</div>
+                  {navResults.map((item) => (
+                    <button
+                      key={item.href}
+                      type="button"
+                      onClick={() => router.push(item.href)}
+                      className="block w-full rounded-2xl border-2 border-black bg-slate-50 px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
+                    >
+                      <div className="text-sm font-black text-slate-950">{item.label}</div>
+                      <div className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{item.href}</div>
+                    </button>
+                  ))}
+                </>
+              )}
+
+              {searchResults.length > 0 && (
+                <>
+                  <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-400 px-1 pt-2">Search Results</div>
+                  {searchResults.map((result, i) => (
+                    <button
+                      key={`${result.type}-${result.id}-${i}`}
+                      type="button"
+                      onClick={() => router.push(RESULT_HREF[result.type] || "/dashboard")}
+                      className="block w-full rounded-2xl border-2 border-black bg-white px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black uppercase tracking-[0.15em] rounded-full border-2 border-black px-2 py-0.5 bg-slate-100">{result.type}</span>
+                        <span className="text-sm font-black text-slate-950">{result.title}</span>
+                      </div>
+                      {result.snippet && (
+                        <div className="mt-1 text-xs text-slate-500 truncate">{result.snippet}</div>
+                      )}
+                    </button>
+                  ))}
+                </>
+              )}
+
+              {navResults.length === 0 && searchResults.length === 0 && (
                 <div className="rounded-2xl border-2 border-dashed border-black bg-slate-50 px-4 py-6 text-sm font-semibold text-slate-500">
                   No matches. Try &quot;proposal&quot;, &quot;crm&quot;, &quot;calls&quot;, or &quot;pricing&quot;.
                 </div>
