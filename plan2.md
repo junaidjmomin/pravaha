@@ -13,6 +13,18 @@
 | Block 1 | Task 1.2 | ✅ DONE | Migrated auth from in-memory to MongoDB, created migration script |
 | Block 2 | Task 2.1 | ✅ DONE | Replaced hardcoded analytics with real MongoDB queries |
 | Block 3 | Task 3.1 | ✅ DONE | Implemented 5 real automation runners (summarize, draft, CRM note, reminder, brief) |
+| Block 4 | Task 4.1 | ✅ DONE | WebSocket coaching panel in voice-call.tsx; connects on call start, shows live tips |
+| Block 5 | Task 5.1 | ✅ DONE | Onboarding step 2 now uploads PDFs to /admin/upload_pdf and selects them |
+| Block 6 | Task 6.1 | ✅ DONE | GET /admin/search endpoint with Pinecone + MongoDB text search |
+| Block 6 | Task 6.2 | ✅ DONE | AppShell Ctrl+K shows backend results below nav items |
+| Block 7 | Task 7.1 | ✅ DONE (pre-existing) | JWT secret uses os.getenv("SECRET_KEY") |
+| Block 7 | Task 7.2 | ✅ DONE (pre-existing) | Session secret uses os.getenv("SESSION_SECRET") |
+| Block 7 | Task 7.3 | ✅ DONE | VAPI webhook verifies hmac sha256 signature when VAPI_WEBHOOK_SECRET is set |
+| Block 7 | Task 7.4 | ✅ DONE | Both dangerouslySetInnerHTML usages now use DOMPurify.sanitize() |
+| Block 8 | Task 8.1 | ✅ DONE | Mobile bottom bar (5 items) in Sidebar.tsx; desktop sidebar hidden on <md |
+| Block 8 | Task 8.2 | ✅ DONE (pre-existing) | Dashboard grid already uses col-span-12 with lg breakpoints |
+| Block 8 | Task 8.3 | ✅ DONE | Chat input has pb-16 on mobile; side panel is fixed overlay on small screens |
+| Block 8 | Task 8.4 | ✅ DONE | Voice page has pb-20 on mobile; coaching panel stacks naturally |
 
 ---
 
@@ -68,9 +80,9 @@ The codebase is ~75% complete. Here's what's **fully working** and should NOT be
 
 ---
 
-## Remaining Work: 4 Blocks (Tasks 4.1–8.4)
+## ✅ All Blocks Complete
 
-**Blocks 1–3 are COMPLETE.** Remaining blocks are feature enhancements and security/UX improvements.
+**All 8 blocks are now implemented.** Summary of remaining work completed 2026-03-24:
 
 ---
 
@@ -588,7 +600,7 @@ async def _run_manager_daily_brief(automation: dict) -> dict:
 
 ---
 
-## Block 4 — WebSocket Live Coaching on Frontend
+## ✅ Block 4 — WebSocket Live Coaching on Frontend — COMPLETED
 
 ### Task 4.1: Add WebSocket Connection to Voice Page
 
@@ -700,7 +712,7 @@ useEffect(() => {
 
 ---
 
-## Block 5 — Fix Onboarding Step 2 (PDF Upload)
+## ✅ Block 5 — Fix Onboarding Step 2 (PDF Upload) — COMPLETED
 
 ### Task 5.1: Wire Onboarding Upload to Backend
 
@@ -759,7 +771,7 @@ Call `uploadFiles()` in the file input's `onChange` handler (or on a "Upload" bu
 
 ---
 
-## Block 6 — Global Search Backend Endpoint
+## ✅ Block 6 — Global Search Backend Endpoint — COMPLETED
 
 ### Task 6.1: Add Semantic Search Endpoint
 
@@ -909,7 +921,7 @@ useEffect(() => {
 
 ---
 
-## Block 7 — Security Fixes
+## ✅ Block 7 — Security Fixes — COMPLETED
 
 ### Task 7.1: Move JWT Secret to Environment Variable
 
@@ -986,7 +998,7 @@ dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(htmlContent) }}
 
 ---
 
-## Block 8 — Mobile Responsiveness
+## ✅ Block 8 — Mobile Responsiveness — COMPLETED
 
 ### Task 8.1: Responsive Sidebar
 

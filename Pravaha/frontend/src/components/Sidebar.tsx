@@ -37,6 +37,14 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Settings", href: "/dashboard/settings", icon: <LuSettings2 size={16} /> },
 ];
 
+const MOBILE_NAV: NavItem[] = [
+  { label: "Dashboard", href: "/dashboard", icon: <LuBarChart4 size={20} /> },
+  { label: "Chat", href: "/chat", icon: <LuBrain size={20} /> },
+  { label: "Proposals", href: "/dashboard/proposals", icon: <LuFileText size={20} /> },
+  { label: "Email", href: "/dashboard/email", icon: <LuMailSearch size={20} /> },
+  { label: "Voice", href: "/dashboard/voice", icon: <LuVoicemail size={20} /> },
+];
+
 export const Sidebar = () => {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
@@ -53,14 +61,33 @@ export const Sidebar = () => {
   };
 
   return (
+    <>
+    {/* Mobile bottom tab bar */}
+    <nav className="fixed bottom-0 left-0 right-0 z-50 flex md:hidden items-center justify-around bg-white border-t-2 border-black py-2">
+      {MOBILE_NAV.map((item) => {
+        const active = isActive(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`flex flex-col items-center gap-0.5 px-2 py-1 text-xs font-semibold ${active ? "text-indigo-600" : "text-gray-500"}`}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+
+    {/* Desktop sidebar */}
     <aside
+      className="hidden md:flex"
       style={{
         width: collapsed ? "64px" : "220px",
         minWidth: collapsed ? "64px" : "220px",
         transition: "width 0.25s ease, min-width 0.25s ease",
         backgroundColor: "#FFFFFF",
         borderRight: "2px solid #1A1A1A",
-        display: "flex",
         flexDirection: "column",
         height: "100vh",
         position: "relative",
@@ -262,5 +289,6 @@ export const Sidebar = () => {
         </button>
       </div>
     </aside>
+    </>
   );
 };

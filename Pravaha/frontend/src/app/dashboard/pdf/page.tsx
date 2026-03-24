@@ -355,7 +355,7 @@ export default function PDF() {
                 <div className="border-b-2 border-black bg-amber-200 px-4 py-2 text-xs font-black uppercase tracking-[0.3em] text-black">
                   {preview.fileName}
                 </div>
-                <div className="max-h-[520px] overflow-auto p-4 text-sm text-slate-900" dangerouslySetInnerHTML={{ __html: preview.html }} />
+                <div className="max-h-[520px] overflow-auto p-4 text-sm text-slate-900" dangerouslySetInnerHTML={{ __html: sanitizeHtml(preview.html) }} />
               </div>
             ) : (
               <div className="mt-4 rounded-xl border-2 border-dashed border-black bg-slate-50 p-6 text-sm font-medium text-slate-500">

@@ -405,11 +405,27 @@ async def vapi_webhook(request: Request):
     VAPI sends live transcript chunks here.
     We analyze each customer utterance and push coaching tips to the rep's WebSocket.
     """
+    import hmac
+    import hashlib
+    import json as _json
     from utils.coaching import analyze_utterance
     from utils.database import Database
 
+    body = await request.body()
+
+    webhook_secret = os.getenv("VAPI_WEBHOOK_SECRET")
+    if webhook_secret:
+        signature = request.headers.get("x-vapi-signature", "")
+        expected = hmac.new(
+            webhook_secret.encode(),
+            body,
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(signature, expected):
+            raise HTTPException(status_code=401, detail="Invalid webhook signature")
+
     try:
-        payload = await request.json()
+        payload = _json.loads(body)
     except Exception:
         return {"status": "ignored"}
 
