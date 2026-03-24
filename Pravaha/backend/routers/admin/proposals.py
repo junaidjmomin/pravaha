@@ -227,7 +227,7 @@ def _set_revision_suggestion_status(db: Database, proposal_id: str, suggestion_i
 @router.get("")
 async def list_proposals(_: str = Depends(is_admin)):
     """List all generated proposals with engagement stats (no HTML content)."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     proposals = db.get_all_proposals_list()
     return proposals
 
@@ -235,7 +235,7 @@ async def list_proposals(_: str = Depends(is_admin)):
 @router.get("/{proposal_id}/engagement")
 async def proposal_engagement(proposal_id: str, _: str = Depends(is_admin)):
     """Get detailed engagement data for a specific proposal."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     data = db.get_proposal_engagement(proposal_id)
     if not data:
         raise HTTPException(status_code=404, detail="Proposal not found")
@@ -245,7 +245,7 @@ async def proposal_engagement(proposal_id: str, _: str = Depends(is_admin)):
 @router.delete("/{proposal_id}")
 async def archive_proposal(proposal_id: str, _: str = Depends(is_admin)):
     """Archive (soft-delete) a proposal."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     db.proposals_col.update_one(
         {"proposal_id": proposal_id},
         {"$set": {"status": "archived"}}
@@ -256,7 +256,7 @@ async def archive_proposal(proposal_id: str, _: str = Depends(is_admin)):
 @router.get("/{proposal_id}/revision-suggestions")
 async def list_revision_suggestions(proposal_id: str, _: str = Depends(is_admin)):
     """Return stored proposal revision suggestions, if any."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     proposal = _proposal_doc(db, proposal_id)
     return {
         "proposal_id": proposal_id,
@@ -272,7 +272,7 @@ async def generate_revision_suggestions(
     _: str = Depends(is_admin),
 ):
     """Generate buyer-question-driven revision suggestions for a proposal."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     proposal = _proposal_doc(db, proposal_id)
 
     existing = proposal.get("revision_suggestions", [])
@@ -301,7 +301,7 @@ async def apply_revision_suggestion(
     _: str = Depends(is_admin),
 ):
     """Mark a revision suggestion as applied and persist the change."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     proposal = _proposal_doc(db, proposal_id)
     suggestion = _find_revision_suggestion(proposal, suggestion_id)
     if not suggestion:
@@ -333,7 +333,7 @@ async def dismiss_revision_suggestion(
     _: str = Depends(is_admin),
 ):
     """Mark a revision suggestion as dismissed."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     _proposal_doc(db, proposal_id)
     updated_suggestion = _set_revision_suggestion_status(db, proposal_id, suggestion_id, "dismissed")
     return {
@@ -350,7 +350,7 @@ async def regenerate_section_from_questions(
     _: str = Depends(is_admin),
 ):
     """Heuristically regenerate a named proposal section using buyer questions."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     proposal = _proposal_doc(db, proposal_id)
     section_name = _normalize_section_name(body.section_name)
     questions = _question_texts(proposal)
@@ -400,7 +400,7 @@ class FollowupConfigRequest(BaseModel):
 @router.get("/followup-config")
 async def get_followup_config(current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
     """Return the current auto-follow-up configuration."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     return db.get_followup_config(current_user["email"])
 
 
@@ -411,7 +411,7 @@ async def save_followup_config(
     _: str = Depends(is_admin),
 ):
     """Enable/disable auto-follow-up and set the stale-hours threshold."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     return db.save_followup_config(current_user["email"], body.enabled, body.delay_hours)
 
 
@@ -421,7 +421,7 @@ async def list_stale_proposals(
     _: str = Depends(is_admin),
 ):
     """Return proposals with buyer activity older than `hours` that have not received a follow-up."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     stale = db.get_stale_proposals(stale_hours=hours)
     return {"stale_proposals": stale, "count": len(stale), "threshold_hours": hours}
 
@@ -476,7 +476,7 @@ async def trigger_followups(
     """
     from .sendbulk import send_mails
 
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     config = db.get_followup_config(current_user["email"])
     if not config.get("enabled"):
         return {"message": "Auto-follow-up is disabled.", "sent": []}
