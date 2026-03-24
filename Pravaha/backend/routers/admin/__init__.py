@@ -153,3 +153,72 @@ async def get_onboarding_status(current_user: dict = Depends(get_current_user)):
 
 
 router.include_router(intelligence_router)
+
+
+@router.get("/search")
+async def search(q: str, types: str = "docs,proposals,calls", current_user: dict = Depends(get_current_user)):
+    """Semantic search across documents, proposals, and calls."""
+    from utils.database import db as _db
+    results = []
+    type_list = [t.strip() for t in types.split(",")]
+
+    # Search documents via Pinecone
+    if "docs" in type_list:
+        try:
+            from utils.vectorbase import query_index
+            docs = query_index(q, top_k=5)
+            for doc in docs:
+                results.append({
+                    "type": "document",
+                    "id": doc.metadata.get("source", ""),
+                    "title": doc.metadata.get("source", "Unknown Document"),
+                    "snippet": doc.page_content[:200],
+                    "score": float(doc.metadata.get("score", 0)),
+                    "created_at": "",
+                })
+        except Exception:
+            pass
+
+    # Search proposals via MongoDB text search
+    if "proposals" in type_list:
+        try:
+            # Ensure text index exists
+            _db.db["proposals"].create_index([("html_content", "text"), ("title", "text")], background=True)
+            proposal_results = _db.db["proposals"].find(
+                {"$text": {"$search": q}},
+                {"score": {"$meta": "textScore"}},
+            ).sort([("score", {"$meta": "textScore"})]).limit(5)
+            for p in proposal_results:
+                results.append({
+                    "type": "proposal",
+                    "id": str(p.get("proposal_id", p.get("_id", ""))),
+                    "title": p.get("title", "Untitled Proposal"),
+                    "snippet": p.get("html_content", "")[:200],
+                    "score": p.get("score", 0),
+                    "created_at": str(p.get("created_at", "")),
+                })
+        except Exception:
+            pass
+
+    # Search call summaries
+    if "calls" in type_list:
+        try:
+            _db.db["calls"].create_index([("summary", "text"), ("transcript", "text")], background=True)
+            call_results = _db.db["calls"].find(
+                {"$text": {"$search": q}},
+                {"score": {"$meta": "textScore"}},
+            ).sort([("score", {"$meta": "textScore"})]).limit(5)
+            for c in call_results:
+                results.append({
+                    "type": "call",
+                    "id": str(c.get("call_id", c.get("_id", ""))),
+                    "title": f"Call {c.get('call_id', 'Unknown')}",
+                    "snippet": c.get("summary", c.get("transcript", ""))[:200],
+                    "score": c.get("score", 0),
+                    "created_at": str(c.get("created_at", "")),
+                })
+        except Exception:
+            pass
+
+    results.sort(key=lambda r: r["score"], reverse=True)
+    return {"results": results[:10]}

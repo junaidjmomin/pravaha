@@ -152,9 +152,42 @@ export default function OnboardingPage() {
   };
 
   const handleDocsSelection = async (files: FileList | null) => {
-    const names = Array.from(files || []).map((file) => file.name);
-    setSelectedDocs(names);
-    await persistStep("docs_uploaded", { uploaded_docs: names });
+    if (!files || files.length === 0) return;
+    const token = localStorage.getItem("accessToken");
+    const results: { name: string; status: string }[] = [];
+
+    for (const file of Array.from(files)) {
+      const formData = new FormData();
+      formData.append("pdf_file", file);
+      try {
+        const res = await fetch(`${API_BASE_URL}/admin/upload_pdf`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+        results.push({ name: file.name, status: res.ok ? "uploaded" : "failed" });
+      } catch {
+        results.push({ name: file.name, status: "failed" });
+      }
+    }
+
+    const uploadedNames = results.filter((r) => r.status === "uploaded").map((r) => r.name);
+    const failedCount = results.filter((r) => r.status === "failed").length;
+
+    if (uploadedNames.length > 0) {
+      await fetch(`${API_BASE_URL}/admin/update_selected_docs`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(uploadedNames),
+      });
+    }
+
+    if (failedCount > 0) toast.error(`${failedCount} file(s) failed to upload`);
+    if (uploadedNames.length > 0) toast.success(`${uploadedNames.length} file(s) uploaded`);
+
+    const allNames = results.map((r) => r.name);
+    setSelectedDocs(allNames);
+    await persistStep("docs_uploaded", { uploaded_docs: uploadedNames });
   };
 
   const trainAi = async () => {
