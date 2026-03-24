@@ -15,15 +15,14 @@ from dotenv import load_dotenv
 load_dotenv()  # Load environment variables
 
 # Custom imports
-from utils.database import Database
+from utils.database import Database, db
 from utils.auth import (
     ALGORITHM,
     SECRET_KEY,
     authenticate_user,
     create_access_token,
     oauth2_scheme,
-    get_user,
-    users_db,
+    get_password_hash,
 )
 from routers.chat import router as chat_router
 from routers.chat.buyer_chat import router as buyer_chat_router
@@ -269,10 +268,10 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
 
     access_token_expires = timedelta(minutes=360)
     access_token = create_access_token(
-        data={"sub": user["email"], "role": user["type"]}, expires_delta=access_token_expires
+        data={"sub": user["username"], "role": user["role"]}, expires_delta=access_token_expires
     )
 
-    return {"access_token": access_token, "token_type": "bearer", "role": user["type"]}
+    return {"access_token": access_token, "token_type": "bearer", "role": user["role"]}
 
 
 class UserRegister(BaseModel):
@@ -290,26 +289,27 @@ async def register_user(user: UserRegister):
     The password is hashed before storing in the database. If the username is
     already taken, an HTTP 400 error is raised.
     """
-    db = Database("pravaha")
     await db.update_endpoint("/register")
 
-    if user.email in users_db:
+    # Check if user already exists
+    existing_user = db.get_user_by_username(user.username)
+    if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered",
+            detail="Username already registered",
         )
 
     # Hash the password
-    hashed_password = bcrypt.hashpw(user.password.encode("utf-8"), bcrypt.gensalt())
+    hashed_password = get_password_hash(user.password)
 
     # Store the new user in the database
-    users_db[user.email] = {
-        "username": user.username,
-        "email": user.email,
-        "hashed_password": hashed_password,
-        "disabled": False,
-        "type": "user",
-    }
+    try:
+        db.create_user(user.username, user.email, hashed_password, role="user")
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
 
     return {
         "message": "User registered successfully",

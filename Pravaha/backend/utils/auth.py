@@ -20,33 +20,8 @@ USER_TYPE_ADMIN = "admin"
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
-
-# User database (mock)
-# Hashes are pre-computed once at first import; storing them avoids re-hashing on every startup.
-_PASS_HASH = pwd_context.hash("pass")
-users_db = {
-    "user@example.com": {
-        "username": "user",
-        "email": "user@example.com",
-        "hashed_password": _PASS_HASH,
-        "disabled": False,
-        "type": USER_TYPE_USER,
-    },
-    "admin@example.com": {
-        "username": "admin",
-        "email": "admin@example.com",
-        "hashed_password": _PASS_HASH,
-        "disabled": False,
-        "type": USER_TYPE_ADMIN,
-    },
-    "team@example.com": {
-        "username": "team",
-        "email": "team@example.com",
-        "hashed_password": _PASS_HASH,
-        "disabled": False,
-        "type": USER_TYPE_TEAM,
-    },
-}
+# Import database singleton
+from utils.database import db
 
 
 # Utility functions
@@ -58,12 +33,9 @@ def get_password_hash(password):
     return pwd_context.hash(password)
 
 
-def get_user(db, username: str):
-    return db.get(username, None)
-
-
 def authenticate_user(username: str, password: str):
-    user = get_user(users_db, username)
+    """Authenticate user by username and password from MongoDB."""
+    user = db.get_user_by_username(username)
     if not user or not verify_password(password, user["hashed_password"]):
         return None
     return user
@@ -81,6 +53,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
 
 
 def get_current_user(token: str = Depends(oauth2_scheme)):
+    """Get current user from JWT token."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -91,21 +64,22 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
         username: str = payload.get("sub")
         if username is None:
             raise credentials_exception
-        token_data = {"username": username}
     except JWTError:
         raise credentials_exception
-    user = get_user(users_db, username=token_data["username"])
+
+    user = db.get_user_by_username(username)
     if user is None:
         raise credentials_exception
     return user
 
 
 def is_admin(token: str = Depends(oauth2_scheme)):
+    """Check if current user is admin."""
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        print(payload.get("sub"))
-        user = get_user(users_db, payload.get("sub"))
-        if user["type"] == USER_TYPE_ADMIN:
+        username = payload.get("sub")
+        user = db.get_user_by_username(username)
+        if user and user.get("role") == USER_TYPE_ADMIN:
             return True
         else:
             raise HTTPException(

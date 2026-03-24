@@ -845,3 +845,101 @@ class Database:
                 for session in proposal.get("buyer_sessions", [])
             ),
         }
+
+    # --- CRM Token Management ---
+    def save_crm_tokens(self, user_id: str, provider: str, access_token: str,
+                        refresh_token: str, expires_at: datetime, portal_id: str) -> None:
+        """Save CRM OAuth tokens for a user."""
+        integrations = self.db["integrations"]
+        integrations.update_one(
+            {"user_id": user_id, "provider": provider},
+            {
+                "$set": {
+                    "user_id": user_id,
+                    "provider": provider,
+                    "access_token": access_token,
+                    "refresh_token": refresh_token,
+                    "expires_at": expires_at,
+                    "portal_id": portal_id,
+                    "connected_at": self._now(),
+                }
+            },
+            upsert=True,
+        )
+
+    def get_crm_tokens(self, user_id: str, provider: str = "hubspot") -> Optional[Dict[str, Any]]:
+        """Retrieve CRM OAuth tokens for a user."""
+        integrations = self.db["integrations"]
+        doc = integrations.find_one({"user_id": user_id, "provider": provider}, {"_id": 0})
+        return doc
+
+    def delete_crm_tokens(self, user_id: str, provider: str = "hubspot") -> None:
+        """Delete CRM OAuth tokens for a user."""
+        integrations = self.db["integrations"]
+        integrations.delete_one({"user_id": user_id, "provider": provider})
+
+    # --- Sync Event Logging ---
+    def log_sync_event(self, event: str, provider: str, entity_id: str,
+                       status: str, data: Optional[Dict[str, Any]] = None, error: Optional[str] = None) -> None:
+        """Log a CRM sync event."""
+        self.sync_log.insert_one({
+            "event": event,
+            "provider": provider,
+            "entity_id": entity_id,
+            "status": status,
+            "data": data or {},
+            "error": error,
+            "created_at": self._now(),
+        })
+
+    def get_sync_log(self, limit: int = 20) -> List[Dict[str, Any]]:
+        """Get recent sync events."""
+        events = list(self.sync_log.find({}, {"_id": 0}).sort("created_at", -1).limit(limit))
+        return events
+
+    # --- Onboarding State ---
+    def get_onboarding(self, user_id: str) -> Optional[Dict[str, Any]]:
+        """Get onboarding state for a user."""
+        doc = self.onboarding.find_one({"user_id": user_id}, {"_id": 0})
+        return doc
+
+    def upsert_onboarding(self, user_id: str, data: Dict[str, Any]) -> None:
+        """Update or insert onboarding data for a user."""
+        self.onboarding.update_one(
+            {"user_id": user_id},
+            {"$set": {**data, "updated_at": self._now()}},
+            upsert=True,
+        )
+
+    def complete_onboarding_step(self, user_id: str, step: str) -> None:
+        """Mark an onboarding step as complete."""
+        self.onboarding.update_one(
+            {"user_id": user_id},
+            {
+                "$addToSet": {"completed_steps": step},
+                "$set": {"current_step": step, "updated_at": self._now()},
+            },
+            upsert=True,
+        )
+
+    # --- User Management (Auth) ---
+    def get_user_by_username(self, username: str) -> Optional[Dict[str, Any]]:
+        """Get user by username."""
+        users = self.db["users"]
+        doc = users.find_one({"username": username}, {"_id": 0})
+        return doc
+
+    def create_user(self, username: str, email: str, hashed_password: str,
+                    role: str = "user") -> None:
+        """Create a new user."""
+        users = self.db["users"]
+        existing = users.find_one({"username": username})
+        if existing:
+            raise ValueError(f"User '{username}' already exists")
+        users.insert_one({
+            "username": username,
+            "email": email,
+            "hashed_password": hashed_password,
+            "role": role,
+            "created_at": self._now(),
+        })
