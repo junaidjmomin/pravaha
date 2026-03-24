@@ -2,6 +2,7 @@ import os
 from typing import List
 
 from utils.bulkEmailSend import BulkEmailSender
+from utils.database import Database
 
 
 DEFAULT_EMAIL_TEMPLATE = """Hi {name},
@@ -26,7 +27,7 @@ def _build_email_sender() -> BulkEmailSender:
     )
 
 
-def send_mails(subject: str, body: str | None, mail_list: List[str]):
+def send_mails(subject: str, body: str | None, mail_list: List[str], sent_by: str | None = None):
     app_url = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
     template = (body or DEFAULT_EMAIL_TEMPLATE).replace("{app_url}", app_url)
 
@@ -35,6 +36,21 @@ def send_mails(subject: str, body: str | None, mail_list: List[str]):
 
     successful = sum(1 for result in results if result["status"] == "sent")
     failed = len(results) - successful
+
+    # Log campaign to MongoDB for cross-channel intelligence
+    try:
+        db = Database("pravaha")
+        db.save_email_campaign(
+            subject=subject,
+            body=template,
+            recipients=mail_list,
+            sent_count=successful,
+            failed_count=failed,
+            results=results,
+            sent_by=sent_by,
+        )
+    except Exception:
+        pass  # Don't fail the send if logging fails
 
     return {
         "total_sent": len(results),

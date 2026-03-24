@@ -118,6 +118,13 @@ def _next_best_action_from_signals(signals: Dict[str, Any], proposals: List[Dict
     }
 
 
+@router.get("/email_insights")
+async def email_insights(_: str = Depends(is_admin)):
+    """Return aggregated insights from recent email campaigns for cross-channel use."""
+    db = Database("pravaha")
+    return db.get_email_insights(limit=20)
+
+
 @router.get("/next_best_action")
 async def next_best_action(rep_id: Optional[str] = None, _: str = Depends(is_admin)):
     db = Database("pravaha")
@@ -145,6 +152,7 @@ async def daily_brief(manager_id: Optional[str] = None, _: str = Depends(is_admi
     proposals = db.get_all_proposals_list()
     calls = db.get_recent_call_insights(limit=20)
     sync_log = db.get_sync_log(limit=20)
+    email_data = db.get_email_insights(limit=10)
 
     proposal_views = sum(int(p.get("views", 0) or 0) for p in proposals)
     buyer_sessions = sum(len(p.get("buyer_sessions", []) or []) for p in proposals)
@@ -186,6 +194,12 @@ async def daily_brief(manager_id: Optional[str] = None, _: str = Depends(is_admi
     if sync_log:
         successful_syncs = sum(1 for item in sync_log if item.get("status") == "success")
         briefs.append(f"{successful_syncs} recent sync events completed successfully.")
+    if email_data.get("total_campaigns"):
+        email_themes = [t["theme"] for t in email_data.get("themes", [])[:3]]
+        briefs.append(
+            f"{email_data['total_campaigns']} email campaigns sent ({email_data['total_sent']} emails). "
+            f"Top themes: {', '.join(email_themes) or 'general outreach'}."
+        )
 
     return {
         "manager_id": manager_id,
@@ -202,6 +216,7 @@ async def daily_brief(manager_id: Optional[str] = None, _: str = Depends(is_admi
             for proposal in high_signal_proposals
         ],
         "recent_call_signals": recent_call_signals,
+        "email_insights": email_data,
         "sync_events": sync_log,
         "generated_at": datetime.utcnow(),
     }
