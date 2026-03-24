@@ -51,7 +51,7 @@ async def check():
 
 @router.post("/response")
 async def response(query: str, request: Request, _: str = Depends(oauth2_scheme), chatbot=Depends(get_chatbot)):
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     await db.update_endpoint("/chat/response")
     role = get_role_from_request(request)
     query = query.strip()

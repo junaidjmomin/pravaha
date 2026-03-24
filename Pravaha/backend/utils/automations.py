@@ -25,7 +25,7 @@ AUTOMATION_TYPES = {
 
 
 def _db() -> Database:
-    return Database("pravaha")
+    return Database("pravaha_app")
 
 
 def _automations_collection():
