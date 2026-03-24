@@ -41,6 +41,8 @@ class Database:
         self.proposal_revision_suggestions = self.db["proposal_revision_suggestions"]
         self.daily_briefs = self.db["daily_briefs"]
         self.next_best_actions = self.db["next_best_actions"]
+        self.email_campaigns = self.db["email_campaigns"]
+        self.followup_config = self.db["followup_config"]
 
     def _now(self) -> datetime:
         return datetime.utcnow()
@@ -698,6 +700,133 @@ class Database:
             "recent_agent_actions": actions[:10],
             "recent_automation_runs": automations[:10],
         }
+
+    # Email campaign tracking
+    def save_email_campaign(
+        self,
+        subject: str,
+        body: str,
+        recipients: List[str],
+        sent_count: int,
+        failed_count: int,
+        results: List[Dict[str, Any]],
+        sent_by: Optional[str] = None,
+    ) -> str:
+        campaign_id = str(uuid.uuid4())
+        self.email_campaigns.insert_one(
+            {
+                "campaign_id": campaign_id,
+                "subject": subject,
+                "body": body,
+                "recipients": recipients,
+                "sent_count": sent_count,
+                "failed_count": failed_count,
+                "results": results,
+                "sent_by": sent_by,
+                "created_at": self._now(),
+            }
+        )
+        return campaign_id
+
+    def get_recent_email_campaigns(self, limit: int = 20) -> List[Dict[str, Any]]:
+        return list(
+            self.email_campaigns.find({}, {"_id": 0}).sort("created_at", -1).limit(limit)
+        )
+
+    def get_email_insights(self, limit: int = 20) -> Dict[str, Any]:
+        campaigns = self.get_recent_email_campaigns(limit)
+        if not campaigns:
+            return {"total_campaigns": 0, "total_sent": 0, "top_subjects": [], "themes": []}
+
+        total_sent = sum(c.get("sent_count", 0) for c in campaigns)
+        subjects = [c.get("subject", "") for c in campaigns if c.get("subject")]
+
+        # Extract common themes from subject lines
+        theme_words: Dict[str, int] = {}
+        theme_keywords = {
+            "pricing": ["price", "pricing", "cost", "discount", "offer", "deal"],
+            "follow-up": ["follow", "checking", "touch base", "update", "reminder"],
+            "product": ["feature", "product", "launch", "new", "release", "update"],
+            "roi": ["roi", "return", "value", "impact", "results", "case study"],
+            "demo": ["demo", "trial", "walkthrough", "preview", "showcase"],
+            "onboarding": ["onboarding", "getting started", "welcome", "setup"],
+        }
+        for subject in subjects:
+            lowered = subject.lower()
+            for theme, keywords in theme_keywords.items():
+                if any(kw in lowered for kw in keywords):
+                    theme_words[theme] = theme_words.get(theme, 0) + 1
+
+        sorted_themes = sorted(theme_words.items(), key=lambda x: x[1], reverse=True)
+
+        return {
+            "total_campaigns": len(campaigns),
+            "total_sent": total_sent,
+            "top_subjects": subjects[:10],
+            "themes": [{"theme": t, "count": c} for t, c in sorted_themes],
+            "recent_campaigns": [
+                {
+                    "campaign_id": c.get("campaign_id"),
+                    "subject": c.get("subject"),
+                    "sent_count": c.get("sent_count", 0),
+                    "failed_count": c.get("failed_count", 0),
+                    "created_at": c.get("created_at"),
+                }
+                for c in campaigns[:5]
+            ],
+        }
+
+    # Follow-up config
+    def get_followup_config(self, user_id: str) -> Dict[str, Any]:
+        config = self.followup_config.find_one({"user_id": user_id}, {"_id": 0})
+        return config or {
+            "user_id": user_id,
+            "enabled": False,
+            "delay_hours": 48,
+        }
+
+    def save_followup_config(self, user_id: str, enabled: bool, delay_hours: int = 48) -> Dict[str, Any]:
+        doc = {
+            "user_id": user_id,
+            "enabled": enabled,
+            "delay_hours": delay_hours,
+            "updated_at": self._now(),
+        }
+        self.followup_config.update_one(
+            {"user_id": user_id},
+            {"$set": doc, "$setOnInsert": {"created_at": self._now()}},
+            upsert=True,
+        )
+        return self.get_followup_config(user_id)
+
+    def get_stale_proposals(self, stale_hours: int = 48) -> List[Dict[str, Any]]:
+        """Return active proposals with buyer sessions where last activity is older than stale_hours."""
+        cutoff = self._now() - timedelta(hours=stale_hours)
+        proposals = list(self.proposals_col.find(
+            {"status": "active", "buyer_sessions": {"$exists": True, "$ne": []}},
+            {"_id": 0, "html_content": 0, "markdown_content": 0},
+        ))
+        stale = []
+        for p in proposals:
+            if p.get("followup_sent"):
+                continue
+            sessions = p.get("buyer_sessions", [])
+            if not sessions:
+                continue
+            latest_activity = max(
+                (s.get("last_active") or s.get("started_at") or self._now() for s in sessions),
+                default=self._now(),
+            )
+            if isinstance(latest_activity, datetime) and latest_activity < cutoff:
+                p["latest_buyer_activity"] = latest_activity
+                stale.append(p)
+        return stale
+
+    def mark_followup_sent(self, proposal_id: str):
+        self.proposals_col.update_one(
+            {"proposal_id": proposal_id},
+            {"$set": {"followup_sent": True, "followup_sent_at": self._now()}},
+        )
 
     def get_cross_channel_insights(self, lookback_days: int = 7):
         since = self._now() - timedelta(days=lookback_days)

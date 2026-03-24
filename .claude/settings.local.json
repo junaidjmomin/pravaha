@@ -1,1 +1,7 @@
-
+{
+  "permissions": {
+    "allow": [
+      "Bash(source d:/CODING/pravaha/Pravaha/backend/venv/Scripts/activate)"
+    ]
+  }
+}

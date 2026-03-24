@@ -3,11 +3,13 @@ Admin endpoints for managing proposals and viewing buyer engagement.
 """
 from collections import Counter, defaultdict
 from datetime import datetime
+import os
 import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from typing import Optional
 from utils.auth import is_admin, get_current_user, oauth2_scheme
 from utils.database import Database
 
@@ -385,3 +387,127 @@ async def regenerate_section_from_questions(
         "regenerated_copy": regenerated_copy,
         "source_questions": matching_questions[:10],
     }
+
+
+# ─── Follow-up config & auto-follow-up for stale proposals ──────────────
+
+
+class FollowupConfigRequest(BaseModel):
+    enabled: bool = True
+    delay_hours: int = Field(default=48, ge=12, le=168)
+
+
+@router.get("/followup-config")
+async def get_followup_config(current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
+    """Return the current auto-follow-up configuration."""
+    db = Database("pravaha")
+    return db.get_followup_config(current_user["email"])
+
+
+@router.post("/followup-config")
+async def save_followup_config(
+    body: FollowupConfigRequest,
+    current_user: dict = Depends(get_current_user),
+    _: str = Depends(is_admin),
+):
+    """Enable/disable auto-follow-up and set the stale-hours threshold."""
+    db = Database("pravaha")
+    return db.save_followup_config(current_user["email"], body.enabled, body.delay_hours)
+
+
+@router.get("/stale")
+async def list_stale_proposals(
+    hours: int = 48,
+    _: str = Depends(is_admin),
+):
+    """Return proposals with buyer activity older than `hours` that have not received a follow-up."""
+    db = Database("pravaha")
+    stale = db.get_stale_proposals(stale_hours=hours)
+    return {"stale_proposals": stale, "count": len(stale), "threshold_hours": hours}
+
+
+def _build_followup_email(proposal: dict) -> dict:
+    """Build a follow-up email for a stale proposal."""
+    title = proposal.get("title") or "your proposal"
+    sessions = proposal.get("buyer_sessions", [])
+    buyer_emails = list({s.get("buyer_email") for s in sessions if s.get("buyer_email")})
+    buyer_names = list({s.get("buyer_name") for s in sessions if s.get("buyer_name")})
+
+    # Find the most-asked topic to personalise the email
+    questions = _question_texts(proposal)
+    top_topic = "our proposal"
+    if questions:
+        buckets = _detect_sections_from_questions(questions)
+        largest = max(buckets.items(), key=lambda kv: len(kv[1]), default=("general", []))
+        top_topic = largest[0] if largest[0] != "general" else "our proposal"
+
+    name_str = buyer_names[0] if buyer_names else "there"
+    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+    proposal_id = proposal.get("proposal_id", "")
+    proposal_link = f"{frontend_url}/proposal/{proposal_id}"
+
+    subject = f"Still have questions about {title}?"
+    body = (
+        f"Hi {name_str},\n\n"
+        f"I noticed you had a chance to review our proposal.\n"
+        f"It looks like you were particularly interested in {top_topic}. "
+        f"Happy to walk you through it — feel free to reply or revisit the proposal here:\n\n"
+        f"{proposal_link}\n\n"
+        f"Best regards,\nThe Pravaha Team"
+    )
+
+    return {
+        "subject": subject,
+        "body": body,
+        "recipients": buyer_emails,
+        "proposal_id": proposal_id,
+        "top_topic": top_topic,
+    }
+
+
+@router.post("/trigger-followups")
+async def trigger_followups(
+    current_user: dict = Depends(get_current_user),
+    _: str = Depends(is_admin),
+):
+    """
+    Check for stale proposals and send auto-follow-up emails.
+    Returns the list of proposals that received follow-ups.
+    """
+    from .sendbulk import send_mails
+
+    db = Database("pravaha")
+    config = db.get_followup_config(current_user["email"])
+    if not config.get("enabled"):
+        return {"message": "Auto-follow-up is disabled.", "sent": []}
+
+    delay_hours = config.get("delay_hours", 48)
+    stale = db.get_stale_proposals(stale_hours=delay_hours)
+
+    sent = []
+    for proposal in stale:
+        email_data = _build_followup_email(proposal)
+        recipients = email_data["recipients"]
+        if not recipients:
+            continue
+        try:
+            send_mails(
+                subject=email_data["subject"],
+                body=email_data["body"],
+                mail_list=recipients,
+                sent_by=current_user.get("email"),
+            )
+            db.mark_followup_sent(proposal["proposal_id"])
+            sent.append({
+                "proposal_id": proposal["proposal_id"],
+                "recipients": recipients,
+                "subject": email_data["subject"],
+                "top_topic": email_data["top_topic"],
+            })
+        except Exception as exc:
+            sent.append({
+                "proposal_id": proposal["proposal_id"],
+                "error": str(exc),
+            })
+
+    return {"message": f"Processed {len(stale)} stale proposals.", "sent": sent, "count": len(sent)}

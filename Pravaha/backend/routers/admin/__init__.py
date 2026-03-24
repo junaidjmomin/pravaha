@@ -82,9 +82,9 @@ class BulkEmailRequest(BaseModel):
 
 
 @router.post("/send_bulk_email")
-async def send_bulk_email(body: BulkEmailRequest, _: str = Depends(is_admin)):
+async def send_bulk_email(body: BulkEmailRequest, current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
     recipients = [email.strip() for email in body.recipients]
-    return send_mails(body.subject, body.body, recipients)
+    return send_mails(body.subject, body.body, recipients, sent_by=current_user.get("email"))
 
 
 class CallRequest(BaseModel):
