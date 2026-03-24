@@ -1,8 +1,18 @@
 # Pravaha — Implementation Plan v2 (Codex-Ready)
 
 > **Generated**: 2026-03-24
+> **Last Updated**: 2026-03-24
 > **Purpose**: Exact tasks remaining after codebase audit — every task has file paths, function signatures, and expected behavior so Codex can implement without ambiguity.
 > **Original plan**: `IMPLEMENTATION_PLAN.md` (154 checklist items across 8 phases)
+
+## ✅ Completed Work (2026-03-24)
+
+| Block | Task | Status | Summary |
+|-------|------|--------|---------|
+| Block 1 | Task 1.1 | ✅ DONE | Added 10 database methods (CRM tokens, sync logging, onboarding, user management) |
+| Block 1 | Task 1.2 | ✅ DONE | Migrated auth from in-memory to MongoDB, created migration script |
+| Block 2 | Task 2.1 | ✅ DONE | Replaced hardcoded analytics with real MongoDB queries |
+| Block 3 | Task 3.1 | ✅ DONE | Implemented 5 real automation runners (summarize, draft, CRM note, reminder, brief) |
 
 ---
 
@@ -58,15 +68,17 @@ The codebase is ~75% complete. Here's what's **fully working** and should NOT be
 
 ---
 
-## Remaining Work: 7 Blocks
+## Remaining Work: 4 Blocks (Tasks 4.1–8.4)
 
-Each block is self-contained. Blocks 1–2 are **critical fixes** (runtime crashes). Blocks 3–7 are **feature completion**.
+**Blocks 1–3 are COMPLETE.** Remaining blocks are feature enhancements and security/UX improvements.
 
 ---
 
-## Block 1 — Fix Runtime Crashes (CRITICAL)
+## ✅ Block 1 — Fix Runtime Crashes (CRITICAL) — COMPLETED
 
 These are methods that existing code **already calls** but that don't exist in `database.py`. Every CRM endpoint and onboarding endpoint will throw `AttributeError` at runtime until these are added.
+
+**STATUS: COMPLETED** — All 10 database methods added, auth migrated to MongoDB.
 
 ### Task 1.1: Add Missing Database Methods
 
@@ -249,9 +261,11 @@ db.db["users"].insert_many([
 
 ---
 
-## Block 2 — Fix Analytics (Returns Fake Data)
+## ✅ Block 2 — Fix Analytics (Returns Fake Data) — COMPLETED
 
-### Task 2.1: Replace Hardcoded Analytics with Real Computed Data
+**STATUS: COMPLETED** — Analytics now compute real metrics from MongoDB.
+
+### Task 2.1: Replace Hardcoded Analytics with Real Computed Data ✅
 
 **File**: `Pravaha/backend/utils/analytics.py`
 
@@ -495,9 +509,11 @@ return get_analytics_summary()
 
 ---
 
-## Block 3 — Complete Automation Execution Logic
+## ✅ Block 3 — Complete Automation Execution Logic — COMPLETED
 
-### Task 3.1: Implement Real Automation Runners
+**STATUS: COMPLETED** — 5 automation runners fully implemented with real logic.
+
+### Task 3.1: Implement Real Automation Runners ✅
 
 **File**: `Pravaha/backend/utils/automations.py`
 
