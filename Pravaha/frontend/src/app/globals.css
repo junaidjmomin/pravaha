@@ -292,6 +292,10 @@
 }
 
 /* Kanban — neobrutalism overrides */
+.react-kanban-board {
+  overflow-y: visible !important;
+}
+
 .react-kanban-card-adder-button { display: none; }
 .react-kanban-column {
   background-color: #FFFFFF !important;
