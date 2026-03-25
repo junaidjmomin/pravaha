@@ -65,50 +65,53 @@ export default function NextBestActionPanel({ className }: Props) {
       style={{
         backgroundColor: "#FFFFFF",
         border: "2px solid #1A1A1A",
-        borderRadius: "14px",
+        borderRadius: "16px",
         boxShadow: "4px 4px 0px #1A1A1A",
         overflow: "hidden",
       }}
     >
-      <div style={{ padding: "18px 20px 16px", borderBottom: "1.5px solid #F0F0E8", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <div style={{ width: "30px", height: "30px", borderRadius: "10px", border: "2px solid #1A1A1A", backgroundColor: "#EEF2FF", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <LuTarget size={15} style={{ color: "#6366F1" }} />
+      <div style={{ padding: "24px 24px 16px", borderBottom: "2px solid #F0F0E8", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <div style={{ width: "40px", height: "40px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#EEF2FF", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "2px 2px 0px rgba(99, 102, 241, 0.1)" }}>
+            <LuTarget size={18} style={{ color: "#6366F1" }} />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: "1rem", color: "#1A1A1A" }}>Next Best Action</div>
-            <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#6B7280" }}>What the rep should do next</div>
+            <div style={{ fontWeight: 800, fontSize: "1.125rem", color: "#1A1A1A" }}>Next Best Action</div>
+            <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF" }}>What the rep should do next</div>
           </div>
         </div>
         <button
           onClick={load}
           style={{
-            padding: "8px 12px",
+            padding: "10px 16px",
             backgroundColor: "#FFFFFF",
             color: "#1A1A1A",
             border: "2px solid #1A1A1A",
-            borderRadius: "10px",
+            borderRadius: "12px",
             fontWeight: 700,
-            fontSize: "0.8rem",
+            fontSize: "0.85rem",
             cursor: "pointer",
             boxShadow: "3px 3px 0px #1A1A1A",
             display: "flex",
             alignItems: "center",
             gap: "6px",
+            transition: "all 0.15s ease-out"
           }}
+          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "1px 1px 0px #1A1A1A"; }}
+          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "3px 3px 0px #1A1A1A"; }}
         >
           <LuRefreshCw size={14} /> Refresh
         </button>
       </div>
 
-      <div style={{ padding: "16px 18px 18px" }}>
+      <div style={{ padding: "20px 20px 20px" }}>
         {loading ? (
-          <div style={{ display: "grid", gap: "12px" }}>
-            <div style={{ height: "96px", borderRadius: "12px", border: "2px dashed #D6D3D1", backgroundColor: "#FAFAF5" }} />
-            <div style={{ height: "72px", borderRadius: "12px", border: "2px dashed #D6D3D1", backgroundColor: "#FAFAF5" }} />
+          <div style={{ display: "grid", gap: "16px" }}>
+            <div style={{ height: "100px", borderRadius: "12px", border: "2px dashed #D6D3D1", backgroundColor: "#FAFAF5" }} />
+            <div style={{ height: "80px", borderRadius: "12px", border: "2px dashed #D6D3D1", backgroundColor: "#FAFAF5" }} />
           </div>
         ) : items.length ? (
-          <div style={{ display: "grid", gap: "12px" }}>
+          <div style={{ display: "grid", gap: "16px" }}>
             {items.slice(0, 3).map((item, index) => {
               const tone = urgencyTone(item.urgency);
               return (
@@ -116,48 +119,48 @@ export default function NextBestActionPanel({ className }: Props) {
                   key={`${item.deal_id || item.rep_id || index}-${index}`}
                   style={{
                     border: "2px solid #1A1A1A",
-                    borderRadius: "12px",
+                    borderRadius: "14px",
                     backgroundColor: index === 0 ? "#FAFAF5" : "#FFFFFF",
-                    boxShadow: "3px 3px 0px #1A1A1A",
-                    padding: "14px",
+                    boxShadow: "4px 4px 0px #1A1A1A",
+                    padding: "16px",
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "start", justifyContent: "space-between", gap: "12px" }}>
+                  <div style={{ display: "flex", alignItems: "start", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
                     <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px", flexWrap: "wrap" }}>
-                        <span style={{ fontSize: "0.68rem", fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: "#6B7280" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "0.7rem", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "#9CA3AF" }}>
                           Recommendation {index + 1}
                         </span>
-                        <span style={{ padding: "2px 8px", borderRadius: "9999px", border: "1.5px solid #1A1A1A", backgroundColor: tone.bg, color: tone.fg, fontSize: "0.65rem", fontWeight: 800 }}>
+                        <span style={{ padding: "4px 10px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: tone.bg, color: tone.fg, fontSize: "0.7rem", fontWeight: 800, boxShadow: "1px 1px 0px rgba(26, 26, 26, 0.1)" }}>
                           {tone.label}
                         </span>
                       </div>
-                      <h3 style={{ margin: 0, fontSize: "1rem", lineHeight: 1.35, fontWeight: 800, color: "#1A1A1A" }}>
+                      <h3 style={{ margin: 0, fontSize: "1.05rem", lineHeight: 1.35, fontWeight: 800, color: "#1A1A1A" }}>
                         {item.action || "Review the active deal and prepare the next follow-up"}
                       </h3>
                     </div>
-                    <div style={{ width: "30px", height: "30px", borderRadius: "10px", border: "2px solid #1A1A1A", backgroundColor: "#6366F1", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                      <LuSparkles size={14} />
+                    <div style={{ width: "36px", height: "36px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#6366F1", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "2px 2px 0px rgba(99, 102, 241, 0.2)" }}>
+                      <LuSparkles size={16} />
                     </div>
                   </div>
 
-                  <p style={{ margin: "10px 0 0", color: "#4B5563", fontSize: "0.88rem", lineHeight: 1.55, fontWeight: 500 }}>
+                  <p style={{ margin: "0 0 12px", color: "#6B7280", fontSize: "0.9rem", lineHeight: 1.6, fontWeight: 500 }}>
                     {item.why || "The latest activity suggests this deal needs a timely follow-up to keep momentum moving."}
                   </p>
 
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                     {item.rep_id && (
-                      <span style={{ padding: "4px 8px", borderRadius: "9999px", border: "1.5px solid #1A1A1A", backgroundColor: "#EEF2FF", color: "#4F46E5", fontSize: "0.66rem", fontWeight: 800 }}>
+                      <span style={{ padding: "4px 10px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#EEF2FF", color: "#4F46E5", fontSize: "0.7rem", fontWeight: 800, boxShadow: "1px 1px 0px rgba(99, 102, 241, 0.1)" }}>
                         Rep: {item.rep_id}
                       </span>
                     )}
                     {item.deal_id && (
-                      <span style={{ padding: "4px 8px", borderRadius: "9999px", border: "1.5px solid #1A1A1A", backgroundColor: "#FFF7ED", color: "#C2410C", fontSize: "0.66rem", fontWeight: 800 }}>
+                      <span style={{ padding: "4px 10px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#FFF7ED", color: "#C2410C", fontSize: "0.7rem", fontWeight: 800, boxShadow: "1px 1px 0px rgba(194, 65, 12, 0.1)" }}>
                         Deal: {item.deal_id}
                       </span>
                     )}
                     {typeof item.confidence === "number" && (
-                      <span style={{ padding: "4px 8px", borderRadius: "9999px", border: "1.5px solid #1A1A1A", backgroundColor: "#ECFDF5", color: "#047857", fontSize: "0.66rem", fontWeight: 800 }}>
+                      <span style={{ padding: "4px 10px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#ECFDF5", color: "#047857", fontSize: "0.7rem", fontWeight: 800, boxShadow: "1px 1px 0px rgba(4, 120, 87, 0.1)" }}>
                         Confidence: {Math.round(item.confidence * 100)}%
                       </span>
                     )}
@@ -167,9 +170,9 @@ export default function NextBestActionPanel({ className }: Props) {
             })}
           </div>
         ) : (
-          <div style={{ border: "2px dashed #D6D3D1", borderRadius: "12px", backgroundColor: "#FAFAF5", padding: "18px" }}>
-            <div style={{ fontWeight: 800, color: "#1A1A1A", marginBottom: "4px" }}>No action available yet</div>
-            <div style={{ color: "#6B7280", fontSize: "0.88rem", lineHeight: 1.5 }}>
+          <div style={{ border: "2px dashed #D6D3D1", borderRadius: "14px", backgroundColor: "#FAFAF5", padding: "20px" }}>
+            <div style={{ fontWeight: 800, color: "#1A1A1A", marginBottom: "6px", fontSize: "0.95rem" }}>No action available yet</div>
+            <div style={{ color: "#9CA3AF", fontSize: "0.9rem", lineHeight: 1.6 }}>
               The backend did not return a recommendation. This panel will populate once calls, proposals, or CRM activity are available.
             </div>
           </div>
