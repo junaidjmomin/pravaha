@@ -907,18 +907,23 @@ class Database:
         """Update or insert onboarding data for a user."""
         self.onboarding.update_one(
             {"user_id": user_id},
-            {"$set": {**data, "updated_at": self._now()}},
+            {"$set": {**data, "updated_at": self._now()}, "$setOnInsert": {"created_at": self._now()}},
             upsert=True,
         )
 
     def complete_onboarding_step(self, user_id: str, step: str) -> None:
         """Mark an onboarding step as complete."""
+        now = self._now()
+        update: Dict[str, Any] = {
+            "$addToSet": {"completed_steps": step},
+            "$set": {"current_step": step, "updated_at": now},
+            "$setOnInsert": {"created_at": now},
+        }
+        if step == "share_proposal":
+            update["$set"]["completed_at"] = now
         self.onboarding.update_one(
             {"user_id": user_id},
-            {
-                "$addToSet": {"completed_steps": step},
-                "$set": {"current_step": step, "updated_at": self._now()},
-            },
+            update,
             upsert=True,
         )
 

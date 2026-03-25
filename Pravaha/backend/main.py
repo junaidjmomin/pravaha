@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, status, WebSocket, WebSocketDisconnect, Request
+from fastapi import FastAPI, Depends, HTTPException, Response, status, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -18,10 +18,12 @@ load_dotenv()  # Load environment variables
 from utils.database import Database, db
 from utils.auth import (
     ALGORITHM,
+    ACCESS_TOKEN_COOKIE_NAME,
     SECRET_KEY,
+    SESSION_SECRET,
     authenticate_user,
     create_access_token,
-    oauth2_scheme,
+    get_current_user,
     get_password_hash,
 )
 from routers.chat import router as chat_router
@@ -225,7 +227,7 @@ app = FastAPI(
     },
 )
 
-app.add_middleware(SessionMiddleware, secret_key=os.getenv("SESSION_SECRET", "some_secret_key"))
+app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET)
 allowed_origins = [
     origin.strip()
     for origin in os.getenv(
@@ -248,8 +250,23 @@ app.include_router(buyer_chat_router)   # public proposal + buyer chat (no auth)
 app.include_router(admin_router)
 
 
+def _auth_cookie_settings(request: Request) -> dict:
+    secure = request.url.scheme == "https"
+    return {
+        "httponly": True,
+        "secure": secure,
+        "samesite": "none" if secure else "lax",
+        "max_age": 60 * 60 * 6,
+        "path": "/",
+    }
+
+
 @app.post("/token", tags=["general"])
-async def login(form_data: OAuth2PasswordRequestForm = Depends()):
+async def login(
+    request: Request,
+    response: Response,
+    form_data: OAuth2PasswordRequestForm = Depends(),
+):
     """
     Obtain a Bearer token for login.
 
@@ -269,8 +286,25 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
     access_token = create_access_token(
         data={"sub": user["username"], "role": user["role"]}, expires_delta=access_token_expires
     )
+    response.set_cookie(
+        key=ACCESS_TOKEN_COOKIE_NAME,
+        value=access_token,
+        **_auth_cookie_settings(request),
+    )
 
     return {"access_token": access_token, "token_type": "bearer", "role": user["role"]}
+
+
+@app.post("/logout", tags=["general"])
+async def logout(request: Request, response: Response):
+    cookie_settings = _auth_cookie_settings(request)
+    response.delete_cookie(
+        key=ACCESS_TOKEN_COOKIE_NAME,
+        path=cookie_settings["path"],
+        samesite=cookie_settings["samesite"],
+        secure=cookie_settings["secure"],
+    )
+    return {"message": "Logged out"}
 
 
 class UserRegister(BaseModel):
@@ -316,41 +350,14 @@ async def register_user(user: UserRegister):
 
 
 @app.get("/me",tags=["general"])
-async def read_users_me(token: str = Depends(oauth2_scheme)):
+async def read_users_me(current_user: dict = Depends(get_current_user)):
     """
     Retrieve the current logged-in user based on the provided token.
 
     Requires a Bearer token for authentication. If the token is invalid or the user
     cannot be found, an HTTP 401 error is raised.
     """
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        username: str = payload.get("sub")
-
-        if not username:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Could not validate credentials",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        user = db.get_user_by_username(username)
-
-        if user is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Could not validate credentials",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        return {**user, "role": user.get("role", "user")}
-
-    except JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    return {**current_user, "role": current_user.get("role", "user")}
 
 
 @app.get("/secure-route", tags=["general"])

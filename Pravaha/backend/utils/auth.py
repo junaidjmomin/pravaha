@@ -1,6 +1,6 @@
 # utils/auth.py
 from datetime import datetime, timedelta
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -8,9 +8,20 @@ from typing import Optional
 
 # JWT and OAuth2 configurations
 import os
-SECRET_KEY = os.getenv("SECRET_KEY", "mysecretkey")
+
+
+def _required_env(name: str) -> str:
+    value = os.getenv(name)
+    if not value:
+        raise RuntimeError(f"Missing required environment variable: {name}")
+    return value
+
+
+SECRET_KEY = _required_env("SECRET_KEY")
+SESSION_SECRET = _required_env("SESSION_SECRET")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 69
+ACCESS_TOKEN_COOKIE_NAME = "accessToken"
 
 USER_TYPE_USER = "user"
 USER_TYPE_TEAM = "team"
@@ -18,7 +29,7 @@ USER_TYPE_ADMIN = "admin"
 
 # Password hashing context
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token", auto_error=False)
 
 # Import database singleton
 from utils.database import db
@@ -52,13 +63,31 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def get_current_user(token: str = Depends(oauth2_scheme)):
-    """Get current user from JWT token."""
-    credentials_exception = HTTPException(
+def _credentials_exception() -> HTTPException:
+    return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+def get_auth_token(
+    request: Request,
+    token: Optional[str] = Depends(oauth2_scheme),
+):
+    if token:
+        return token
+
+    cookie_token = request.cookies.get(ACCESS_TOKEN_COOKIE_NAME)
+    if cookie_token:
+        return cookie_token
+
+    raise _credentials_exception()
+
+
+def get_current_user(token: str = Depends(get_auth_token)):
+    """Get current user from JWT token or auth cookie."""
+    credentials_exception = _credentials_exception()
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username: str = payload.get("sub")
@@ -73,23 +102,13 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
     return user
 
 
-def is_admin(token: str = Depends(oauth2_scheme)):
+def is_admin(current_user: dict = Depends(get_current_user)):
     """Check if current user is admin."""
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        username = payload.get("sub")
-        user = db.get_user_by_username(username)
-        if user and user.get("role") == USER_TYPE_ADMIN:
-            return True
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Unauthorized, Required Admin Permissions",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-    except JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    if current_user and current_user.get("role") == USER_TYPE_ADMIN:
+        return current_user
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Unauthorized, Required Admin Permissions",
+        headers={"WWW-Authenticate": "Bearer"},
+    )

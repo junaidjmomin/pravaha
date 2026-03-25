@@ -37,9 +37,11 @@ const RESULT_HREF: Record<string, string> = {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [palettePathname, setPalettePathname] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const pathname = usePathname();
   const router = useRouter();
+  const isPaletteOpen = open && palettePathname === pathname;
 
   const navResults = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -51,15 +53,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (query.length < 3) {
-      setSearchResults([]);
       return;
     }
     const timeout = setTimeout(async () => {
       try {
-        const token = localStorage.getItem("accessToken");
         const res = await fetch(
           `${API_BASE_URL}/admin/search?q=${encodeURIComponent(query)}`,
-          { headers: { Authorization: `Bearer ${token}` } }
+          {
+            headers: { Accept: "application/json" },
+            credentials: "include",
+          }
         );
         if (res.ok) {
           const data = await res.json();
@@ -70,25 +73,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timeout);
   }, [query]);
 
+  const openPalette = () => {
+    setPalettePathname(pathname);
+    setOpen(true);
+    setQuery("");
+    setSearchResults([]);
+  };
+
+  const closePalette = () => {
+    setOpen(false);
+    setPalettePathname("");
+    setQuery("");
+    setSearchResults([]);
+  };
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen((value) => !value);
+        if (isPaletteOpen) {
+          setOpen(false);
+          setPalettePathname("");
+          setQuery("");
+          setSearchResults([]);
+        } else {
+          setPalettePathname(pathname);
+          setOpen(true);
+          setQuery("");
+          setSearchResults([]);
+        }
       }
       if (event.key === "Escape") {
         setOpen(false);
+        setPalettePathname("");
+        setQuery("");
+        setSearchResults([]);
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [isPaletteOpen, pathname]);
 
-  useEffect(() => {
-    setOpen(false);
-    setQuery("");
-  }, [pathname]);
+  const visibleSearchResults = query.length < 3 ? [] : searchResults;
 
   return (
     <div
@@ -104,7 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="border-b-2 border-black bg-white px-4 py-3 lg:px-6">
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={openPalette}
             className="flex w-full max-w-xl items-center gap-3 rounded-2xl border-2 border-black bg-[#FFFDF7] px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
           >
             <LuSearch className="text-slate-500" size={18} />
@@ -120,8 +147,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </div>
-      {open && (
-        <div className="absolute inset-0 z-50 flex items-start justify-center bg-black/20 px-4 py-16" onClick={() => setOpen(false)}>
+      {isPaletteOpen && (
+        <div className="absolute inset-0 z-50 flex items-start justify-center bg-black/20 px-4 py-16" onClick={closePalette}>
           <div
             className="w-full max-w-2xl rounded-[28px] border-2 border-black bg-white p-5 shadow-[10px_10px_0_#000]"
             onClick={(event) => event.stopPropagation()}
@@ -144,7 +171,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <button
                       key={item.href}
                       type="button"
-                      onClick={() => router.push(item.href)}
+                      onClick={() => {
+                        closePalette();
+                        router.push(item.href);
+                      }}
                       className="block w-full rounded-2xl border-2 border-black bg-slate-50 px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
                     >
                       <div className="text-sm font-black text-slate-950">{item.label}</div>
@@ -154,14 +184,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </>
               )}
 
-              {searchResults.length > 0 && (
+              {visibleSearchResults.length > 0 && (
                 <>
                   <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-400 px-1 pt-2">Search Results</div>
-                  {searchResults.map((result, i) => (
+                  {visibleSearchResults.map((result, i) => (
                     <button
                       key={`${result.type}-${result.id}-${i}`}
                       type="button"
-                      onClick={() => router.push(RESULT_HREF[result.type] || "/dashboard")}
+                      onClick={() => {
+                        closePalette();
+                        router.push(RESULT_HREF[result.type] || "/dashboard");
+                      }}
                       className="block w-full rounded-2xl border-2 border-black bg-white px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
                     >
                       <div className="flex items-center gap-2">
@@ -176,7 +209,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </>
               )}
 
-              {navResults.length === 0 && searchResults.length === 0 && (
+              {navResults.length === 0 && visibleSearchResults.length === 0 && (
                 <div className="rounded-2xl border-2 border-dashed border-black bg-slate-50 px-4 py-6 text-sm font-semibold text-slate-500">
                   No matches. Try &quot;proposal&quot;, &quot;crm&quot;, &quot;calls&quot;, or &quot;pricing&quot;.
                 </div>

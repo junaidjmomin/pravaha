@@ -25,7 +25,7 @@ export default function SignInPage() {
       setIsLoading(true);
       const { role } = await signInWithCredentials(email, password);
       toast.success("Welcome back!");
-      router.push(getPostLoginRoute(role));
+      router.push(await getPostLoginRoute(role));
     } catch (err: any) {
       toast.error(err.message || "Invalid credentials");
     } finally {
@@ -157,7 +157,7 @@ export default function SignInPage() {
 
         <div style={{ marginTop: "32px", textAlign: "center", position: "relative", zIndex: 1 }}>
           <p style={{ color: "#6B7280", fontSize: "0.95rem", margin: 0, fontWeight: 500 }}>
-            Don't have an account?{" "}
+            Don&apos;t have an account?{" "}
             <Link href="/sign-up" style={{ color: "#6366F1", fontWeight: 800, textDecoration: "none", borderBottom: "2px solid #6366F1" }}>
               Sign up
             </Link>

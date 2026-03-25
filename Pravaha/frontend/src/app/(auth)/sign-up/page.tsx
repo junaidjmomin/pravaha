@@ -24,9 +24,8 @@ export default function SignUpPage() {
 
     try {
       setIsLoading(true);
-      const { role } = await registerAndSignIn({ username, email, password });
+      await registerAndSignIn({ username, email, password });
       toast.success("Account created successfully!");
-      // Since they are signing up, we might push them to /onboarding, but fallback to post log-in route
       router.push("/onboarding");
     } catch (err: any) {
       toast.error(err.message || "Failed to create account");
