@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LuBrain, LuZap, LuFileText, LuPhone, LuMail, LuArrowRight, LuCheck, LuBarChart4 } from "react-icons/lu";
+import { LuBrain, LuZap, LuFileText, LuPhone, LuMail, LuArrowRight, LuCheck, LuChartBar } from "react-icons/lu";
 
 const FEATURES = [
   { icon: <LuBrain size={22} />, title: "Role-Based AI", desc: "Different AI personas for reps, coaches & admins — all powered by Groq Llama3.", color: "#6366F1", bg: "#EEF2FF" },
@@ -9,7 +9,7 @@ const FEATURES = [
   { icon: <LuFileText size={22} />, title: "Smart Proposals", desc: "AI-generated proposals with buyer-facing chat widget and engagement tracking.", color: "#22C55E", bg: "#F0FFF4" },
   { icon: <LuPhone size={22} />, title: "AI Agent Calls", desc: "Automated outbound calls with VAPI + Twilio. Summaries and recordings saved.", color: "#FF6633", bg: "#FFF7F0" },
   { icon: <LuMail size={22} />, title: "Mass Mail", desc: "AI-crafted personalized emails sent via SMTP at scale from the dashboard.", color: "#A855F7", bg: "#F9F0FF" },
-  { icon: <LuBarChart4 size={22} />, title: "Sales Analytics", desc: "Pipeline health, conversion trends, deal risks — all in one dashboard.", color: "#FBBF24", bg: "#FFFBEB" },
+  { icon: <LuChartBar size={22} />, title: "Sales Analytics", desc: "Pipeline health, conversion trends, deal risks — all in one dashboard.", color: "#FBBF24", bg: "#FFFBEB" },
 ];
 
 const TICKER_ITEMS = ["FASTER LEAD RESPONSE", "LIVE CALL COACHING", "SMART PROPOSALS IN MINUTES", "PERSONALIZED BULK OUTREACH", "ROLE-BASED AI ASSISTANTS", "PIPELINE RISK ALERTS", "BUYER ENGAGEMENT TRACKING", "SINGLE SALES WORKSPACE"];

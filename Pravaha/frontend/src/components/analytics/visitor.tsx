@@ -26,49 +26,49 @@ const Visitor = ({ className, analytics, ...props }: any) => {
   return (
     <div
       className={cn(className)}
-      style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "14px", boxShadow: "4px 4px 0px #1A1A1A", overflow: "hidden" }}
+      style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", overflow: "hidden" }}
       {...props}
     >
-      <div style={{ padding: "20px 24px 16px", borderBottom: "2px solid #F0F0E8", display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
+      <div style={{ padding: "24px 24px 16px", borderBottom: "2px solid #F0F0E8", display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <span style={{ fontSize: "1.75rem", fontWeight: 800, color: "#1A1A1A" }}>{analytics?.total}</span>
-            <span style={{ padding: "2px 8px", backgroundColor: "#F0FFF4", border: "1.5px solid #1A1A1A", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, color: "#22C55E" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
+            <span style={{ fontSize: "2rem", fontWeight: 800, color: "#1A1A1A" }}>{analytics?.total}</span>
+            <span style={{ padding: "6px 12px", backgroundColor: "#F0FFF4", border: "2px solid #1A1A1A", borderRadius: "12px", fontSize: "0.75rem", fontWeight: 700, color: "#22C55E", boxShadow: "1px 1px 0px rgba(34, 197, 94, 0.1)" }}>
               {analytics?.inPercent}
             </span>
           </div>
-          <p style={{ fontSize: "0.75rem", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.05em", marginTop: "4px" }}>Traffic Sources</p>
+          <p style={{ fontSize: "0.75rem", fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.08em", margin: 0 }}>Traffic Sources</p>
         </div>
       </div>
 
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
-            <tr style={{ borderBottom: "1.5px solid #F0F0E8" }}>
+            <tr style={{ borderBottom: "2px solid #F0F0E8", backgroundColor: "#FAFAF5" }}>
               {["REFERRAL SOURCE", "BOUNCE RATE", "VISITS", "TREND"].map((h) => (
-                <th key={h} style={{ padding: "12px 20px", textAlign: h === "TREND" ? "right" : "left", fontSize: "0.65rem", fontWeight: 800, color: "#9CA3AF", letterSpacing: "0.08em", whiteSpace: "nowrap" }}>{h}</th>
+                <th key={h} style={{ padding: "14px 20px", textAlign: h === "TREND" ? "right" : "left", fontSize: "0.7rem", fontWeight: 800, color: "#9CA3AF", letterSpacing: "0.08em", whiteSpace: "nowrap" }}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {analytics && visitors.map((v) => (
-              <tr key={v.id} style={{ borderBottom: "1px solid #F0F0E8" }}
+              <tr key={v.id} style={{ borderBottom: "1px solid #F0F0E8", transition: "background 0.15s ease-out" }}
                 onMouseEnter={(e) => (e.currentTarget as HTMLElement).style.backgroundColor = "#FAFAF5"}
                 onMouseLeave={(e) => (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"}
               >
                 <td style={{ padding: "16px 20px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                     <v.Icon />
                     <div>
-                      <p style={{ fontWeight: 700, fontSize: "0.875rem", color: "#1A1A1A" }}>{v.title}</p>
-                      <p style={{ fontSize: "0.7rem", color: "#9CA3AF" }}>{v.category}</p>
+                      <p style={{ fontWeight: 700, fontSize: "0.9rem", color: "#1A1A1A", margin: 0 }}>{v.title}</p>
+                      <p style={{ fontSize: "0.75rem", color: "#9CA3AF", margin: "2px 0 0" }}>{v.category}</p>
                     </div>
                   </div>
                 </td>
-                <td style={{ padding: "16px 20px", fontSize: "0.875rem", fontWeight: 600, color: "#1A1A1A" }}>{v.rate}%</td>
-                <td style={{ padding: "16px 20px", fontSize: "0.875rem", fontWeight: 600, color: "#1A1A1A" }}>{v.visit.toLocaleString()}</td>
+                <td style={{ padding: "16px 20px", fontSize: "0.9rem", fontWeight: 600, color: "#1A1A1A" }}>{v.rate}%</td>
+                <td style={{ padding: "16px 20px", fontSize: "0.9rem", fontWeight: 600, color: "#1A1A1A" }}>{v.visit.toLocaleString()}</td>
                 <td style={{ padding: "16px 20px", maxWidth: "80px" }}>
-                  <ActionlessLineChart height={24} colors={["#6366F1"]} strokeWidth={2} chartSeries={v.chart.series} />
+                  <ActionlessLineChart height={28} colors={["#6366F1"]} strokeWidth={2} chartSeries={v.chart.series} />
                 </td>
               </tr>
             ))}

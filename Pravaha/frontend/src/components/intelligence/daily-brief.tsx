@@ -75,70 +75,73 @@ export default function DailyBriefPanel({ className }: Props) {
       style={{
         backgroundColor: "#FFFFFF",
         border: "2px solid #1A1A1A",
-        borderRadius: "14px",
+        borderRadius: "16px",
         boxShadow: "4px 4px 0px #1A1A1A",
         overflow: "hidden",
       }}
     >
-      <div style={{ padding: "18px 20px 16px", borderBottom: "1.5px solid #F0F0E8", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <div style={{ width: "30px", height: "30px", borderRadius: "10px", border: "2px solid #1A1A1A", backgroundColor: "#FFF7ED", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <LuBarChart4 size={15} style={{ color: "#C2410C" }} />
+      <div style={{ padding: "24px 24px 16px", borderBottom: "2px solid #F0F0E8", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <div style={{ width: "40px", height: "40px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#FFF7ED", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "2px 2px 0px rgba(194, 65, 12, 0.1)" }}>
+            <LuBarChart4 size={18} style={{ color: "#C2410C" }} />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: "1rem", color: "#1A1A1A" }}>Manager Daily Brief</div>
-            <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#6B7280" }}>What changed across calls, proposals, and email</div>
+            <div style={{ fontWeight: 800, fontSize: "1.125rem", color: "#1A1A1A" }}>Manager Daily Brief</div>
+            <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF" }}>What changed across your platform</div>
           </div>
         </div>
         <button
           onClick={load}
           style={{
-            padding: "8px 12px",
+            padding: "10px 16px",
             backgroundColor: "#FFFFFF",
             color: "#1A1A1A",
             border: "2px solid #1A1A1A",
-            borderRadius: "10px",
+            borderRadius: "12px",
             fontWeight: 700,
-            fontSize: "0.8rem",
+            fontSize: "0.85rem",
             cursor: "pointer",
             boxShadow: "3px 3px 0px #1A1A1A",
             display: "flex",
             alignItems: "center",
             gap: "6px",
+            transition: "all 0.15s ease-out"
           }}
+          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "1px 1px 0px #1A1A1A"; }}
+          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "3px 3px 0px #1A1A1A"; }}
         >
           <LuRefreshCw size={14} /> Refresh
         </button>
       </div>
 
-      <div style={{ padding: "16px 18px 18px" }}>
+      <div style={{ padding: "20px 20px 20px" }}>
         {loading ? (
-          <div style={{ display: "grid", gap: "12px" }}>
-            <div style={{ height: "72px", borderRadius: "12px", border: "2px dashed #D6D3D1", backgroundColor: "#FAFAF5" }} />
-            <div style={{ height: "100px", borderRadius: "12px", border: "2px dashed #D6D3D1", backgroundColor: "#FAFAF5" }} />
+          <div style={{ display: "grid", gap: "16px" }}>
+            <div style={{ height: "80px", borderRadius: "12px", border: "2px dashed #D6D3D1", backgroundColor: "#FAFAF5" }} />
+            <div style={{ height: "120px", borderRadius: "12px", border: "2px dashed #D6D3D1", backgroundColor: "#FAFAF5" }} />
           </div>
         ) : (
-          <div style={{ display: "grid", gap: "14px" }}>
-            <div style={{ padding: "14px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#FAFAF5", boxShadow: "3px 3px 0px #1A1A1A" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
-                <LuSparkles size={15} style={{ color: "#6366F1" }} />
-                <span style={{ fontSize: "0.72rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "#6366F1" }}>
+          <div style={{ display: "grid", gap: "16px" }}>
+            <div style={{ padding: "16px", borderRadius: "14px", border: "2px solid #1A1A1A", backgroundColor: "#FAFAF5", boxShadow: "4px 4px 0px #1A1A1A" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
+                <LuSparkles size={16} style={{ color: "#6366F1" }} />
+                <span style={{ fontSize: "0.75rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "#6366F1" }}>
                   Today&apos;s summary
                 </span>
               </div>
-              <p style={{ margin: 0, color: "#1A1A1A", fontSize: "0.92rem", lineHeight: 1.6, fontWeight: 500 }}>
+              <p style={{ margin: 0, color: "#1A1A1A", fontSize: "0.95rem", lineHeight: 1.6, fontWeight: 500 }}>
                 {brief.summary || "No daily brief is available yet. Once activity data is present, this panel will summarize the day for managers."}
               </p>
             </div>
 
             {stats.length > 0 && (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "10px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "12px" }}>
                 {stats.slice(0, 4).map((stat, index) => (
-                  <div key={`${stat.label || index}`} style={{ padding: "12px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", boxShadow: "3px 3px 0px #1A1A1A" }}>
-                    <div style={{ fontSize: "0.68rem", fontWeight: 800, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                  <div key={`${stat.label || index}`} style={{ padding: "14px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", boxShadow: "3px 3px 0px #1A1A1A" }}>
+                    <div style={{ fontSize: "0.7rem", fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "6px" }}>
                       {stat.label || "Metric"}
                     </div>
-                    <div style={{ marginTop: "4px", fontSize: "1.1rem", fontWeight: 800, color: "#1A1A1A" }}>
+                    <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#1A1A1A" }}>
                       {stat.value ?? "—"}
                     </div>
                   </div>
@@ -146,67 +149,67 @@ export default function DailyBriefPanel({ className }: Props) {
               </div>
             )}
 
-            <div style={{ display: "grid", gap: "12px" }}>
-              <div style={{ padding: "14px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", boxShadow: "3px 3px 0px #1A1A1A" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-                  <LuAlertTriangle size={14} style={{ color: "#DC2626" }} />
-                  <span style={{ fontSize: "0.72rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "#DC2626" }}>
+            <div style={{ display: "grid", gap: "16px" }}>
+              <div style={{ padding: "16px", borderRadius: "14px", border: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", boxShadow: "4px 4px 0px #1A1A1A" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+                  <LuAlertTriangle size={16} style={{ color: "#DC2626" }} />
+                  <span style={{ fontSize: "0.75rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "#DC2626" }}>
                     Top Risks
                   </span>
                 </div>
                 {risks.length ? risks.map((item, index) => {
                   const tone = toneStyles(item.tone || "risk");
                   return (
-                    <div key={`${item.title || index}`} style={{ display: "flex", gap: "10px", padding: "10px 12px", borderRadius: "10px", backgroundColor: tone.bg, border: `1.5px solid ${tone.border}`, marginBottom: index === risks.length - 1 ? 0 : "8px" }}>
+                    <div key={`${item.title || index}`} style={{ display: "flex", gap: "10px", padding: "12px", borderRadius: "12px", backgroundColor: tone.bg, border: `2px solid ${tone.border}`, marginBottom: index === risks.length - 1 ? 0 : "10px" }}>
                       <div style={{ width: "8px", height: "8px", borderRadius: "9999px", backgroundColor: tone.fg, marginTop: "5px", flexShrink: 0 }} />
                       <div>
-                        <div style={{ fontWeight: 800, color: "#1A1A1A", fontSize: "0.86rem" }}>{item.title || "Risk signal"}</div>
-                        <div style={{ color: "#4B5563", fontSize: "0.8rem", lineHeight: 1.5 }}>{item.detail || "Review this item for follow-up."}</div>
+                        <div style={{ fontWeight: 800, color: "#1A1A1A", fontSize: "0.9rem" }}>{item.title || "Risk signal"}</div>
+                        <div style={{ color: "#6B7280", fontSize: "0.825rem", lineHeight: 1.5 }}>{item.detail || "Review this item for follow-up."}</div>
                       </div>
                     </div>
                   );
                 }) : (
-                  <div style={{ color: "#6B7280", fontSize: "0.88rem", lineHeight: 1.5 }}>
+                  <div style={{ color: "#9CA3AF", fontSize: "0.9rem", lineHeight: 1.6 }}>
                     No major risks surfaced yet.
                   </div>
                 )}
               </div>
 
-              <div style={{ padding: "14px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", boxShadow: "3px 3px 0px #1A1A1A" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-                  <LuSparkles size={14} style={{ color: "#059669" }} />
-                  <span style={{ fontSize: "0.72rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "#059669" }}>
+              <div style={{ padding: "16px", borderRadius: "14px", border: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", boxShadow: "4px 4px 0px #1A1A1A" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+                  <LuSparkles size={16} style={{ color: "#059669" }} />
+                  <span style={{ fontSize: "0.75rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "#059669" }}>
                     Top Opportunities
                   </span>
                 </div>
                 {opportunities.length ? opportunities.map((item, index) => {
                   const tone = toneStyles(item.tone || "opportunity");
                   return (
-                    <div key={`${item.title || index}`} style={{ display: "flex", gap: "10px", padding: "10px 12px", borderRadius: "10px", backgroundColor: tone.bg, border: `1.5px solid ${tone.border}`, marginBottom: index === opportunities.length - 1 ? 0 : "8px" }}>
+                    <div key={`${item.title || index}`} style={{ display: "flex", gap: "10px", padding: "12px", borderRadius: "12px", backgroundColor: tone.bg, border: `2px solid ${tone.border}`, marginBottom: index === opportunities.length - 1 ? 0 : "10px" }}>
                       <div style={{ width: "8px", height: "8px", borderRadius: "9999px", backgroundColor: tone.fg, marginTop: "5px", flexShrink: 0 }} />
                       <div>
-                        <div style={{ fontWeight: 800, color: "#1A1A1A", fontSize: "0.86rem" }}>{item.title || "Opportunity signal"}</div>
-                        <div style={{ color: "#4B5563", fontSize: "0.8rem", lineHeight: 1.5 }}>{item.detail || "This item is worth pursuing."}</div>
+                        <div style={{ fontWeight: 800, color: "#1A1A1A", fontSize: "0.9rem" }}>{item.title || "Opportunity signal"}</div>
+                        <div style={{ color: "#6B7280", fontSize: "0.825rem", lineHeight: 1.5 }}>{item.detail || "This item is worth pursuing."}</div>
                       </div>
                     </div>
                   );
                 }) : (
-                  <div style={{ color: "#6B7280", fontSize: "0.88rem", lineHeight: 1.5 }}>
+                  <div style={{ color: "#9CA3AF", fontSize: "0.9rem", lineHeight: 1.6 }}>
                     No opportunity items returned yet.
                   </div>
                 )}
               </div>
 
               {alerts.length > 0 && (
-                <div style={{ padding: "14px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#EEF2FF", boxShadow: "3px 3px 0px #1A1A1A" }}>
-                  <div style={{ fontSize: "0.72rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "#4338CA", marginBottom: "10px" }}>
+                <div style={{ padding: "16px", borderRadius: "14px", border: "2px solid #1A1A1A", backgroundColor: "#EEF2FF", boxShadow: "4px 4px 0px #1A1A1A" }}>
+                  <div style={{ fontSize: "0.75rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "#4338CA", marginBottom: "12px" }}>
                     Rep Alerts
                   </div>
-                  <div style={{ display: "grid", gap: "8px" }}>
+                  <div style={{ display: "grid", gap: "10px" }}>
                     {alerts.map((item, index) => (
-                      <div key={`${item.title || index}`} style={{ padding: "10px 12px", borderRadius: "10px", border: "1.5px solid #1A1A1A", backgroundColor: "#FFFFFF" }}>
-                        <div style={{ fontWeight: 800, color: "#1A1A1A", fontSize: "0.86rem" }}>{item.title || "Alert"}</div>
-                        <div style={{ color: "#4B5563", fontSize: "0.8rem", lineHeight: 1.5 }}>{item.detail || "Follow up with the rep."}</div>
+                      <div key={`${item.title || index}`} style={{ padding: "12px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", boxShadow: "1px 1px 0px #1A1A1A" }}>
+                        <div style={{ fontWeight: 800, color: "#1A1A1A", fontSize: "0.9rem" }}>{item.title || "Alert"}</div>
+                        <div style={{ color: "#6B7280", fontSize: "0.825rem", lineHeight: 1.5 }}>{item.detail || "Follow up with the rep."}</div>
                       </div>
                     ))}
                   </div>
