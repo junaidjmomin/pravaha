@@ -9,60 +9,51 @@ import { Button } from "@/components/ui/button";
 const SalesCountry = ({ className, analytics, ...props }: any) => {
   return (
     <div
-      className={cn("shadow border border-border rounded-2xl p-6", className)}
+      className={cn(className)}
+      style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", padding: "24px", overflow: "hidden" }}
       {...props}
     >
-      <div className="flex items-start justify-between mb-6">
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: "24px" }}>
         <div>
-          <h6 className="text-lg font-medium mb-2">Sales by Country</h6>
-          <p className="text-sm text-secondary-foreground">Average Positions</p>
+          <h6 style={{ fontSize: "1.125rem", fontWeight: 800, color: "#1A1A1A", margin: 0, marginBottom: "4px" }}>Sales by Country</h6>
+          <p style={{ fontSize: "0.875rem", color: "#9CA3AF", margin: 0 }}>Geographic distribution</p>
         </div>
 
-        <Button variant="secondary" size="icon" className="w-8 h-8">
-          <span className="text-icon text-lg leading-none">...</span>
-        </Button>
+        <button style={{ width: "36px", height: "36px", padding: 0, backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "10px", cursor: "pointer", fontWeight: 700, fontSize: "0.85rem", boxShadow: "2px 2px 0px #1A1A1A", transition: "all 0.15s ease-out" }}
+          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(1px,1px)"; (e.currentTarget as HTMLElement).style.boxShadow = "0px 0px 0px #1A1A1A"; }}
+          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "2px 2px 0px #1A1A1A"; }}
+        >…</button>
       </div>
 
-      <div className="flex flex-col lg:flex-row items-center gap-9">
-        <div className="w-full lg:w-[270px] flex flex-col gap-6">
-          {analytics && analytics?.percountry.map((item: any, ind: number) => (
-            <div
-              key={ind}
-              className="w-full lg:w-[270px] group flex items-center justify-between text-sm font-medium text-secondary-foreground hover:text-primary"
-            >
-              <div className="w-[100px] flex items-center">
-                <SingleDot className="w-2 h-2 mr-2" />
-                <span>{item.name}</span>
-              </div>
-
-              <div className="w-[calc(100%-100px)] flex items-center justify-between">
-                <Progress
-                  value={item.count}
-                  className="w-[calc(100%-40px)] h-2 bg-card [&>div]:bg-icon-muted group-hover:[&>div]:bg-primary"
-                />
-
-                <p className="w-10 text-right">{item.count}%</p>
-              </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        {analytics && analytics?.percountry.map((item: any, ind: number) => (
+          <div
+            key={ind}
+            style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: "12px", borderBottom: ind < analytics.percountry.length - 1 ? "1px solid #F0F0E8" : "none" }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: "100px" }}>
+              <SingleDot className="w-2 h-2" />
+              <span style={{ fontSize: "0.9rem", fontWeight: 600, color: "#1A1A1A" }}>{item.name}</span>
             </div>
-          ))}
-        </div>
 
-        <div className="w-full h-full vectorMap bg-blue-500/70 p-4 rounded-md relative">
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1 }}>
+              <Progress
+                value={item.count}
+                style={{ height: "6px" }}
+              />
+              <p style={{ fontSize: "0.875rem", fontWeight: 700, color: "#1A1A1A", minWidth: "40px", textAlign: "right" }}>{item.count}%</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ marginTop: "24px", padding: "16px", backgroundColor: "#F5F5F0", border: "2px solid #1A1A1A", borderRadius: "12px", height: "200px", position: "relative" }}>
+        <div style={{ position: "absolute", inset: "16px", overflow: "hidden" }}>
           <VectorMap {...worldMap} />
         </div>
       </div>
     </div>
   );
 };
-
-// const queries = [
-//   { name: "Australia", progress: 72 },
-//   { name: "USA", progress: 62 },
-//   { name: "RSA", progress: 92 },
-//   { name: "Brazil", progress: 7 },
-//   { name: "Japan", progress: 40 },
-//   { name: "UAE", progress: 55 },
-//   { name: "Thailand", progress: 50 },
-// ];
 
 export default SalesCountry;

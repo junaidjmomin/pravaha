@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { LuBrain, LuZap, LuFileText, LuPhone, LuMail, LuArrowRight, LuCheck, LuBarChart4 } from "react-icons/lu";
+import Image from "next/image";
+import { LuBrain, LuZap, LuFileText, LuPhone, LuMail, LuArrowRight, LuCheck, LuChartBar } from "react-icons/lu";
 
 const FEATURES = [
   { icon: <LuBrain size={22} />, title: "Role-Based AI", desc: "Different AI personas for reps, coaches & admins — all powered by Groq Llama3.", color: "#6366F1", bg: "#EEF2FF" },
@@ -9,7 +10,7 @@ const FEATURES = [
   { icon: <LuFileText size={22} />, title: "Smart Proposals", desc: "AI-generated proposals with buyer-facing chat widget and engagement tracking.", color: "#22C55E", bg: "#F0FFF4" },
   { icon: <LuPhone size={22} />, title: "AI Agent Calls", desc: "Automated outbound calls with VAPI + Twilio. Summaries and recordings saved.", color: "#FF6633", bg: "#FFF7F0" },
   { icon: <LuMail size={22} />, title: "Mass Mail", desc: "AI-crafted personalized emails sent via SMTP at scale from the dashboard.", color: "#A855F7", bg: "#F9F0FF" },
-  { icon: <LuBarChart4 size={22} />, title: "Sales Analytics", desc: "Pipeline health, conversion trends, deal risks — all in one dashboard.", color: "#FBBF24", bg: "#FFFBEB" },
+  { icon: <LuChartBar size={22} />, title: "Sales Analytics", desc: "Pipeline health, conversion trends, deal risks — all in one dashboard.", color: "#FBBF24", bg: "#FFFBEB" },
 ];
 
 const TICKER_ITEMS = ["FASTER LEAD RESPONSE", "LIVE CALL COACHING", "SMART PROPOSALS IN MINUTES", "PERSONALIZED BULK OUTREACH", "ROLE-BASED AI ASSISTANTS", "PIPELINE RISK ALERTS", "BUYER ENGAGEMENT TRACKING", "SINGLE SALES WORKSPACE"];
@@ -20,12 +21,10 @@ export default function LandingPage() {
 
       {/* Navbar */}
       <nav style={{ borderBottom: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", padding: "0 40px", display: "flex", alignItems: "center", justifyContent: "space-between", height: "64px", position: "sticky", top: 0, zIndex: 100 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <div style={{ width: "38px", height: "38px", backgroundColor: "#6366F1", border: "2px solid #1A1A1A", borderRadius: "10px", boxShadow: "3px 3px 0px #1A1A1A", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <LuBrain size={20} color="white" />
-          </div>
+        <Link href="/" style={{ display: "flex", alignItems: "center", gap: "12px", textDecoration: "none", cursor: "pointer" }}>
+          <Image src="/logo-pravaha.jpg" alt="Pravaha Logo" width={38} height={38} style={{ borderRadius: "10px", border: "2px solid #1A1A1A", boxShadow: "3px 3px 0px #1A1A1A" }} />
           <span style={{ fontWeight: 800, fontSize: "1.25rem", color: "#1A1A1A" }}>Pravaha</span>
-        </div>
+        </Link>
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
           <Link href="/pricing" style={{ padding: "8px 14px", color: "#1A1A1A", fontWeight: 800, fontSize: "0.875rem", textDecoration: "none" }}>
             Pricing

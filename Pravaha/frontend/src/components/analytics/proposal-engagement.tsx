@@ -33,7 +33,7 @@ const ProposalEngagement = ({
       style={{
         backgroundColor: "#FFFFFF",
         border: "2px solid #1A1A1A",
-        borderRadius: "14px",
+        borderRadius: "16px",
         boxShadow: "4px 4px 0px #1A1A1A",
         overflow: "hidden",
       }}
@@ -41,28 +41,31 @@ const ProposalEngagement = ({
     >
       <div
         style={{
-          padding: "20px 24px 16px",
+          padding: "24px 24px 16px",
           borderBottom: "2px solid #F0F0E8",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <LuTrendingUp size={16} style={{ color: "#6366F1" }} />
-          <span style={{ fontWeight: 800, fontSize: "1rem", color: "#1A1A1A" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <div style={{ width: "40px", height: "40px", backgroundColor: "#EEF2FF", border: "2px solid #1A1A1A", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "2px 2px 0px rgba(99, 102, 241, 0.1)" }}>
+            <LuTrendingUp size={20} style={{ color: "#6366F1" }} />
+          </div>
+          <span style={{ fontWeight: 800, fontSize: "1.125rem", color: "#1A1A1A" }}>
             Proposal Engagement
           </span>
         </div>
         <span
           style={{
-            padding: "2px 8px",
+            padding: "6px 12px",
             backgroundColor: "#EEF2FF",
-            border: "1.5px solid #1A1A1A",
-            borderRadius: "9999px",
-            fontSize: "0.65rem",
+            border: "2px solid #1A1A1A",
+            borderRadius: "12px",
+            fontSize: "0.7rem",
             fontWeight: 800,
             color: "#6366F1",
+            boxShadow: "1px 1px 0px rgba(99, 102, 241, 0.1)"
           }}
         >
           7-DAY
@@ -74,7 +77,7 @@ const ProposalEngagement = ({
           display: "grid",
           gridTemplateColumns: "repeat(2, 1fr)",
           gap: "1px",
-          backgroundColor: "#F0F0E8",
+          backgroundColor: "#E8E8E0",
           borderBottom: "2px solid #F0F0E8",
         }}
       >
@@ -83,36 +86,37 @@ const ProposalEngagement = ({
             key={label}
             style={{
               backgroundColor: "#FFFFFF",
-              padding: "16px 20px",
+              padding: "18px 20px",
               display: "flex",
               flexDirection: "column",
-              gap: "8px",
+              gap: "10px",
             }}
           >
             <div
               style={{
-                width: "32px",
-                height: "32px",
+                width: "40px",
+                height: "40px",
                 backgroundColor: bg,
-                border: "1.5px solid #1A1A1A",
-                borderRadius: "8px",
+                border: "2px solid #1A1A1A",
+                borderRadius: "12px",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
+                boxShadow: "1px 1px 0px rgba(26, 26, 26, 0.1)"
               }}
             >
-              <Icon size={15} style={{ color }} />
+              <Icon size={18} style={{ color }} />
             </div>
-            <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#1A1A1A", lineHeight: 1 }}>
+            <div style={{ fontSize: "1.75rem", fontWeight: 800, color: "#1A1A1A", lineHeight: 1 }}>
               {value}
             </div>
             <div
               style={{
                 fontSize: "0.7rem",
                 fontWeight: 700,
-                color: "#6B7280",
+                color: "#9CA3AF",
                 textTransform: "uppercase",
-                letterSpacing: "0.05em",
+                letterSpacing: "0.08em",
               }}
             >
               {label}
@@ -122,9 +126,9 @@ const ProposalEngagement = ({
       </div>
 
       {analytics?.trend && analytics.trend.length > 0 && (
-        <div style={{ padding: "4px 8px 8px" }}>
+        <div style={{ padding: "12px 8px" }}>
           <ActionlessLineChart
-            height={60}
+            height={70}
             colors={["#6366F1"]}
             strokeWidth={2}
             chartSeries={[{ name: "Views", data: analytics.trend }]}
