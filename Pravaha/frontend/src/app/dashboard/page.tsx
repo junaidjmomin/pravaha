@@ -8,6 +8,7 @@ import SessionBrowser from "@/components/analytics/session-browser";
 import SalesCountry from "@/components/analytics/sales-country";
 import RecentLeads from "@/components/analytics/recent-leads";
 import ToDoList from "@/components/analytics/to-do-list";
+import ProposalEngagement from "@/components/analytics/proposal-engagement";
 import NextBestActionPanel from "@/components/intelligence/next-best-action";
 import DailyBriefPanel from "@/components/intelligence/daily-brief";
 import { useCallback, useEffect, useState } from "react";
@@ -101,8 +102,8 @@ const Page = () => {
           <div className="grid grid-cols-12 gap-5 w-full">
             <div className="col-span-12 lg:col-span-5" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "14px" }}>
-                <StatBadge label="Avg Positions" value={analytics?.averagePos?.avgPos ?? "—"} color="#6366F1" />
-                <StatBadge label="Total Visitors" value={analytics?.visitors?.total ?? "—"} color="#FF6B9D" />
+                <StatBadge label="Proposals" value={analytics?.averagePos?.avgCount ?? "—"} color="#6366F1" />
+                <StatBadge label="Proposal Views" value={analytics?.visitors?.total ?? "—"} color="#FF6B9D" />
               </div>
               <NextBestActionPanel />
             </div>
@@ -130,7 +131,10 @@ const Page = () => {
             <SalesCountry analytics={analytics.sales} className="col-span-12 lg:col-span-8" />
 
             <RecentLeads analytics={analytics.users} className="col-span-12 lg:col-span-8" />
-            <ToDoList className="col-span-12 lg:col-span-4" />
+            <div className="col-span-12 lg:col-span-4" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+              <ProposalEngagement analytics={analytics.proposalEngagement} />
+              <ToDoList />
+            </div>
           </div>
         </div>
       )}

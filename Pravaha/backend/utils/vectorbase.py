@@ -1,119 +1,134 @@
-from pinecone import Pinecone
+"""
+vectorbase.py — Pinecone + Cohere RAG utilities.
+Uses native SDKs to avoid Python 3.13 / langchain-pinecone dependency conflicts.
+"""
 import os
 from dotenv import load_dotenv
-
+from pinecone import Pinecone
+import cohere
 from langchain_community.document_loaders import PyPDFDirectoryLoader, DirectoryLoader, TextLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_pinecone import PineconeVectorStore
-from langchain_cohere import CohereEmbeddings
-from langchain_groq import ChatGroq
-from langchain.prompts import PromptTemplate
-from langchain.retrievers.multi_query import MultiQueryRetriever
 
-# Load env
 load_dotenv()
 
-# Keys
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
-INDEX_NAME = os.getenv("INDEX_NAME")
+COHERE_API_KEY = os.getenv("COHERE_API_KEY")
+INDEX_NAME = os.getenv("INDEX_NAME", "pravaha-index")
 DIRECTORY = "input_documents"
 
-# Pinecone init
-pc = Pinecone(api_key=PINECONE_API_KEY)
+# Lazy-init clients
+_pc: Pinecone | None = None
+_co: cohere.Client | None = None
 
-# LLM
-llm = ChatGroq(
-    temperature=0,
-    model_name="llama-3.1-8b-instant"
-)
 
-# Embeddings - Force 1024 dimension to match Pinecone index
-embeddings = CohereEmbeddings(model="embed-english-v3.0")
+def _get_pinecone() -> Pinecone:
+    global _pc
+    if _pc is None:
+        _pc = Pinecone(api_key=PINECONE_API_KEY)
+    return _pc
 
-# Multi-query prompt
-prompt_template = PromptTemplate(
-    input_variables=["question"],
-    template="""
-Generate 3 alternative versions of the user's question to improve document retrieval.
-Each query should be on a new line.
 
-User question:
-{question}
-"""
-)
+def _get_cohere() -> cohere.Client:
+    global _co
+    if _co is None:
+        _co = cohere.Client(api_key=COHERE_API_KEY)
+    return _co
 
-# Processor
+
+def _embed_texts(texts: list) -> list:
+    """Embed a list of strings with Cohere (document input type)."""
+    co = _get_cohere()
+    response = co.embed(
+        texts=texts,
+        model="embed-english-v3.0",
+        input_type="search_document",
+    )
+    return response.embeddings
+
+
+def _embed_query(text: str) -> list:
+    """Embed a single query string."""
+    co = _get_cohere()
+    response = co.embed(
+        texts=[text],
+        model="embed-english-v3.0",
+        input_type="search_query",
+    )
+    return response.embeddings[0]
+
+
 class PDFProcessor:
-    def __init__(self, index_name):
+    def __init__(self, index_name: str = INDEX_NAME):
         self.index_name = index_name
-        self.index = None
 
-    def load_docs(self, directory):
-        # Support both PDF and Text files
-        pdf_loader = PyPDFDirectoryLoader(directory)
-        txt_loader = DirectoryLoader(directory, glob="**/*.md", loader_cls=TextLoader)
-        
+    def load_docs(self, directory: str):
         docs = []
         try:
-            docs.extend(pdf_loader.load())
+            docs.extend(PyPDFDirectoryLoader(directory).load())
         except Exception as e:
             print(f"PDF loading failed: {e}")
-            
         try:
-            docs.extend(txt_loader.load())
+            docs.extend(DirectoryLoader(directory, glob="**/*.md", loader_cls=TextLoader).load())
         except Exception as e:
             print(f"MD loading failed: {e}")
-            
         return docs
 
     def split_docs(self, documents):
-        splitter = RecursiveCharacterTextSplitter(
-            chunk_size=1000,
-            chunk_overlap=150
-        )
-        return splitter.split_documents(documents)
+        return RecursiveCharacterTextSplitter(
+            chunk_size=1000, chunk_overlap=150
+        ).split_documents(documents)
 
     def create_index(self, docs):
         if not docs:
             print("No documents to index.")
             return
-        self.index = PineconeVectorStore.from_documents(
-            docs,
-            index_name=self.index_name,
-            embedding=embeddings
-        )
+        pc = _get_pinecone()
+        index = pc.Index(self.index_name)
+        batch_size = 96
+        upserted = 0
+        for i in range(0, len(docs), batch_size):
+            batch = docs[i : i + batch_size]
+            texts = [d.page_content for d in batch]
+            embeddings = _embed_texts(texts)
+            vectors = [
+                {
+                    "id": f"doc-{i + j}",
+                    "values": embeddings[j],
+                    "metadata": {"text": texts[j], **batch[j].metadata},
+                }
+                for j in range(len(batch))
+            ]
+            index.upsert(vectors=vectors)
+            upserted += len(vectors)
+        print(f"Upserted {upserted} chunks into '{self.index_name}'")
 
-    def load_existing_index(self):
-        self.index = PineconeVectorStore.from_existing_index(
-            self.index_name,
-            embeddings
-        )
+    def retrieve(self, question: str, top_k: int = 5) -> list:
+        pc = _get_pinecone()
+        index = pc.Index(self.index_name)
+        query_vec = _embed_query(question)
+        results = index.query(vector=query_vec, top_k=top_k, include_metadata=True)
+        return [m.metadata.get("text", "") for m in results.matches if m.metadata]
 
-    def retrieve(self, question):
-        retriever = MultiQueryRetriever.from_llm(
-            retriever=self.index.as_retriever(),
-            llm=llm,
-            prompt=prompt_template
-        )
-        return retriever.invoke(question)
 
-# Ingest
+# ── Public async API ────────────────────────────────────────────────────────
+
 async def ingest_dir():
-    pdf = PDFProcessor(INDEX_NAME)
-    docs = pdf.load_docs(DIRECTORY)
+    """Load PDFs/MDs, embed, and upsert into Pinecone."""
+    processor = PDFProcessor()
+    docs = processor.load_docs(DIRECTORY)
     if not docs:
         print("No documents found in input_documents/")
         return None
-    chunks = pdf.split_docs(docs)
-    pdf.create_index(chunks)
-    print(f"Index created/updated: {pdf.index_name} with {len(chunks)} chunks")
-    return pdf.index_name
+    chunks = processor.split_docs(docs)
+    processor.create_index(chunks)
+    print(f"Ingested {len(chunks)} chunks into '{INDEX_NAME}'")
+    return INDEX_NAME
 
-# Query
-async def query_index(question):
-    pdf = PDFProcessor(INDEX_NAME)
-    pdf.load_existing_index()
 
-    docs = pdf.retrieve(question)
-
-    return "\n-----\n".join([doc.page_content for doc in docs])
+async def query_index(question: str) -> str:
+    """Semantic search — returns relevant document chunks as a single string."""
+    processor = PDFProcessor()
+    chunks = processor.retrieve(question)
+    if not chunks:
+        return ""
+    return "\n-----\n".join(chunks)
