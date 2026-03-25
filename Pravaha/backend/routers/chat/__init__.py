@@ -36,14 +36,16 @@ def get_role_from_request(request: Request) -> str:
     return "user"
 
 
-def get_chatbot(request: Request):
+def get_chatbot(request: Request, current_user: dict = Depends(get_current_user)):
     session_id = request.session.get("session_id")
     if not session_id:
         session_id = str(uuid.uuid4())
         request.session["session_id"] = session_id
-    role = get_role_from_request(request)
-    # Key by session + role so role switches get a fresh bot
-    key = f"{session_id}:{role}"
+    role = current_user.get("role") or get_role_from_request(request)
+    owner = current_user.get("email") or current_user.get("username") or "unknown"
+    # Key by session + user + role so a new sign-in in the same browser does not
+    # reuse another user's chat memory.
+    key = f"{session_id}:{owner}:{role}"
     if key not in chatbots:
         chatbots[key] = ChatBot(role=role)
     return chatbots[key]
@@ -55,23 +57,24 @@ async def check():
 
 
 @router.post("/response")
-async def response(query: str, request: Request, _: dict = Depends(get_current_user), chatbot=Depends(get_chatbot)):
+async def response(query: str, request: Request, current_user: dict = Depends(get_current_user), chatbot=Depends(get_chatbot)):
     db = Database("pravaha_app")
     await db.update_endpoint("/chat/response")
-    role = get_role_from_request(request)
+    role = current_user.get("role") or get_role_from_request(request)
     query = query.strip()
-    ai_response = await respond(chatbot, query)
+    ai_response = await respond(chatbot, query, user_id=current_user.get("email"))
     return {"response": ai_response, "role": role}
 
 
 @router.get("/close_session")
-async def close_session(request: Request):
+async def close_session(request: Request, current_user: dict = Depends(get_current_user)):
 
-    current_chatbot = get_chatbot(request)
+    current_chatbot = get_chatbot(request, current_user)
     # Remove the ChatBot for the current session
     session_id = request.session.get("session_id")
-    role = get_role_from_request(request)
-    key = f"{session_id}:{role}"
+    role = current_user.get("role") or get_role_from_request(request)
+    owner = current_user.get("email") or current_user.get("username") or "unknown"
+    key = f"{session_id}:{owner}:{role}"
     if key in chatbots:
         del chatbots[key]
 

@@ -7,7 +7,7 @@ import dotenv
 import requests
 
 from .database import Database
-from .hubspot import build_call_crm_payload
+from .hubspot import build_call_crm_payload, sync_call_to_crm
 
 dotenv.load_dotenv()
 
@@ -370,6 +370,14 @@ def _persist_summary(summary: Dict[str, Any]) -> None:
                 }
             },
         )
+        if summary.get("summary") and summary.get("call_id"):
+            sync_call_to_crm(
+                None,
+                summary.get("phone_number") or "",
+                summary.get("summary") or "",
+                "",
+                summary.get("call_id") or "",
+            )
     except Exception:
         pass
 

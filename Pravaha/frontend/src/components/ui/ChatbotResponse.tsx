@@ -10,16 +10,12 @@ function ChatbotResponse({ message }: { message: string }) {
     const [chatbotResponse, setChatbotResponse] = useState<string | null>(null);
 
     useEffect(() => {
-        // Simulate fetching the chatbot response from the backend
-        const fetchResponse = () => {
-            setTimeout(() => {
-                setChatbotResponse(message);
-            }, 100); // Simulate a 2-second delay
-        };
+        const timeout = window.setTimeout(() => {
+            setChatbotResponse(message);
+        }, 100);
 
-        fetchResponse();
-
-    }, []); // Empty dependency array means this effect runs once on component mount
+        return () => window.clearTimeout(timeout);
+    }, [message]);
     return (
         <div>
             <div className="group relative flex items-start md:-ml-12">

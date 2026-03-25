@@ -1,7 +1,7 @@
 "use client";
 
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
@@ -29,6 +29,7 @@ type SyncLogEntry = {
   status?: string;
   error?: string;
   timestamp?: string;
+  created_at?: string;
 };
 
 type AutomationItem = {
@@ -87,7 +88,7 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
-  const loadSettings = async () => {
+  const loadSettings = useCallback(async () => {
     setLoading(true);
     try {
       const [crmResponse, logResponse, automationResponse, runsResponse] = await Promise.all([
@@ -113,11 +114,11 @@ export default function SettingsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [router]);
 
   useEffect(() => {
-    loadSettings();
-  }, []);
+    void loadSettings();
+  }, [loadSettings]);
 
   const connectHubSpot = async () => {
     setBusyAction("connect");
@@ -198,7 +199,7 @@ export default function SettingsPage() {
           </div>
           <button
             type="button"
-            onClick={loadSettings}
+            onClick={() => void loadSettings()}
             className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-[#FFF7ED] px-4 py-3 text-sm font-black shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
           >
             <LuRefreshCw size={14} />
@@ -383,7 +384,7 @@ export default function SettingsPage() {
                     <span className="font-semibold capitalize">{entry.provider || "hubspot"}</span>
                     <span className="font-semibold break-all">{entry.entity_id || "n/a"}</span>
                     <span className="font-black uppercase tracking-[0.18em] text-slate-700">{entry.status || "unknown"}</span>
-                    <span className="font-medium text-slate-600">{formatDate(entry.timestamp)}</span>
+                    <span className="font-medium text-slate-600">{formatDate(entry.timestamp || entry.created_at)}</span>
                     {entry.error ? (
                       <div className="col-span-5 mt-2 rounded-xl border-2 border-black bg-[#FEE2E2] px-3 py-2 text-xs font-medium text-rose-900">
                         {entry.error}

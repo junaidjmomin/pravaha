@@ -478,9 +478,6 @@ async def trigger_followups(
 
     db = Database("pravaha_app")
     config = db.get_followup_config(current_user["email"])
-    if not config.get("enabled"):
-        return {"message": "Auto-follow-up is disabled.", "sent": []}
-
     delay_hours = config.get("delay_hours", 48)
     stale = db.get_stale_proposals(stale_hours=delay_hours)
 
@@ -510,4 +507,14 @@ async def trigger_followups(
                 "error": str(exc),
             })
 
-    return {"message": f"Processed {len(stale)} stale proposals.", "sent": sent, "count": len(sent)}
+    message = f"Processed {len(stale)} stale proposals."
+    if not config.get("enabled"):
+        message = f"Processed {len(stale)} stale proposals while auto-follow-up is disabled."
+
+    return {
+        "message": message,
+        "sent": sent,
+        "count": len(sent),
+        "stale_count": len(stale),
+        "auto_followup_enabled": bool(config.get("enabled")),
+    }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Calculator,
     Calendar,
@@ -23,9 +23,15 @@ import toast from 'react-hot-toast';
 function PromptBox({ onSubmitPressed, animatePrompt, setAnimatePrompt, timeMs }: { onSubmitPressed: any, animatePrompt: boolean, setAnimatePrompt: any, timeMs: any }) {
     const inputRef = useRef<HTMLInputElement | null>(null);
     const [isListening, setIsListening] = useState<boolean>(false);
+    const onSubmitClicked = useCallback(async () => {
+        const curr = inputRef.current;
+        if (curr && curr.value) {
+            onSubmitPressed(curr.value ?? '');
+            curr.value = '';
+        }
+    }, [onSubmitPressed]);
 
     useEffect(() => {
-
         if (isListening) {
             // @ts-ignore
             const recognition = new window.webkitSpeechRecognition();
@@ -57,15 +63,7 @@ function PromptBox({ onSubmitPressed, animatePrompt, setAnimatePrompt, timeMs }:
                 recognition.abort();
             };
         }
-    }, [isListening]);
-
-    const onSubmitClicked = async () => {
-        const curr = inputRef.current;
-        if (curr && curr.value) {
-            onSubmitPressed(curr.value ?? '');
-            curr.value = '';
-        }
-    };
+    }, [isListening, onSubmitClicked]);
 
 
     return (

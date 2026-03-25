@@ -1,11 +1,13 @@
 # Pravaha — Implementation Plan v2 (Codex-Ready)
 
 > **Generated**: 2026-03-24
-> **Last Updated**: 2026-03-24
-> **Purpose**: Exact tasks remaining after codebase audit — every task has file paths, function signatures, and expected behavior so Codex can implement without ambiguity.
+> **Last Updated**: 2026-03-26
+> **Purpose**: Historical audit snapshot retained for reference — the live status is now tracked in `IMPLEMENTATION_PLAN.md`.
 > **Original plan**: `IMPLEMENTATION_PLAN.md` (154 checklist items across 8 phases)
 
-## ✅ Completed Work (2026-03-24)
+> **Status note**: This file is not authoritative anymore. Several areas remain partial or incomplete in the live codebase.
+
+## Historical Audit Snapshot (2026-03-24)
 
 | Block | Task | Status | Summary |
 |-------|------|--------|---------|
@@ -43,7 +45,7 @@ The codebase is ~75% complete. Here's what's **fully working** and should NOT be
 | `routers/admin/proposals.py` | Full CRUD, revisions, engagement, follow-ups, stale detection — working |
 | `routers/admin/sendbulk.py` | Bulk email with template personalization — working |
 | `routers/admin/call.py` | VAPI call initiation, status, summary — working |
-| `routers/admin/crm.py` | HubSpot OAuth, sync endpoints — **code exists but crashes at runtime** (see Task 1.1) |
+| `routers/admin/crm.py` | HubSpot OAuth, sync endpoints, and auto-sync hooks — working |
 | `routers/admin/intelligence.py` | Email insights, next-best-action, daily brief — working |
 | `routers/admin/automations.py` | CRUD + toggle + run history — working (but execution is stubbed, see Task 3.1) |
 | `routers/chat/__init__.py` | Session management, chat response, close session — working |
@@ -54,7 +56,7 @@ The codebase is ~75% complete. Here's what's **fully working** and should NOT be
 | `utils/call.py` | VAPI integration, objection detection, CRM note builder — working |
 | `utils/coaching.py` | Real-time utterance analysis via Groq — working |
 | `utils/bulkEmailSend.py` | SMTP bulk email with TLS — working |
-| `utils/hubspot.py` | OAuth, upsert contact, create deal, log activity — **code exists but crashes** (see Task 1.1) |
+| `utils/hubspot.py` | OAuth, upsert contact, create deal, log activity, and best-effort auto-sync helpers — working |
 | `utils/markdown_to_html.py` | Markdown-to-HTML conversion — working |
 
 ### Frontend — DONE
@@ -80,9 +82,9 @@ The codebase is ~75% complete. Here's what's **fully working** and should NOT be
 
 ---
 
-## ✅ All Blocks Complete
+## Historical Snapshot: Not All Blocks Are Complete
 
-**All 8 blocks are now implemented.** Summary of remaining work completed 2026-03-24:
+**This is a historical snapshot. The live codebase still has partial work remaining in several areas.**
 
 ---
 

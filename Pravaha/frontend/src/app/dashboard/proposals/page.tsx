@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
@@ -20,10 +20,20 @@ import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 
 type ProposalRecord = {
   proposal_id: string;
+  title?: string;
   created_at?: string;
   status?: string;
   views?: number;
-  buyer_sessions?: Array<{ buyer_name?: string; buyer_email?: string; messages?: Array<{ role?: string; content?: string }> }>;
+  followup_sent?: boolean;
+  followup_sent_at?: string;
+  latest_buyer_activity?: string;
+  buyer_sessions?: Array<{
+    buyer_name?: string;
+    buyer_email?: string;
+    last_active?: string;
+    started_at?: string;
+    messages?: Array<{ role?: string; content?: string }>;
+  }>;
   revision_suggestions?: RevisionSuggestion[];
 };
 
@@ -51,22 +61,65 @@ type RevisionSuggestion = {
   dismissed_at?: string;
 };
 
+type FollowupConfig = {
+  user_id?: string;
+  enabled?: boolean;
+  delay_hours?: number;
+  updated_at?: string;
+};
+
+type StaleProposal = ProposalRecord;
+
+const formatDateTime = (value?: string) => (value ? new Date(value).toLocaleString() : "Not available");
+
 export default function ProposalsPage() {
   const [proposals, setProposals] = useState<ProposalRecord[]>([]);
   const [engagement, setEngagement] = useState<Engagement | null>(null);
   const [suggestions, setSuggestions] = useState<RevisionSuggestion[]>([]);
+  const [followupConfig, setFollowupConfig] = useState<FollowupConfig | null>(null);
+  const [staleProposals, setStaleProposals] = useState<StaleProposal[]>([]);
   const [selectedProposalId, setSelectedProposalId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [followupLoading, setFollowupLoading] = useState(false);
+  const [savingFollowupConfig, setSavingFollowupConfig] = useState(false);
+  const [triggeringFollowups, setTriggeringFollowups] = useState(false);
+  const [followupEnabledDraft, setFollowupEnabledDraft] = useState(false);
+  const [followupDelayDraft, setFollowupDelayDraft] = useState("48");
   const [mutatingSuggestionId, setMutatingSuggestionId] = useState<string | null>(null);
   const [generatingSuggestions, setGeneratingSuggestions] = useState(false);
   const [regeneratingSection, setRegeneratingSection] = useState("");
   const router = useRouter();
+  const refreshRef = useRef<(() => Promise<void>) | null>(null);
 
   const headers = () => ({
     ...getAuthHeaders(),
     Accept: "application/json",
   });
+
+  const refreshFollowupState = async () => {
+    setFollowupLoading(true);
+    try {
+      const configResponse = await axios.get(`${API_BASE_URL}/admin/proposals/followup-config`, { headers: headers() });
+      const nextConfig: FollowupConfig = configResponse.data || {};
+      const nextDelayHours = Number(nextConfig.delay_hours ?? 48);
+
+      setFollowupConfig(nextConfig);
+      setFollowupEnabledDraft(Boolean(nextConfig.enabled));
+      setFollowupDelayDraft(String(nextDelayHours));
+
+      const staleResponse = await axios.get(`${API_BASE_URL}/admin/proposals/stale`, {
+        headers: headers(),
+        params: { hours: nextDelayHours },
+      });
+      setStaleProposals(Array.isArray(staleResponse.data?.stale_proposals) ? staleResponse.data.stale_proposals : []);
+    } catch {
+      setFollowupConfig(null);
+      setStaleProposals([]);
+    } finally {
+      setFollowupLoading(false);
+    }
+  };
 
   const refresh = async () => {
     setLoading(true);
@@ -81,6 +134,7 @@ export default function ProposalsPage() {
         await loadEngagement(nextSelected);
         await loadSuggestions(nextSelected);
       }
+      await refreshFollowupState();
     } catch (error: any) {
       if (error?.response?.status === 401) {
         router.push("/sign-in");
@@ -147,6 +201,48 @@ export default function ProposalsPage() {
       }
     } catch {
       // Keep existing local state if metadata refresh fails.
+    }
+  };
+  refreshRef.current = refresh;
+
+  const saveFollowupConfig = async () => {
+    const delayHours = Number(followupDelayDraft);
+    if (!Number.isFinite(delayHours) || delayHours < 12 || delayHours > 168) {
+      toast.error("Follow-up delay must be between 12 and 168 hours.");
+      return;
+    }
+
+    setSavingFollowupConfig(true);
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/admin/proposals/followup-config`,
+        { enabled: followupEnabledDraft, delay_hours: delayHours },
+        { headers: headers() }
+      );
+      const nextConfig: FollowupConfig = response.data || {};
+      setFollowupConfig(nextConfig);
+      setFollowupEnabledDraft(Boolean(nextConfig.enabled));
+      setFollowupDelayDraft(String(nextConfig.delay_hours ?? delayHours));
+      toast.success(`Follow-up automation ${nextConfig.enabled ? "enabled" : "disabled"}.`);
+      await refreshFollowupState();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.detail || "Could not save follow-up settings.");
+    } finally {
+      setSavingFollowupConfig(false);
+    }
+  };
+
+  const triggerFollowups = async () => {
+    setTriggeringFollowups(true);
+    try {
+      const response = await axios.post(`${API_BASE_URL}/admin/proposals/trigger-followups`, {}, { headers: headers() });
+      const sentCount = Array.isArray(response.data?.sent) ? response.data.sent.length : response.data?.count ?? 0;
+      toast.success(response.data?.message || `Processed ${sentCount} follow-up${sentCount === 1 ? "" : "s"}.`);
+      await refresh();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.detail || "Could not trigger follow-ups.");
+    } finally {
+      setTriggeringFollowups(false);
     }
   };
 
@@ -222,8 +318,11 @@ export default function ProposalsPage() {
   };
 
   useEffect(() => {
-    refresh();
+    void refreshRef.current?.();
   }, []);
+
+  const selectedProposal = proposals.find((proposal) => proposal.proposal_id === selectedProposalId) || null;
+  const staleProposalIds = new Set(staleProposals.map((proposal) => proposal.proposal_id));
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
@@ -256,6 +355,8 @@ export default function ProposalsPage() {
               const buyers = proposal.buyer_sessions?.length ?? 0;
               const messages = proposal.buyer_sessions?.reduce((count, session) => count + (session.messages?.length ?? 0), 0) ?? 0;
               const proposalSuggestions = active ? suggestions : [];
+              const isFollowupSent = Boolean(proposal.followup_sent);
+              const isStale = staleProposalIds.has(proposal.proposal_id);
 
               return (
                 <div
@@ -293,6 +394,28 @@ export default function ProposalsPage() {
                       <LuSparkles size={14} />
                       Suggestions: {proposalSuggestions.length || proposal.revision_suggestions?.length || 0}
                     </span>
+                    <span
+                      className={`inline-flex items-center gap-2 rounded-xl border-2 border-black px-3 py-2 text-sm font-black ${
+                        isFollowupSent
+                          ? "bg-emerald-200"
+                          : isStale
+                            ? "bg-amber-200"
+                            : "bg-slate-100"
+                      }`}
+                    >
+                      {isFollowupSent ? "Follow-up sent" : isStale ? "Follow-up due" : "Follow-up tracking"}
+                    </span>
+                  </div>
+                  <div className="mt-4 rounded-xl border-2 border-black bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">
+                    <span className="mr-2 font-black uppercase tracking-[0.2em] text-slate-500">Latest activity</span>
+                    {formatDateTime(proposal.latest_buyer_activity || proposal.buyer_sessions?.[0]?.last_active || proposal.created_at)}
+                    {proposal.followup_sent_at ? (
+                      <>
+                        <span className="mx-2 text-slate-400">•</span>
+                        <span className="font-black uppercase tracking-[0.2em] text-emerald-700">Sent</span>
+                        <span className="ml-2">{formatDateTime(proposal.followup_sent_at)}</span>
+                      </>
+                    ) : null}
                   </div>
                   <div className="mt-4 flex flex-wrap gap-3">
                     <button
@@ -350,6 +473,101 @@ export default function ProposalsPage() {
       <aside className="rounded-2xl border-2 border-black bg-white p-6 shadow-[8px_8px_0px_#000]">
         <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-500">Engagement</p>
         <h2 className="mt-2 text-2xl font-black text-slate-950">Buyer activity</h2>
+
+        <div className="mt-6 rounded-2xl border-2 border-black bg-[#F8FAFC] p-4 shadow-[4px_4px_0px_#000]">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="text-sm font-black uppercase tracking-[0.2em] text-slate-500">Follow-up automation</div>
+              <div className="mt-1 text-sm font-medium text-slate-600">
+                Configure when stale proposals should receive a follow-up email and trigger the queue manually.
+              </div>
+            </div>
+            <span
+              className={`rounded-full border-2 border-black px-3 py-1 text-xs font-black uppercase tracking-[0.2em] ${
+                followupConfig?.enabled ? "bg-emerald-200" : "bg-rose-200"
+              }`}
+            >
+              {followupConfig?.enabled ? "Enabled" : "Disabled"}
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-3">
+            <label className="flex items-center gap-3 rounded-xl border-2 border-black bg-white px-3 py-2 text-sm font-bold shadow-[3px_3px_0px_#000]">
+              <input
+                type="checkbox"
+                checked={followupEnabledDraft}
+                onChange={(event) => setFollowupEnabledDraft(event.target.checked)}
+                className="h-4 w-4 accent-black"
+              />
+              Enable automatic follow-ups
+            </label>
+
+            <label className="rounded-xl border-2 border-black bg-white px-3 py-2 text-sm font-bold shadow-[3px_3px_0px_#000]">
+              <div className="mb-1 text-[11px] font-black uppercase tracking-[0.2em] text-slate-500">
+                Stale threshold (hours)
+              </div>
+              <input
+                type="number"
+                min={12}
+                max={168}
+                value={followupDelayDraft}
+                onChange={(event) => setFollowupDelayDraft(event.target.value)}
+                className="w-full bg-transparent text-sm font-bold outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button
+              onClick={saveFollowupConfig}
+              disabled={savingFollowupConfig || followupLoading}
+              className="rounded-xl border-2 border-black bg-black px-3 py-2 text-xs font-black text-white shadow-[3px_3px_0px_#000] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {savingFollowupConfig ? "Saving..." : "Save settings"}
+            </button>
+            <button
+              onClick={triggerFollowups}
+              disabled={triggeringFollowups || followupLoading || !staleProposals.length}
+              className="rounded-xl border-2 border-black bg-[#FDE68A] px-3 py-2 text-xs font-black shadow-[3px_3px_0px_#000] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {triggeringFollowups ? "Triggering..." : "Trigger stale follow-ups"}
+            </button>
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-3 text-center text-xs font-black">
+            <div className="rounded-xl border-2 border-black bg-cyan-200 p-3">
+              <div className="text-lg">{staleProposals.length}</div>
+              <div className="uppercase tracking-[0.2em]">Stale</div>
+            </div>
+            <div className="rounded-xl border-2 border-black bg-emerald-200 p-3">
+              <div className="text-lg">{followupConfig?.delay_hours ?? 48}</div>
+              <div className="uppercase tracking-[0.2em]">Delay</div>
+            </div>
+            <div className="rounded-xl border-2 border-black bg-amber-200 p-3">
+              <div className="text-lg">{proposals.filter((proposal) => proposal.followup_sent).length}</div>
+              <div className="uppercase tracking-[0.2em]">Sent</div>
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-2">
+            <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Queued follow-ups</div>
+            {staleProposals.length ? (
+              staleProposals.slice(0, 4).map((proposal) => (
+                <div key={proposal.proposal_id} className="rounded-xl border-2 border-black bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-[3px_3px_0px_#000]">
+                  <div className="font-black text-slate-950">{proposal.title || proposal.proposal_id}</div>
+                  <div className="text-xs font-semibold text-slate-500">
+                    Last activity: {formatDateTime(proposal.latest_buyer_activity || proposal.buyer_sessions?.[0]?.last_active)}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl border-2 border-dashed border-black bg-white px-3 py-3 text-sm font-medium text-slate-500">
+                No stale proposals are waiting right now.
+              </div>
+            )}
+          </div>
+        </div>
+
         {engagement ? (
           <div className="mt-6 space-y-5">
             <div className="grid grid-cols-3 gap-3 text-center text-sm font-black">
@@ -366,6 +584,30 @@ export default function ProposalsPage() {
                 <div className="text-xs uppercase tracking-[0.2em]">Questions</div>
               </div>
             </div>
+
+            {selectedProposal ? (
+              <div className="rounded-2xl border-2 border-black bg-[#FFFDF7] p-4 shadow-[4px_4px_0px_#000]">
+                <div className="text-sm font-black uppercase tracking-[0.2em] text-slate-500">Follow-up state</div>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs font-black">
+                  <span className={`rounded-full border-2 border-black px-3 py-1 ${selectedProposal.followup_sent ? "bg-emerald-200" : "bg-slate-100"}`}>
+                    {selectedProposal.followup_sent ? "Follow-up already sent" : "No follow-up sent yet"}
+                  </span>
+                  <span className={`rounded-full border-2 border-black px-3 py-1 ${staleProposalIds.has(selectedProposal.proposal_id) ? "bg-amber-200" : "bg-slate-100"}`}>
+                    {staleProposalIds.has(selectedProposal.proposal_id) ? "Stale and eligible" : "Within threshold"}
+                  </span>
+                </div>
+                <div className="mt-3 text-sm font-medium text-slate-700">
+                  <span className="font-black uppercase tracking-[0.2em] text-slate-500">Last buyer activity</span>
+                  <div className="mt-1">{formatDateTime(selectedProposal.latest_buyer_activity || selectedProposal.buyer_sessions?.[0]?.last_active || selectedProposal.created_at)}</div>
+                </div>
+                {selectedProposal.followup_sent_at ? (
+                  <div className="mt-3 text-sm font-medium text-slate-700">
+                    <span className="font-black uppercase tracking-[0.2em] text-slate-500">Follow-up sent</span>
+                    <div className="mt-1">{formatDateTime(selectedProposal.followup_sent_at)}</div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="space-y-3">
               {engagement.buyer_sessions.length ? (

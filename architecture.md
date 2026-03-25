@@ -11,7 +11,7 @@ The app is a split frontend/backend system with public proposal sharing, role-ba
 
 ```text
 Pravaha/
-  frontend/    Next.js 14 app router UI
+  frontend/    Next.js 16.2 app router UI
   backend/     FastAPI API, chat, proposal, call, and integration services
 ```
 
@@ -19,8 +19,8 @@ Pravaha/
 
 | Layer | Current implementation |
 | --- | --- |
-| Frontend | Next.js 14, React 18, TypeScript, Tailwind, shadcn/Radix, Axios |
-| Auth UX | Local JWT sign-in, optional Clerk-backed sign-up |
+| Frontend | Next.js 16.2, React 18, TypeScript, Tailwind, shadcn/Radix, Axios |
+| Auth UX | JWT sign-in with secure cookies, optional Clerk-backed sign-up |
 | Backend | FastAPI, Starlette sessions, JWT bearer auth |
 | AI chat | LangChain + Groq `Llama3-8b-8192` role-based prompts |
 | Retrieval | PyPDF loaders, text splitting, Cohere embeddings, Pinecone vector search |
@@ -41,7 +41,7 @@ flowchart LR
         callee["Call Participant"]
     end
 
-    subgraph Frontend["Frontend - Next.js 14"]
+    subgraph Frontend["Frontend - Next.js 16.2"]
         landing["Landing / Pricing / Auth"]
         app["Protected App<br/>/chat<br/>/dashboard<br/>/onboarding"]
         proposal["Public Proposal Viewer<br/>/proposal/[id]"]
@@ -187,8 +187,8 @@ flowchart TB
 
 | Concern | Where it lives now |
 | --- | --- |
-| Auth credentials | In-memory `users_db` in `utils/auth.py` |
-| JWT session on frontend | `localStorage` plus cookies used by Next middleware |
+| Auth credentials | Mongo-backed users plus integration records; secure session cookie on the frontend |
+| JWT session on frontend | Secure cookie auth with bearer fallback during migration |
 | Chat session id | Starlette session middleware |
 | Chatbot instances | In-memory Python dicts keyed by session and role |
 | Buyer chat session | In-memory bot map plus Mongo proposal `buyer_sessions` |
@@ -238,9 +238,9 @@ sequenceDiagram
     API->>Auth: Validate user and mint JWT
     Auth-->>API: access_token + role
     API-->>FE: access_token + role
-    FE->>FE: Store token in localStorage and cookies
+    FE->>FE: Store session in httpOnly cookie with bearer fallback during migration
     FE->>FE: Next middleware protects non-public routes
-    FE-->>User: Route admin -> /dashboard, others -> /chat
+    FE-->>User: Route admin -> /dashboard, team -> /chat; public proposal stays unauthenticated
 ```
 
 ### Notes
@@ -426,7 +426,7 @@ sequenceDiagram
 
 ### Notes
 
-- CRM sync helpers exist for buyer and call sync, but current code exposes them as admin-triggered endpoints rather than automatically firing from proposal or call completion.
+- CRM sync helpers now fire from proposal generation, first buyer engagement, call summary persistence, and bulk email logging; manual sync endpoints remain available.
 - Automation definitions and runs are stored in Mongo and surfaced in the settings UI.
 
 ## Current Architecture Notes
@@ -434,7 +434,7 @@ sequenceDiagram
 These are important for understanding what is fully implemented versus what is scaffolded:
 
 - Core chat, proposal generation, public proposal viewing, buyer chat, and call-status polling are implemented as end-to-end flows.
-- Auth is not yet backed by a persistent user store. `users_db` is in memory, so newly registered users are runtime-local.
+- Auth is backed by MongoDB and secure session cookies now; remaining work is around role-routing compatibility and environment hardening.
 - Chatbot instances and buyer bots are in-memory dicts. They are not horizontally scalable in their current form and reset on process restart.
 - `/admin/analytics` currently serves a seeded demo analytics payload rather than a live reporting pipeline.
 - CRM and onboarding persistence rely on Mongo collections in the architecture, but parts of that helper layer are still scaffolded and need alignment with `utils/database.py`.

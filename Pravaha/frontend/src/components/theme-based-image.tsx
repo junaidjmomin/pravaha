@@ -2,7 +2,6 @@
 
 import { useTheme } from "next-themes";
 import Image, { ImageProps } from "next/image";
-import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface Props extends Omit<ImageProps, "src"> {
@@ -12,12 +11,8 @@ interface Props extends Omit<ImageProps, "src"> {
 
 const ThemeBasedImage = (props: Props) => {
   const { theme } = useTheme();
-  const [imgUrl, setImgUrl] = useState<string>("");
   const { darkSrc, lightSrc, width, height, alt, ...leftProps } = props;
-
-  useEffect(() => {
-    setImgUrl(theme === "light" ? lightSrc : darkSrc);
-  }, [theme, lightSrc, darkSrc]);
+  const imgUrl = theme === "light" ? lightSrc : darkSrc;
 
   return (
     <>
