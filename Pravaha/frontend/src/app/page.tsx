@@ -2,19 +2,28 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { LuBrain, LuZap, LuFileText, LuPhone, LuMail, LuArrowRight, LuCheck, LuChartBar } from "react-icons/lu";
-import { PravahaLogo, PravahaLogoIcon } from "@/components/PravahaLogo";
+import { useEffect, useState, useRef } from "react";
+import { LuBrain, LuZap, LuFileText, LuPhone, LuMail, LuArrowRight, LuCheck, LuChartBar, LuSparkles, LuTarget, LuTrendingUp, LuUsers, LuPlay, LuChevronDown } from "react-icons/lu";
+import { PravahaLogo } from "@/components/PravahaLogo";
+import { AnimatedSection, StaggeredChildren, CountUp } from "@/components/landing/AnimatedSection";
+import { useScrollY, useParallax } from "@/hooks/useScrollAnimation";
 
+// ===== DATA =====
 const FEATURES = [
-  { icon: <LuBrain size={22} />, title: "Role-Based AI", desc: "Different AI personas for reps, coaches & admins — all powered by Groq Llama3.", color: "#6366F1", bg: "#EEF2FF", image: "/images/feature-coaching.jpg" },
-  { icon: <LuZap size={22} />, title: "Real-Time Coaching", desc: "Live objection detection on calls via VAPI webhooks + WebSocket push to rep's screen.", color: "#FF6B9D", bg: "#FFF0F5", image: "/images/feature-coaching.jpg" },
-  { icon: <LuFileText size={22} />, title: "Smart Proposals", desc: "AI-generated proposals with buyer-facing chat widget and engagement tracking.", color: "#22C55E", bg: "#F0FFF4", image: "/images/feature-proposals.jpg" },
-  { icon: <LuPhone size={22} />, title: "AI Agent Calls", desc: "Automated outbound calls with VAPI + Twilio. Summaries and recordings saved.", color: "#FF6633", bg: "#FFF7F0", image: "/images/feature-ai-calls.jpg" },
-  { icon: <LuMail size={22} />, title: "Mass Mail", desc: "AI-crafted personalized emails sent via SMTP at scale from the dashboard.", color: "#A855F7", bg: "#F9F0FF", image: "/images/feature-proposals.jpg" },
-  { icon: <LuChartBar size={22} />, title: "Sales Analytics", desc: "Pipeline health, conversion trends, deal risks — all in one dashboard.", color: "#FBBF24", bg: "#FFFBEB", image: "/images/hero-dashboard.jpg" },
+  { icon: <LuBrain size={24} />, title: "Role-Based AI", desc: "Different AI personas for reps, coaches & admins powered by Groq Llama3.", color: "#6366F1", bg: "#EEF2FF" },
+  { icon: <LuZap size={24} />, title: "Real-Time Coaching", desc: "Live objection detection on calls via VAPI webhooks + WebSocket push.", color: "#FF6B9D", bg: "#FFF0F5" },
+  { icon: <LuFileText size={24} />, title: "Smart Proposals", desc: "AI-generated proposals with buyer-facing chat and engagement tracking.", color: "#22C55E", bg: "#F0FFF4" },
+  { icon: <LuPhone size={24} />, title: "AI Agent Calls", desc: "Automated outbound calls with VAPI + Twilio. Summaries saved.", color: "#FF6633", bg: "#FFF7F0" },
+  { icon: <LuMail size={24} />, title: "Mass Mail", desc: "AI-crafted personalized emails sent via SMTP at scale.", color: "#A855F7", bg: "#F9F0FF" },
+  { icon: <LuChartBar size={24} />, title: "Sales Analytics", desc: "Pipeline health, conversion trends, deal risks in one dashboard.", color: "#FBBF24", bg: "#FFFBEB" },
 ];
 
-const TICKER_ITEMS = ["FASTER LEAD RESPONSE", "LIVE CALL COACHING", "SMART PROPOSALS IN MINUTES", "PERSONALIZED BULK OUTREACH", "ROLE-BASED AI ASSISTANTS", "PIPELINE RISK ALERTS", "BUYER ENGAGEMENT TRACKING", "SINGLE SALES WORKSPACE"];
+const STATS = [
+  { value: 47, suffix: "%", label: "Faster Deal Closure" },
+  { value: 3, suffix: "x", label: "More Qualified Leads" },
+  { value: 89, suffix: "%", label: "Customer Satisfaction" },
+  { value: 12, suffix: "hrs", label: "Saved Per Week" },
+];
 
 const TRUSTED_COMPANIES = [
   { name: "TechCorp", logo: "/images/company-logo-1.jpg" },
@@ -24,157 +33,465 @@ const TRUSTED_COMPANIES = [
   { name: "ScaleUp", logo: "/images/company-logo-5.jpg" },
 ];
 
-export default function LandingPage() {
-  return (
-    <main style={{ backgroundColor: "#FAFAF5", backgroundImage: "linear-gradient(#E5E5DD 1px, transparent 1px), linear-gradient(90deg, #E5E5DD 1px, transparent 1px)", backgroundSize: "24px 24px", minHeight: "100vh", color: "#1A1A1A" }}>
+const TESTIMONIALS = [
+  { name: "Sarah Chen", role: "VP Sales, TechCorp", quote: "Pravaha transformed our sales process. We closed 47% more deals in Q1.", avatar: "SC" },
+  { name: "Mike Johnson", role: "Sales Director, DataFlow", quote: "The real-time coaching feature is a game-changer for our team.", avatar: "MJ" },
+  { name: "Lisa Park", role: "CEO, ScaleUp", quote: "Best investment we made. ROI was visible within the first month.", avatar: "LP" },
+];
 
-      {/* Navbar */}
-      <nav style={{ borderBottom: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", padding: "0 40px", display: "flex", alignItems: "center", justifyContent: "space-between", height: "64px", position: "sticky", top: 0, zIndex: 100 }}>
-        <Link href="/" style={{ display: "flex", alignItems: "center", textDecoration: "none", cursor: "pointer" }}>
-          <PravahaLogo size="sm" showText={true} />
+const HOW_IT_WORKS = [
+  { step: "01", title: "Connect Your Data", desc: "Integrate your CRM, email, and calendar in minutes.", icon: <LuTarget size={28} /> },
+  { step: "02", title: "AI Learns Your Style", desc: "Our AI analyzes your best performers to replicate success.", icon: <LuBrain size={28} /> },
+  { step: "03", title: "Scale & Automate", desc: "Deploy AI agents for calls, emails, and proposal generation.", icon: <LuTrendingUp size={28} /> },
+];
+
+export default function LandingPage() {
+  const scrollY = useScrollY();
+  const [parallaxRef, parallaxOffset] = useParallax(0.3);
+  const [isNavSolid, setIsNavSolid] = useState(false);
+  const [activeFeature, setActiveFeature] = useState(0);
+
+  useEffect(() => {
+    setIsNavSolid(scrollY > 50);
+  }, [scrollY]);
+
+  // Auto-rotate features
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setActiveFeature((prev) => (prev + 1) % FEATURES.length);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <main className="bg-[#0A0A0A] min-h-screen text-white overflow-x-hidden">
+      {/* ===== NAVBAR ===== */}
+      <nav
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 100,
+          padding: "0 40px",
+          height: "72px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          backgroundColor: isNavSolid ? "rgba(10, 10, 10, 0.95)" : "transparent",
+          backdropFilter: isNavSolid ? "blur(20px)" : "none",
+          borderBottom: isNavSolid ? "1px solid rgba(255,255,255,0.1)" : "none",
+          transition: "all 0.3s ease",
+        }}
+      >
+        <Link href="/" style={{ display: "flex", alignItems: "center", gap: "10px", textDecoration: "none" }}>
+          <div style={{ width: "36px", height: "36px", backgroundColor: "#6366F1", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <LuSparkles size={20} color="#fff" />
+          </div>
+          <span style={{ fontWeight: 700, fontSize: "1.25rem", color: "#fff" }}>Pravaha</span>
         </Link>
-        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-          <Link href="/pricing" style={{ padding: "8px 14px", color: "#1A1A1A", fontWeight: 800, fontSize: "0.875rem", textDecoration: "none" }}>
-            Pricing
-          </Link>
-          <Link href="/sign-in" style={{ padding: "8px 18px", backgroundColor: "#FFFFFF", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "10px", fontWeight: 700, fontSize: "0.875rem", textDecoration: "none", boxShadow: "3px 3px 0px #1A1A1A", transition: "all 0.1s" }}>
+
+        <div style={{ display: "flex", gap: "32px", alignItems: "center" }}>
+          <Link href="#features" style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.7)", textDecoration: "none", transition: "color 0.2s" }}>Features</Link>
+          <Link href="#how-it-works" style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.7)", textDecoration: "none", transition: "color 0.2s" }}>How it Works</Link>
+          <Link href="/pricing" style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.7)", textDecoration: "none", transition: "color 0.2s" }}>Pricing</Link>
+        </div>
+
+        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+          <Link href="/sign-in" style={{ padding: "10px 20px", color: "#fff", fontSize: "0.9rem", fontWeight: 600, textDecoration: "none" }}>
             Sign In
           </Link>
-          <Link href="/sign-up" style={{ padding: "8px 18px", backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "10px", fontWeight: 700, fontSize: "0.875rem", textDecoration: "none", boxShadow: "3px 3px 0px #1A1A1A", transition: "all 0.1s" }}>
-            Get Started →
+          <Link
+            href="/sign-up"
+            style={{
+              padding: "10px 24px",
+              backgroundColor: "#6366F1",
+              color: "#fff",
+              borderRadius: "10px",
+              fontWeight: 600,
+              fontSize: "0.9rem",
+              textDecoration: "none",
+              transition: "all 0.2s",
+            }}
+          >
+            Get Started
           </Link>
         </div>
       </nav>
 
-      {/* Hero */}
-      <section style={{ padding: "80px 40px 60px", maxWidth: "1100px", margin: "0 auto", position: "relative" }}>
-        {/* Decorative shapes */}
-        <div style={{ position: "absolute", top: "60px", right: "40px", width: "80px", height: "80px", backgroundColor: "#FF6B9D", border: "2px solid #1A1A1A", borderRadius: "14px", boxShadow: "4px 4px 0px #1A1A1A", transform: "rotate(12deg)", opacity: 0.8 }} />
-        <div style={{ position: "absolute", top: "160px", right: "160px", width: "50px", height: "50px", backgroundColor: "#FBBF24", border: "2px solid #1A1A1A", borderRadius: "50%", boxShadow: "3px 3px 0px #1A1A1A", opacity: 0.8 }} />
-        <div style={{ position: "absolute", bottom: "20px", left: "10px", width: "60px", height: "60px", backgroundColor: "#C4B5FD", border: "2px solid #1A1A1A", borderRadius: "10px", boxShadow: "4px 4px 0px #1A1A1A", transform: "rotate(-8deg)", opacity: 0.8 }} />
+      {/* ===== HERO SECTION ===== */}
+      <section
+        ref={parallaxRef}
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "120px 40px 80px",
+          position: "relative",
+          overflow: "hidden",
+        }}
+      >
+        {/* Animated gradient background */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.3), transparent)",
+            transform: `translateY(${parallaxOffset * 0.5}px)`,
+          }}
+        />
+        
+        {/* Grid pattern */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundImage: `linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)`,
+            backgroundSize: "60px 60px",
+            transform: `translateY(${parallaxOffset * 0.2}px)`,
+          }}
+        />
 
-        <h1 style={{ fontSize: "clamp(2.5rem, 6vw, 4.5rem)", fontWeight: 800, color: "#1A1A1A", lineHeight: 1.05, letterSpacing: "-0.02em", marginBottom: "20px", maxWidth: "800px" }}>
-          Close More Deals<br />
-          <span style={{ color: "#6366F1" }}>with AI Sales</span><br />
-          Automation
-        </h1>
+        {/* Floating orbs */}
+        <div style={{ position: "absolute", top: "20%", left: "15%", width: "300px", height: "300px", backgroundColor: "#6366F1", borderRadius: "50%", filter: "blur(120px)", opacity: 0.2, transform: `translateY(${parallaxOffset * -0.3}px)` }} />
+        <div style={{ position: "absolute", bottom: "20%", right: "15%", width: "250px", height: "250px", backgroundColor: "#FF6B9D", borderRadius: "50%", filter: "blur(100px)", opacity: 0.15, transform: `translateY(${parallaxOffset * -0.5}px)` }} />
 
-        <p style={{ fontSize: "1.125rem", color: "#6B7280", maxWidth: "560px", lineHeight: 1.6, marginBottom: "36px" }}>
-          Pravaha is an AI-powered sales platform with role-based AI assistants, real-time coaching during calls, smart proposals, and full pipeline analytics.
-        </p>
+        <AnimatedSection animation="blur" duration={1} style={{ position: "relative", zIndex: 1, textAlign: "center", maxWidth: "900px" }}>
+          {/* Badge */}
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "8px 16px", backgroundColor: "rgba(99, 102, 241, 0.15)", border: "1px solid rgba(99, 102, 241, 0.3)", borderRadius: "9999px", marginBottom: "32px" }}>
+            <LuSparkles size={14} color="#6366F1" />
+            <span style={{ fontSize: "0.85rem", color: "#A5B4FC", fontWeight: 500 }}>AI-Powered Sales Platform</span>
+          </div>
 
-        <div style={{ display: "flex", gap: "14px", flexWrap: "wrap" }}>
-          <Link href="/sign-up" style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "14px 28px", backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "12px", fontWeight: 800, fontSize: "1rem", textDecoration: "none", boxShadow: "5px 5px 0px #1A1A1A", transition: "all 0.1s" }}>
-            Start for Free <LuArrowRight size={18} />
-          </Link>
-          <Link href="/pricing" style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "14px 28px", backgroundColor: "#FDE68A", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "12px", fontWeight: 800, fontSize: "1rem", textDecoration: "none", boxShadow: "5px 5px 0px #1A1A1A", transition: "all 0.1s" }}>
-            View Pricing
-          </Link>
-          <Link href="/sign-in" style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "14px 28px", backgroundColor: "#FFFFFF", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "12px", fontWeight: 700, fontSize: "1rem", textDecoration: "none", boxShadow: "5px 5px 0px #1A1A1A", transition: "all 0.1s" }}>
-            View Dashboard
-          </Link>
-        </div>
-      </section>
-
-      {/* Trusted By Section */}
-      <section style={{ padding: "40px 40px 60px", maxWidth: "1100px", margin: "0 auto" }}>
-        <p style={{ textAlign: "center", fontSize: "0.8rem", fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: "28px" }}>
-          Trusted by innovative sales teams
-        </p>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "48px", flexWrap: "wrap", opacity: 0.8 }}>
-          {TRUSTED_COMPANIES.map((company) => (
-            <div key={company.name} style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Image 
-                src={company.logo} 
-                alt={`${company.name} logo`} 
-                width={140} 
-                height={60}
-                style={{ height: "56px", width: "auto", objectFit: "contain", filter: "grayscale(100%)", transition: "filter 0.2s ease" }}
-                onMouseEnter={(e) => { (e.currentTarget as HTMLImageElement).style.filter = "grayscale(0%)"; }}
-                onMouseLeave={(e) => { (e.currentTarget as HTMLImageElement).style.filter = "grayscale(100%)"; }}
-              />
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Ticker */}
-      <div style={{ backgroundColor: "#6366F1", borderTop: "2px solid #1A1A1A", borderBottom: "2px solid #1A1A1A", padding: "12px 0", overflow: "hidden", whiteSpace: "nowrap" }}>
-        <div style={{ display: "inline-flex", gap: "48px", animation: "ticker 20s linear infinite" }}>
-          {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
-            <span key={i} style={{ fontSize: "0.875rem", fontWeight: 700, color: "#FFFFFF", letterSpacing: "0.05em" }}>
-              ◆ {item}
+          <h1 style={{ fontSize: "clamp(2.5rem, 7vw, 5rem)", fontWeight: 700, lineHeight: 1.05, letterSpacing: "-0.03em", marginBottom: "24px" }}>
+            Close deals faster with{" "}
+            <span style={{ background: "linear-gradient(135deg, #6366F1 0%, #A855F7 50%, #FF6B9D 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+              AI superpowers
             </span>
-          ))}
-        </div>
-      </div>
+          </h1>
 
-      {/* Features */}
-      <section style={{ padding: "80px 40px", maxWidth: "1100px", margin: "0 auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "48px" }}>
-          <h2 style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 800, color: "#1A1A1A", margin: 0 }}>Everything Your Team Needs</h2>
-          <div style={{ height: "4px", flex: 1, backgroundColor: "#1A1A1A", borderRadius: "2px", maxWidth: "200px" }} />
-        </div>
+          <p style={{ fontSize: "1.25rem", color: "rgba(255,255,255,0.6)", maxWidth: "600px", margin: "0 auto 40px", lineHeight: 1.6 }}>
+            Pravaha gives your sales team real-time coaching, automated outreach, and intelligent proposals — all powered by cutting-edge AI.
+          </p>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "24px" }}>
-          {FEATURES.map((feat) => (
-            <div
-              key={feat.title}
-              style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "18px", boxShadow: "6px 6px 0px #1A1A1A", overflow: "hidden", transition: "all 0.15s ease-out", cursor: "default" }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(-3px,-3px)"; (e.currentTarget as HTMLElement).style.boxShadow = "9px 9px 0px #1A1A1A"; }}
-              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "6px 6px 0px #1A1A1A"; }}
+          <div style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap" }}>
+            <Link
+              href="/sign-up"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "16px 32px",
+                backgroundColor: "#6366F1",
+                color: "#fff",
+                borderRadius: "12px",
+                fontWeight: 600,
+                fontSize: "1rem",
+                textDecoration: "none",
+                transition: "all 0.2s",
+                boxShadow: "0 0 40px rgba(99, 102, 241, 0.4)",
+              }}
             >
-              <div style={{ position: "relative", height: "160px", overflow: "hidden", borderBottom: "2px solid #1A1A1A" }}>
-                <Image 
-                  src={feat.image} 
-                  alt={feat.title}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 340px"
-                  style={{ objectFit: "cover" }}
-                />
-                <div style={{ position: "absolute", top: "12px", left: "12px", width: "44px", height: "44px", backgroundColor: feat.bg, border: "2px solid #1A1A1A", borderRadius: "12px", boxShadow: "3px 3px 0px rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", color: feat.color }}>
+              Start for Free <LuArrowRight size={18} />
+            </Link>
+            <Link
+              href="#demo"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "16px 32px",
+                backgroundColor: "rgba(255,255,255,0.05)",
+                border: "1px solid rgba(255,255,255,0.1)",
+                color: "#fff",
+                borderRadius: "12px",
+                fontWeight: 600,
+                fontSize: "1rem",
+                textDecoration: "none",
+                transition: "all 0.2s",
+              }}
+            >
+              <LuPlay size={18} /> Watch Demo
+            </Link>
+          </div>
+        </AnimatedSection>
+
+        {/* Scroll indicator */}
+        <AnimatedSection animation="fade-up" delay={1} style={{ position: "absolute", bottom: "40px", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+          <span style={{ fontSize: "0.75rem", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.1em" }}>Scroll to explore</span>
+          <LuChevronDown size={20} color="rgba(255,255,255,0.4)" style={{ animation: "bounce 2s infinite" }} />
+        </AnimatedSection>
+      </section>
+
+      {/* ===== TRUSTED BY ===== */}
+      <section style={{ padding: "60px 40px", borderTop: "1px solid rgba(255,255,255,0.05)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+        <AnimatedSection animation="fade-up">
+          <p style={{ textAlign: "center", fontSize: "0.85rem", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: "32px" }}>
+            Trusted by innovative sales teams
+          </p>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "60px", flexWrap: "wrap", opacity: 0.5 }}>
+            {TRUSTED_COMPANIES.map((company) => (
+              <Image
+                key={company.name}
+                src={company.logo}
+                alt={`${company.name} logo`}
+                width={120}
+                height={48}
+                style={{ height: "40px", width: "auto", objectFit: "contain", filter: "brightness(0) invert(1)", transition: "opacity 0.2s" }}
+              />
+            ))}
+          </div>
+        </AnimatedSection>
+      </section>
+
+      {/* ===== STATS SECTION ===== */}
+      <section style={{ padding: "100px 40px", maxWidth: "1200px", margin: "0 auto" }}>
+        <AnimatedSection animation="fade-up">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "40px" }}>
+            {STATS.map((stat, i) => (
+              <div key={i} style={{ textAlign: "center" }}>
+                <div style={{ fontSize: "clamp(2.5rem, 5vw, 4rem)", fontWeight: 700, color: "#fff", lineHeight: 1 }}>
+                  <CountUp end={stat.value} suffix={stat.suffix} />
+                </div>
+                <p style={{ fontSize: "1rem", color: "rgba(255,255,255,0.5)", marginTop: "8px" }}>{stat.label}</p>
+              </div>
+            ))}
+          </div>
+        </AnimatedSection>
+      </section>
+
+      {/* ===== FEATURES SECTION (STICKY SCROLL) ===== */}
+      <section id="features" style={{ padding: "100px 40px", maxWidth: "1400px", margin: "0 auto" }}>
+        <AnimatedSection animation="fade-up" style={{ marginBottom: "80px", textAlign: "center" }}>
+          <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px" }}>
+            Everything your team needs
+          </h2>
+          <p style={{ fontSize: "1.125rem", color: "rgba(255,255,255,0.5)", maxWidth: "600px", margin: "0 auto" }}>
+            A complete AI-powered sales platform to accelerate every stage of your pipeline.
+          </p>
+        </AnimatedSection>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: "24px" }}>
+          {FEATURES.map((feat, i) => (
+            <AnimatedSection key={i} animation="scale" delay={i * 0.1}>
+              <div
+                style={{
+                  padding: "32px",
+                  backgroundColor: "rgba(255,255,255,0.03)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                  borderRadius: "20px",
+                  transition: "all 0.3s ease",
+                  cursor: "default",
+                }}
+                onMouseEnter={(e) => {
+                  (e.currentTarget as HTMLElement).style.backgroundColor = "rgba(255,255,255,0.06)";
+                  (e.currentTarget as HTMLElement).style.borderColor = feat.color;
+                  (e.currentTarget as HTMLElement).style.transform = "translateY(-4px)";
+                }}
+                onMouseLeave={(e) => {
+                  (e.currentTarget as HTMLElement).style.backgroundColor = "rgba(255,255,255,0.03)";
+                  (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.08)";
+                  (e.currentTarget as HTMLElement).style.transform = "translateY(0)";
+                }}
+              >
+                <div style={{ width: "56px", height: "56px", backgroundColor: feat.bg, borderRadius: "14px", display: "flex", alignItems: "center", justifyContent: "center", color: feat.color, marginBottom: "20px" }}>
                   {feat.icon}
                 </div>
+                <h3 style={{ fontSize: "1.25rem", fontWeight: 600, marginBottom: "12px" }}>{feat.title}</h3>
+                <p style={{ fontSize: "0.95rem", color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>{feat.desc}</p>
               </div>
-              <div style={{ padding: "20px" }}>
-                <h3 style={{ fontWeight: 800, fontSize: "1.15rem", color: "#1A1A1A", marginBottom: "8px" }}>{feat.title}</h3>
-                <p style={{ fontSize: "0.875rem", color: "#6B7280", lineHeight: 1.65 }}>{feat.desc}</p>
-              </div>
-            </div>
+            </AnimatedSection>
           ))}
         </div>
       </section>
 
-      {/* CTA */}
-      <section style={{ padding: "60px 40px", maxWidth: "1100px", margin: "0 auto" }}>
-        <div style={{ backgroundColor: "#6366F1", border: "3px solid #1A1A1A", borderRadius: "20px", boxShadow: "8px 8px 0px #1A1A1A", padding: "60px 48px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "32px", position: "relative", overflow: "hidden" }}>
-          <div style={{ position: "absolute", top: "-20px", right: "60px", width: "80px", height: "80px", backgroundColor: "#FBBF24", border: "2px solid #1A1A1A", borderRadius: "14px", transform: "rotate(15deg)", opacity: 0.6 }} />
-          <div style={{ position: "absolute", bottom: "-15px", right: "200px", width: "60px", height: "60px", backgroundColor: "#FF6B9D", border: "2px solid #1A1A1A", borderRadius: "50%", opacity: 0.5 }} />
-          <div style={{ position: "relative" }}>
-            <h2 style={{ fontSize: "2rem", fontWeight: 800, color: "#FFFFFF", margin: "0 0 8px 0", lineHeight: 1.2 }}>Ready to close more deals?</h2>
-            <p style={{ color: "#C7D2FE", fontSize: "1rem", margin: 0 }}>Start your AI-powered sales journey today. No credit card required.</p>
+      {/* ===== HOW IT WORKS ===== */}
+      <section id="how-it-works" style={{ padding: "100px 40px", backgroundColor: "rgba(255,255,255,0.02)" }}>
+        <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
+          <AnimatedSection animation="fade-up" style={{ marginBottom: "80px", textAlign: "center" }}>
+            <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px" }}>
+              How it works
+            </h2>
+            <p style={{ fontSize: "1.125rem", color: "rgba(255,255,255,0.5)", maxWidth: "500px", margin: "0 auto" }}>
+              Get started in three simple steps
+            </p>
+          </AnimatedSection>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "32px" }}>
+            {HOW_IT_WORKS.map((item, i) => (
+              <AnimatedSection key={i} animation={i % 2 === 0 ? "fade-left" : "fade-right"} delay={i * 0.15}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "40px",
+                    padding: "40px",
+                    backgroundColor: "rgba(255,255,255,0.03)",
+                    border: "1px solid rgba(255,255,255,0.08)",
+                    borderRadius: "24px",
+                  }}
+                >
+                  <div style={{ fontSize: "5rem", fontWeight: 800, color: "rgba(99, 102, 241, 0.2)", lineHeight: 1, fontFamily: "monospace" }}>
+                    {item.step}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ width: "52px", height: "52px", backgroundColor: "#6366F1", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "16px" }}>
+                      {item.icon}
+                    </div>
+                    <h3 style={{ fontSize: "1.5rem", fontWeight: 600, marginBottom: "8px" }}>{item.title}</h3>
+                    <p style={{ fontSize: "1rem", color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>{item.desc}</p>
+                  </div>
+                </div>
+              </AnimatedSection>
+            ))}
           </div>
-          <Link href="/sign-up" style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "14px 28px", backgroundColor: "#FFFFFF", color: "#6366F1", border: "2px solid #1A1A1A", borderRadius: "12px", fontWeight: 800, fontSize: "1rem", textDecoration: "none", boxShadow: "4px 4px 0px #1A1A1A", whiteSpace: "nowrap" }}>
-            Get Started Free <LuArrowRight size={18} />
-          </Link>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer style={{ borderTop: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", padding: "32px 40px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "16px" }}>
-        <Link href="/" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
-          <PravahaLogo size="xs" showText={true} />
-        </Link>
-        <div style={{ display: "flex", alignItems: "center", gap: "24px" }}>
-          <Link href="/pricing" style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, textDecoration: "none" }}>Pricing</Link>
-          <Link href="/sign-in" style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, textDecoration: "none" }}>Sign In</Link>
-          <Link href="/sign-up" style={{ fontSize: "0.85rem", color: "#6B7280", fontWeight: 600, textDecoration: "none" }}>Get Started</Link>
+      {/* ===== TESTIMONIALS ===== */}
+      <section style={{ padding: "100px 40px", maxWidth: "1200px", margin: "0 auto" }}>
+        <AnimatedSection animation="fade-up" style={{ marginBottom: "60px", textAlign: "center" }}>
+          <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px" }}>
+            Loved by sales teams
+          </h2>
+        </AnimatedSection>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "24px" }}>
+          {TESTIMONIALS.map((t, i) => (
+            <AnimatedSection key={i} animation="fade-up" delay={i * 0.1}>
+              <div
+                style={{
+                  padding: "32px",
+                  backgroundColor: "rgba(255,255,255,0.03)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                  borderRadius: "20px",
+                  height: "100%",
+                }}
+              >
+                <p style={{ fontSize: "1.1rem", color: "rgba(255,255,255,0.8)", lineHeight: 1.7, marginBottom: "24px", fontStyle: "italic" }}>
+                  &ldquo;{t.quote}&rdquo;
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                  <div style={{ width: "44px", height: "44px", backgroundColor: "#6366F1", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: "0.9rem" }}>
+                    {t.avatar}
+                  </div>
+                  <div>
+                    <p style={{ fontWeight: 600, fontSize: "0.95rem" }}>{t.name}</p>
+                    <p style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.5)" }}>{t.role}</p>
+                  </div>
+                </div>
+              </div>
+            </AnimatedSection>
+          ))}
         </div>
-        <p style={{ fontSize: "0.8rem", color: "#9CA3AF", margin: 0, width: "100%", textAlign: "center", paddingTop: "16px", borderTop: "1px solid #E5E5E5" }}>2024 Pravaha. AI-powered sales execution platform.</p>
+      </section>
+
+      {/* ===== CTA SECTION ===== */}
+      <section style={{ padding: "100px 40px" }}>
+        <AnimatedSection animation="scale">
+          <div
+            style={{
+              maxWidth: "1000px",
+              margin: "0 auto",
+              padding: "80px 60px",
+              background: "linear-gradient(135deg, rgba(99, 102, 241, 0.2) 0%, rgba(168, 85, 247, 0.2) 100%)",
+              border: "1px solid rgba(99, 102, 241, 0.3)",
+              borderRadius: "32px",
+              textAlign: "center",
+              position: "relative",
+              overflow: "hidden",
+            }}
+          >
+            {/* Glow effect */}
+            <div style={{ position: "absolute", top: "-100px", left: "50%", transform: "translateX(-50%)", width: "400px", height: "400px", backgroundColor: "#6366F1", borderRadius: "50%", filter: "blur(150px)", opacity: 0.3 }} />
+
+            <div style={{ position: "relative", zIndex: 1 }}>
+              <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px" }}>
+                Ready to supercharge your sales?
+              </h2>
+              <p style={{ fontSize: "1.125rem", color: "rgba(255,255,255,0.6)", maxWidth: "500px", margin: "0 auto 40px" }}>
+                Join thousands of sales teams using Pravaha to close more deals, faster.
+              </p>
+              <Link
+                href="/sign-up"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  padding: "18px 40px",
+                  backgroundColor: "#fff",
+                  color: "#0A0A0A",
+                  borderRadius: "12px",
+                  fontWeight: 700,
+                  fontSize: "1.1rem",
+                  textDecoration: "none",
+                  transition: "all 0.2s",
+                }}
+              >
+                Get Started Free <LuArrowRight size={20} />
+              </Link>
+            </div>
+          </div>
+        </AnimatedSection>
+      </section>
+
+      {/* ===== FOOTER ===== */}
+      <footer style={{ padding: "60px 40px 40px", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "40px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "40px" }}>
+            <div>
+              <Link href="/" style={{ display: "flex", alignItems: "center", gap: "10px", textDecoration: "none", marginBottom: "16px" }}>
+                <div style={{ width: "32px", height: "32px", backgroundColor: "#6366F1", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <LuSparkles size={16} color="#fff" />
+                </div>
+                <span style={{ fontWeight: 700, fontSize: "1.1rem", color: "#fff" }}>Pravaha</span>
+              </Link>
+              <p style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.4)", maxWidth: "300px" }}>
+                AI-powered sales platform for modern teams.
+              </p>
+            </div>
+
+            <div style={{ display: "flex", gap: "60px", flexWrap: "wrap" }}>
+              <div>
+                <h4 style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: "16px", color: "rgba(255,255,255,0.8)" }}>Product</h4>
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  <Link href="#features" style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.5)", textDecoration: "none" }}>Features</Link>
+                  <Link href="/pricing" style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.5)", textDecoration: "none" }}>Pricing</Link>
+                  <Link href="#" style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.5)", textDecoration: "none" }}>Integrations</Link>
+                </div>
+              </div>
+              <div>
+                <h4 style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: "16px", color: "rgba(255,255,255,0.8)" }}>Company</h4>
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  <Link href="#" style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.5)", textDecoration: "none" }}>About</Link>
+                  <Link href="#" style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.5)", textDecoration: "none" }}>Blog</Link>
+                  <Link href="#" style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.5)", textDecoration: "none" }}>Careers</Link>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: "24px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
+            <p style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.4)" }}>
+              2024 Pravaha. All rights reserved.
+            </p>
+            <div style={{ display: "flex", gap: "24px" }}>
+              <Link href="#" style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.4)", textDecoration: "none" }}>Privacy</Link>
+              <Link href="#" style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.4)", textDecoration: "none" }}>Terms</Link>
+            </div>
+          </div>
+        </div>
       </footer>
 
+      {/* ===== ANIMATIONS ===== */}
       <style>{`
-        @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        @keyframes bounce {
+          0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+          40% { transform: translateY(-8px); }
+          60% { transform: translateY(-4px); }
+        }
       `}</style>
     </main>
   );
