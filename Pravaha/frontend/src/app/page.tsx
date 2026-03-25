@@ -88,7 +88,7 @@ export default function LandingPage() {
           <div style={{ width: "36px", height: "36px", backgroundColor: "#6366F1", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <LuSparkles size={20} color="#fff" />
           </div>
-          <span style={{ fontWeight: 700, fontSize: "1.25rem", color: "#fff" }}>Pravaha</span>
+          <span style={{ fontWeight: 700, fontSize: "1.25rem", color: "#fff", fontFamily: "var(--font-display)" }}>Pravaha</span>
         </Link>
 
         <div style={{ display: "flex", gap: "32px", alignItems: "center" }}>
@@ -165,7 +165,7 @@ export default function LandingPage() {
             <span style={{ fontSize: "0.85rem", color: "#A5B4FC", fontWeight: 500 }}>AI-Powered Sales Platform</span>
           </div>
 
-          <h1 style={{ fontSize: "clamp(2.5rem, 7vw, 5rem)", fontWeight: 700, lineHeight: 1.05, letterSpacing: "-0.03em", marginBottom: "24px" }}>
+          <h1 style={{ fontSize: "clamp(2.5rem, 7vw, 5rem)", fontWeight: 700, lineHeight: 1.05, letterSpacing: "-0.03em", marginBottom: "24px", fontFamily: "var(--font-display)" }}>
             Close deals faster with{" "}
             <span style={{ background: "linear-gradient(135deg, #6366F1 0%, #A855F7 50%, #FF6B9D 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
               AI superpowers
@@ -252,7 +252,7 @@ export default function LandingPage() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "40px" }}>
             {STATS.map((stat, i) => (
               <div key={i} style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "clamp(2.5rem, 5vw, 4rem)", fontWeight: 700, color: "#fff", lineHeight: 1 }}>
+                <div style={{ fontSize: "clamp(2.5rem, 5vw, 4rem)", fontWeight: 700, color: "#fff", lineHeight: 1, fontFamily: "var(--font-display)" }}>
                   <CountUp end={stat.value} suffix={stat.suffix} />
                 </div>
                 <p style={{ fontSize: "1rem", color: "rgba(255,255,255,0.5)", marginTop: "8px" }}>{stat.label}</p>
@@ -265,7 +265,7 @@ export default function LandingPage() {
       {/* ===== FEATURES SECTION (STICKY SCROLL) ===== */}
       <section id="features" style={{ padding: "100px 40px", maxWidth: "1400px", margin: "0 auto" }}>
         <AnimatedSection animation="fade-up" style={{ marginBottom: "80px", textAlign: "center" }}>
-          <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px" }}>
+          <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px", fontFamily: "var(--font-display)" }}>
             Everything your team needs
           </h2>
           <p style={{ fontSize: "1.125rem", color: "rgba(255,255,255,0.5)", maxWidth: "600px", margin: "0 auto" }}>
@@ -299,7 +299,7 @@ export default function LandingPage() {
                 <div style={{ width: "56px", height: "56px", backgroundColor: feat.bg, borderRadius: "14px", display: "flex", alignItems: "center", justifyContent: "center", color: feat.color, marginBottom: "20px" }}>
                   {feat.icon}
                 </div>
-                <h3 style={{ fontSize: "1.25rem", fontWeight: 600, marginBottom: "12px" }}>{feat.title}</h3>
+                <h3 style={{ fontSize: "1.25rem", fontWeight: 600, marginBottom: "12px", fontFamily: "var(--font-display)" }}>{feat.title}</h3>
                 <p style={{ fontSize: "0.95rem", color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>{feat.desc}</p>
               </div>
             </AnimatedSection>
@@ -311,9 +311,9 @@ export default function LandingPage() {
       <section id="how-it-works" style={{ padding: "100px 40px", backgroundColor: "rgba(255,255,255,0.02)" }}>
         <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
           <AnimatedSection animation="fade-up" style={{ marginBottom: "80px", textAlign: "center" }}>
-            <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px" }}>
+          <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px", fontFamily: "var(--font-display)" }}>
               How it works
-            </h2>
+          </h2>
             <p style={{ fontSize: "1.125rem", color: "rgba(255,255,255,0.5)", maxWidth: "500px", margin: "0 auto" }}>
               Get started in three simple steps
             </p>
@@ -333,14 +333,14 @@ export default function LandingPage() {
                     borderRadius: "24px",
                   }}
                 >
-                  <div style={{ fontSize: "5rem", fontWeight: 800, color: "rgba(99, 102, 241, 0.2)", lineHeight: 1, fontFamily: "monospace" }}>
+                  <div style={{ fontSize: "5rem", fontWeight: 800, color: "rgba(99, 102, 241, 0.2)", lineHeight: 1, fontFamily: "var(--font-mono)" }}>
                     {item.step}
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ width: "52px", height: "52px", backgroundColor: "#6366F1", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "16px" }}>
                       {item.icon}
                     </div>
-                    <h3 style={{ fontSize: "1.5rem", fontWeight: 600, marginBottom: "8px" }}>{item.title}</h3>
+                    <h3 style={{ fontSize: "1.5rem", fontWeight: 600, marginBottom: "8px", fontFamily: "var(--font-display)" }}>{item.title}</h3>
                     <p style={{ fontSize: "1rem", color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>{item.desc}</p>
                   </div>
                 </div>
@@ -353,7 +353,7 @@ export default function LandingPage() {
       {/* ===== TESTIMONIALS ===== */}
       <section style={{ padding: "100px 40px", maxWidth: "1200px", margin: "0 auto" }}>
         <AnimatedSection animation="fade-up" style={{ marginBottom: "60px", textAlign: "center" }}>
-          <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px" }}>
+          <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px", fontFamily: "var(--font-display)" }}>
             Loved by sales teams
           </h2>
         </AnimatedSection>
@@ -408,7 +408,7 @@ export default function LandingPage() {
             <div style={{ position: "absolute", top: "-100px", left: "50%", transform: "translateX(-50%)", width: "400px", height: "400px", backgroundColor: "#6366F1", borderRadius: "50%", filter: "blur(150px)", opacity: 0.3 }} />
 
             <div style={{ position: "relative", zIndex: 1 }}>
-              <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px" }}>
+              <h2 style={{ fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 700, marginBottom: "16px", fontFamily: "var(--font-display)" }}>
                 Ready to supercharge your sales?
               </h2>
               <p style={{ fontSize: "1.125rem", color: "rgba(255,255,255,0.6)", maxWidth: "500px", margin: "0 auto 40px" }}>
@@ -446,7 +446,7 @@ export default function LandingPage() {
                 <div style={{ width: "32px", height: "32px", backgroundColor: "#6366F1", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <LuSparkles size={16} color="#fff" />
                 </div>
-                <span style={{ fontWeight: 700, fontSize: "1.1rem", color: "#fff" }}>Pravaha</span>
+                <span style={{ fontWeight: 700, fontSize: "1.1rem", color: "#fff", fontFamily: "var(--font-display)" }}>Pravaha</span>
               </Link>
               <p style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.4)", maxWidth: "300px" }}>
                 AI-powered sales platform for modern teams.
