@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { LuArrowRight, LuCheck, LuPhoneCall, LuBot, LuBadgeDollarSign, LuShieldCheck, LuWorkflow } from "react-icons/lu";
+import { LuArrowRight, LuCheck, LuPhoneCall, LuBot, LuBadgeDollarSign, LuShieldCheck, LuWorkflow, LuHome } from "react-icons/lu";
+import { PravahaLogo } from "@/components/PravahaLogo";
 
 const PLANS = [
   {
@@ -57,8 +58,26 @@ const FAQ = [
 
 export default function PricingPage() {
   return (
-    <main className="min-h-screen bg-[#FAFAF5] bg-[linear-gradient(#E5E5DD_1px,transparent_1px),linear-gradient(90deg,#E5E5DD_1px,transparent_1px)] bg-[size:24px_24px] px-4 py-8 text-slate-950 md:px-8">
-      <div className="mx-auto max-w-7xl space-y-8">
+    <main className="min-h-screen bg-[#FAFAF5] bg-[linear-gradient(#E5E5DD_1px,transparent_1px),linear-gradient(90deg,#E5E5DD_1px,transparent_1px)] bg-[size:24px_24px] text-slate-950">
+      {/* Navbar */}
+      <nav style={{ borderBottom: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", padding: "0 40px", display: "flex", alignItems: "center", justifyContent: "space-between", height: "64px", position: "sticky", top: 0, zIndex: 100 }}>
+        <Link href="/" style={{ display: "flex", alignItems: "center", textDecoration: "none", cursor: "pointer" }}>
+          <PravahaLogo size="sm" showText={true} />
+        </Link>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+          <Link href="/" style={{ padding: "8px 14px", color: "#1A1A1A", fontWeight: 600, fontSize: "0.875rem", textDecoration: "none", display: "flex", alignItems: "center", gap: "6px" }}>
+            <LuHome size={16} /> Home
+          </Link>
+          <Link href="/sign-in" style={{ padding: "8px 18px", backgroundColor: "#FFFFFF", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "10px", fontWeight: 700, fontSize: "0.875rem", textDecoration: "none", boxShadow: "3px 3px 0px #1A1A1A", transition: "all 0.1s" }}>
+            Sign In
+          </Link>
+          <Link href="/sign-up" style={{ padding: "8px 18px", backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "10px", fontWeight: 700, fontSize: "0.875rem", textDecoration: "none", boxShadow: "3px 3px 0px #1A1A1A", transition: "all 0.1s" }}>
+            Get Started
+          </Link>
+        </div>
+      </nav>
+
+      <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 md:px-8">
         <section className="rounded-[32px] border-2 border-black bg-white p-6 shadow-[10px_10px_0_#000] md:p-10">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
