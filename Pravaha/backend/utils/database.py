@@ -945,6 +945,6 @@ class Database:
         })
 
 
-# Global database instance
-db = Database("pravaha_app")
+# Global database instance — single shared connection across the app
+db = Database("pravaha")
 
