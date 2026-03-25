@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { registerAndSignIn, getPostLoginRoute } from "@/lib/auth-client";
 import toast from "react-hot-toast";
-import { LuBrain, LuArrowRight, LuLock, LuMail, LuUser } from "react-icons/lu";
+import { LuArrowRight, LuLock, LuMail, LuUser } from "react-icons/lu";
+import { PravahaLogo } from "@/components/PravahaLogo";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -59,9 +60,9 @@ export default function SignUpPage() {
         <div style={{ position: "absolute", top: "-15px", right: "-15px", width: "40px", height: "40px", backgroundColor: "#FF6B9D", border: "2px solid #1A1A1A", borderRadius: "10px", transform: "rotate(12deg)", zIndex: 0 }} />
         
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: "30px", position: "relative", zIndex: 1 }}>
-          <div style={{ width: "56px", height: "56px", backgroundColor: "#FBBF24", border: "2px solid #1A1A1A", borderRadius: "14px", boxShadow: "4px 4px 0px #1A1A1A", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "20px" }}>
-            <LuBrain size={28} color="#1A1A1A" />
-          </div>
+          <Link href="/" style={{ textDecoration: "none", marginBottom: "24px" }}>
+            <PravahaLogo size="lg" showText={true} />
+          </Link>
           <h1 style={{ fontSize: "2rem", fontWeight: 800, color: "#1A1A1A", margin: "0 0 8px 0" }}>Create Account</h1>
           <p style={{ color: "#6B7280", margin: 0, fontSize: "0.95rem" }}>Join Pravaha and close deals faster</p>
         </div>
