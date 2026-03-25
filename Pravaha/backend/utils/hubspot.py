@@ -276,7 +276,7 @@ def sync_buyer_to_crm(user_id: str, proposal_id: str, buyer_name: str, buyer_ema
     Called when a buyer completes a chat session on a proposal.
     Creates/updates a HubSpot contact and logs a deal + activity.
     """
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     tokens = db.get_crm_tokens(user_id, "hubspot")
     if not tokens:
         return {"status": "skipped", "reason": "No HubSpot integration"}
@@ -318,7 +318,7 @@ def sync_call_to_crm(user_id: str, phone: str, call_summary: str, contact_name: 
     Called after a call completes.
     Creates/updates a HubSpot contact and logs the call summary as a note.
     """
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     tokens = db.get_crm_tokens(user_id, "hubspot")
     if not tokens:
         return {"status": "skipped", "reason": "No HubSpot integration"}

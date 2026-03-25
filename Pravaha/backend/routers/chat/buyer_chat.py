@@ -31,7 +31,7 @@ async def buyer_chat(proposal_id: str, body: BuyerChatRequest):
     No-auth endpoint. Buyers chat about the proposal.
     Stores the conversation in the proposal's buyer_sessions.
     """
-    db = Database("pravaha")
+    db = Database("pravaha_app")
 
     # Verify proposal exists
     proposal = db.get_proposal_by_id(proposal_id)
@@ -81,7 +81,7 @@ async def buyer_chat(proposal_id: str, body: BuyerChatRequest):
 @router.post("/{proposal_id}/view")
 async def record_view(proposal_id: str):
     """Track when a buyer opens the proposal."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     db.increment_proposal_view(proposal_id)
     return {"status": "recorded"}
 
@@ -89,7 +89,7 @@ async def record_view(proposal_id: str):
 @router.get("/{proposal_id}")
 async def get_proposal_public(proposal_id: str):
     """Return the proposal HTML for the public viewer."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     proposal = db.get_proposal_by_id(proposal_id)
     if not proposal:
         from fastapi import HTTPException

@@ -943,3 +943,8 @@ class Database:
             "role": role,
             "created_at": self._now(),
         })
+
+
+# Global database instance — single shared connection across the app
+db = Database("pravaha")
+

@@ -43,7 +43,7 @@ async def hubspot_callback(code: str, request: Request, state: str = ""):
         portal_id = str(portal.get("hub_id", ""))
         user_id = state or portal.get("user_id", "unknown")
 
-        db = Database("pravaha")
+        db = Database("pravaha_app")
         db.save_crm_tokens(user_id, "hubspot", access_token, refresh_token, portal_id)
 
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
@@ -55,7 +55,7 @@ async def hubspot_callback(code: str, request: Request, state: str = ""):
 @router.delete("/disconnect")
 async def hubspot_disconnect(current_user: dict = Depends(get_current_user)):
     """Remove stored HubSpot tokens for the current user."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     db.delete_crm_tokens(current_user["email"], "hubspot")
     return {"status": "disconnected"}
 
@@ -63,7 +63,7 @@ async def hubspot_disconnect(current_user: dict = Depends(get_current_user)):
 @router.get("/status")
 async def crm_status(current_user: dict = Depends(get_current_user)):
     """Check if HubSpot is connected for the current user."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     tokens = db.get_crm_tokens(current_user["email"], "hubspot")
     if tokens:
         return {"connected": True, "portal_id": tokens.get("portal_id"), "connected_at": tokens.get("connected_at")}
@@ -75,7 +75,7 @@ async def crm_status(current_user: dict = Depends(get_current_user)):
 @router.get("/sync_log")
 async def get_sync_log(_: str = Depends(is_admin)):
     """Return the last 20 CRM sync events."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     log = db.get_sync_log(limit=20)
     # Convert datetime objects to ISO strings for JSON serialisation
     for entry in log:

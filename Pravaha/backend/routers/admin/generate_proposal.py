@@ -50,7 +50,7 @@ def generate_proposal(created_by: str = "admin", documents_used: list = None):
     save_proposal({"proposal": md})
 
     # Save with a UUID for buyer-facing sharing
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     docs_list = documents_used or files
     html = markdown_to_html_file(md)
     proposal_id = db.save_proposal_with_id(
@@ -78,7 +78,7 @@ def generate_proposal(created_by: str = "admin", documents_used: list = None):
 def _get_call_insights_context() -> str:
     """Pull the last 3 call summaries and format them as context for the LLM."""
     try:
-        db = Database("pravaha")
+        db = Database("pravaha_app")
         calls = db.get_recent_call_insights(limit=3)
         if not calls:
             return "No recent call insights available."
@@ -99,12 +99,12 @@ def summarize_pdf(path):
 
 
 def get_user_texts():
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     return db.get_texts_by_user_id("human")
 
 
 def save_proposal(proposal_data):
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     db.save_proposal(proposal_data)
 
 

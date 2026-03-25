@@ -138,7 +138,7 @@ class OnboardingStepRequest(_BM):
 
 @router.post("/onboarding/step")
 async def save_onboarding_step(body: OnboardingStepRequest, current_user: dict = Depends(get_current_user)):
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     db.complete_onboarding_step(current_user["email"], body.step)
     if body.data:
         db.upsert_onboarding(current_user["email"], body.data)
@@ -147,7 +147,7 @@ async def save_onboarding_step(body: OnboardingStepRequest, current_user: dict =
 
 @router.get("/onboarding")
 async def get_onboarding_status(current_user: dict = Depends(get_current_user)):
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     state = db.get_onboarding(current_user["email"])
     return state or {"completed_steps": [], "current_step": None}
 
