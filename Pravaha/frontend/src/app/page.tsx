@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { LuBrain, LuZap, LuFileText, LuPhone, LuMail, LuArrowRight, LuCheck, LuChartBar, LuPlay } from "react-icons/lu";
+import { LuBrain, LuZap, LuFileText, LuPhone, LuMail, LuArrowRight, LuCheck, LuChartBar } from "react-icons/lu";
 import { PravahaLogo, PravahaLogoIcon } from "@/components/PravahaLogo";
 
 const FEATURES = [
@@ -76,42 +76,20 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Hero Dashboard Preview */}
-      <section style={{ padding: "0 40px 60px", maxWidth: "1100px", margin: "0 auto" }}>
-        <div style={{ position: "relative", backgroundColor: "#FFFFFF", border: "3px solid #1A1A1A", borderRadius: "20px", boxShadow: "10px 10px 0px #1A1A1A", overflow: "hidden" }}>
-          <div style={{ position: "absolute", top: "16px", left: "16px", display: "flex", gap: "8px", zIndex: 10 }}>
-            <div style={{ width: "12px", height: "12px", backgroundColor: "#EF4444", borderRadius: "50%", border: "1.5px solid #1A1A1A" }} />
-            <div style={{ width: "12px", height: "12px", backgroundColor: "#FBBF24", borderRadius: "50%", border: "1.5px solid #1A1A1A" }} />
-            <div style={{ width: "12px", height: "12px", backgroundColor: "#22C55E", borderRadius: "50%", border: "1.5px solid #1A1A1A" }} />
-          </div>
-          <Image 
-            src="/images/hero-dashboard.jpg" 
-            alt="Pravaha AI Sales Dashboard Preview" 
-            width={1200} 
-            height={675}
-            style={{ width: "100%", height: "auto", display: "block" }}
-            priority
-          />
-          <div style={{ position: "absolute", bottom: "20px", right: "20px", backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "50%", width: "56px", height: "56px", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "4px 4px 0px #1A1A1A", cursor: "pointer" }}>
-            <LuPlay size={24} style={{ marginLeft: "3px" }} />
-          </div>
-        </div>
-      </section>
-
       {/* Trusted By Section */}
       <section style={{ padding: "40px 40px 60px", maxWidth: "1100px", margin: "0 auto" }}>
         <p style={{ textAlign: "center", fontSize: "0.8rem", fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: "28px" }}>
           Trusted by innovative sales teams
         </p>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "40px", flexWrap: "wrap", opacity: 0.7 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "48px", flexWrap: "wrap", opacity: 0.8 }}>
           {TRUSTED_COMPANIES.map((company) => (
             <div key={company.name} style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
               <Image 
                 src={company.logo} 
                 alt={`${company.name} logo`} 
-                width={100} 
-                height={40}
-                style={{ height: "36px", width: "auto", objectFit: "contain", filter: "grayscale(100%)", transition: "filter 0.2s ease" }}
+                width={140} 
+                height={60}
+                style={{ height: "56px", width: "auto", objectFit: "contain", filter: "grayscale(100%)", transition: "filter 0.2s ease" }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLImageElement).style.filter = "grayscale(0%)"; }}
                 onMouseLeave={(e) => { (e.currentTarget as HTMLImageElement).style.filter = "grayscale(100%)"; }}
               />
@@ -151,6 +129,7 @@ export default function LandingPage() {
                   src={feat.image} 
                   alt={feat.title}
                   fill
+                  sizes="(max-width: 768px) 100vw, 340px"
                   style={{ objectFit: "cover" }}
                 />
                 <div style={{ position: "absolute", top: "12px", left: "12px", width: "44px", height: "44px", backgroundColor: feat.bg, border: "2px solid #1A1A1A", borderRadius: "12px", boxShadow: "3px 3px 0px rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", color: feat.color }}>
