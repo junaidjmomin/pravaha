@@ -1,7 +1,8 @@
-import ThemeBasedImage from "@/components/theme-based-image";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { HTMLAttributes } from "react";
 import Link from "next/link";
+import { PravahaLogo } from "@/components/PravahaLogo";
 
 type Props = HTMLAttributes<HTMLDivElement>;
 
@@ -9,52 +10,54 @@ const Header = ({ className, ...props }: Props) => {
   return (
     <div
       className={cn(
-        "container px-4 flex flex-col md:flex-row items-center gap-20 my-[100px] md:my-[160px]",
+        "container px-4 flex flex-col md:flex-row items-center gap-12 md:gap-16 py-16 md:py-24",
         className
       )}
       {...props}
     >
-      <div className="w-full md:max-w-[500px] text-center md:text-start">
+      <div className="w-full md:max-w-[520px] text-center md:text-start">
+        <div className="flex items-center justify-center md:justify-start mb-6">
+          <PravahaLogo size="lg" showText={true} />
+        </div>
 
-        <h4 className="mt-4 text-5xl font-bold text-secondary-foreground">
-          Start Your Sales Process with Our{" "}
-          <p className="scroll-m-20 text-4xl text-black font-extrabold tracking-tight lg:text-5xl dark:drop-shadow-[0_0_0.3rem_#2b15ed] dark:invert">
-            Pravaha
-          </p>
-        </h4>
-        <p className="text-lg font-medium text-secondary-foreground my-7">
+        <h1 className="text-4xl md:text-5xl font-extrabold text-foreground leading-tight">
+          Accelerate Your Sales with{" "}
+          <span className="text-indigo-500">AI-Powered</span> Intelligence
+        </h1>
+        
+        <p className="text-lg font-medium text-muted-foreground my-6 leading-relaxed">
           Pravaha is a revolutionary tool designed to streamline the sales process by gathering customer data and generating tailored sales proposals efficiently.
         </p>
-        <Link href="/sign-up">
-          <button className="mt-4 group relative rounded-lg border-2 border-white bg-black px-5 py-1 font-medium text-white duration-1000 hover:shadow-lg hover:shadow-blue-500/50">
-            <span className="absolute left-0 top-0 size-full rounded-md border border-dashed border-red-50 shadow-inner shadow-white/30 group-active:shadow-white/10"></span>
-            <span className="absolute left-0 top-0 size-full rotate-180 rounded-md border-red-50 shadow-inner shadow-black/30 group-active:shadow-black/10"></span>
-            Get started
-          </button>
-
-        </Link>
-        <Link href="/sign-in">
-          <button className="ml-8 mt-4 group relative rounded-lg border-2 border-white bg-blue-900 px-5 py-1 font-medium text-white duration-1000 hover:shadow-lg hover:shadow-blue-500/50">
-            <span className="absolute left-0 top-0 size-full rounded-md border border-dashed border-red-50 shadow-inner shadow-white/30 group-active:shadow-white/10"></span>
-            <span className="absolute left-0 top-0 size-full rotate-180 rounded-md border-red-50 shadow-inner shadow-black/30 group-active:shadow-black/10"></span>
-            Sign in
-          </button>
-
-        </Link>
-
-
         
+        <div className="flex flex-col sm:flex-row items-center justify-center md:justify-start gap-4 mt-8">
+          <Link href="/sign-up">
+            <button 
+              className="px-6 py-3 rounded-xl border-2 border-foreground bg-indigo-500 text-white font-bold text-base shadow-[4px_4px_0px_#1A1A1A] hover:shadow-[2px_2px_0px_#1A1A1A] hover:translate-x-[2px] hover:translate-y-[2px] transition-all duration-150"
+            >
+              Get Started Free
+            </button>
+          </Link>
+          <Link href="/sign-in">
+            <button 
+              className="px-6 py-3 rounded-xl border-2 border-foreground bg-background text-foreground font-bold text-base shadow-[4px_4px_0px_#1A1A1A] hover:shadow-[2px_2px_0px_#1A1A1A] hover:translate-x-[2px] hover:translate-y-[2px] transition-all duration-150"
+            >
+              Sign In
+            </button>
+          </Link>
+        </div>
       </div>
 
-      <div className="flex justify-center rounded-lg md:justify-end">
-        <ThemeBasedImage
-          width={2000}
-          height={2000}
-          lightSrc="/"
-          darkSrc="/"
-          alt="shadcnkit"
-          className="rounded-lg"
-        />
+      <div className="flex-1 flex justify-center md:justify-end w-full">
+        <div className="relative w-full max-w-[600px] rounded-xl border-2 border-foreground shadow-[6px_6px_0px_#1A1A1A] overflow-hidden">
+          <Image
+            src="/images/hero-dashboard.jpg"
+            alt="Pravaha AI Sales Dashboard"
+            width={600}
+            height={400}
+            className="w-full h-auto object-cover"
+            priority
+          />
+        </div>
       </div>
     </div>
   );
