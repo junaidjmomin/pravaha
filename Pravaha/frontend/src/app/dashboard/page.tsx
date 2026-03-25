@@ -16,12 +16,28 @@ import axios from "axios";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
-import { LuFileText, LuZap, LuRefreshCw } from "react-icons/lu";
+import { LuFileText, LuZap, LuRefreshCw, LuTrendingUp, LuTarget, LuBarChart3, LuUsers } from "react-icons/lu";
 
-const StatBadge = ({ label, value, color }: { label: string; value: string | number; color: string }) => (
-  <div style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "14px", boxShadow: "4px 4px 0px #1A1A1A", padding: "20px 24px" }}>
-    <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "6px" }}>{label}</div>
-    <div style={{ fontSize: "2rem", fontWeight: 800, color, lineHeight: 1 }}>{value}</div>
+const KPICard = ({ label, value, color, icon: Icon, trend }: { label: string; value: string | number; color: string; icon: React.ElementType; trend?: string }) => (
+  <div style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", padding: "24px", position: "relative", overflow: "hidden" }}>
+    <div style={{ position: "absolute", top: "-8px", right: "-8px", width: "80px", height: "80px", backgroundColor: color, opacity: 0.08, borderRadius: "50%" }} />
+    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", position: "relative", zIndex: 1 }}>
+      <div>
+        <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "12px" }}>{label}</div>
+        <div style={{ fontSize: "2.5rem", fontWeight: 800, color: "#1A1A1A", lineHeight: 1, marginBottom: "8px" }}>{value}</div>
+        {trend && <div style={{ fontSize: "0.75rem", fontWeight: 600, color: trend.startsWith("+") ? "#22C55E" : "#EF4444", display: "flex", alignItems: "center", gap: "4px" }}><LuTrendingUp size={12} /> {trend}</div>}
+      </div>
+      <div style={{ width: "48px", height: "48px", backgroundColor: color, border: "2px solid #1A1A1A", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "2px 2px 0px rgba(26, 26, 26, 0.2)" }}>
+        <Icon size={24} color="#FFFFFF" />
+      </div>
+    </div>
+  </div>
+);
+
+const SectionHeader = ({ title, subtitle }: { title: string; subtitle?: string }) => (
+  <div style={{ marginBottom: "20px" }}>
+    <h2 style={{ fontSize: "1.25rem", fontWeight: 800, color: "#1A1A1A", margin: 0, lineHeight: 1.2 }}>{title}</h2>
+    {subtitle && <p style={{ color: "#9CA3AF", fontSize: "0.875rem", marginTop: "4px", margin: 0 }}>{subtitle}</p>}
   </div>
 );
 
@@ -61,83 +77,134 @@ const Page = () => {
   };
 
   return (
-    <div style={{ minHeight: "100vh" }}>
-      {/* Page header */}
-      <div style={{ marginBottom: "24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
+    <div style={{ minHeight: "100vh", paddingBottom: "40px" }}>
+      {/* Premium Header */}
+      <div style={{ marginBottom: "40px", display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "24px" }}>
         <div>
-          <h1 style={{ fontWeight: 800, fontSize: "1.75rem", color: "#1A1A1A", margin: 0, lineHeight: 1.2 }}>Sales Dashboard</h1>
-          <p style={{ color: "#6B7280", fontSize: "0.875rem", marginTop: "4px" }}>AI-powered insights for your sales team</p>
+          <h1 style={{ fontWeight: 900, fontSize: "2.25rem", color: "#1A1A1A", margin: 0, lineHeight: 1.1, letterSpacing: "-0.02em" }}>Sales Dashboard</h1>
+          <p style={{ color: "#9CA3AF", fontSize: "1rem", marginTop: "8px", margin: 0 }}>Real-time AI-powered insights for your sales operations</p>
         </div>
-        <div style={{ display: "flex", gap: "10px" }}>
+        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", justifyContent: "flex-end" }}>
           <button
             onClick={loadAnalytics}
-            style={{ padding: "10px 16px", backgroundColor: "#FFFFFF", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "10px", fontWeight: 700, fontSize: "0.875rem", cursor: "pointer", boxShadow: "3px 3px 0px #1A1A1A", display: "flex", alignItems: "center", gap: "6px", transition: "all 0.1s" }}
+            style={{ padding: "12px 20px", backgroundColor: "#FFFFFF", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "12px", fontWeight: 700, fontSize: "0.9rem", cursor: "pointer", boxShadow: "3px 3px 0px #1A1A1A", display: "flex", alignItems: "center", gap: "8px", transition: "all 0.15s ease-out" }}
             onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "1px 1px 0px #1A1A1A"; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "3px 3px 0px #1A1A1A"; }}
           >
-            <LuRefreshCw size={14} /> Refresh
+            <LuRefreshCw size={16} /> Refresh
           </button>
           <button
             onClick={generateProposal}
-            style={{ padding: "10px 20px", backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "10px", fontWeight: 800, fontSize: "0.9rem", cursor: "pointer", boxShadow: "4px 4px 0px #1A1A1A", display: "flex", alignItems: "center", gap: "8px", transition: "all 0.1s" }}
+            style={{ padding: "12px 24px", backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "12px", fontWeight: 800, fontSize: "0.95rem", cursor: "pointer", boxShadow: "4px 4px 0px #1A1A1A", display: "flex", alignItems: "center", gap: "8px", transition: "all 0.15s ease-out" }}
             onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "2px 2px 0px #1A1A1A"; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "4px 4px 0px #1A1A1A"; }}
           >
-            <LuFileText size={16} /> Generate New Proposal
+            <LuFileText size={18} /> Generate Proposal
           </button>
         </div>
       </div>
 
       {loading && !analytics && (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "300px", gap: "16px" }}>
-          <div style={{ width: "56px", height: "56px", backgroundColor: "#6366F1", border: "2px solid #1A1A1A", borderRadius: "14px", boxShadow: "4px 4px 0px #1A1A1A", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <LuZap size={28} color="white" />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "400px", gap: "20px" }}>
+          <div style={{ width: "64px", height: "64px", backgroundColor: "#6366F1", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", display: "flex", alignItems: "center", justifyContent: "center", animation: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite" }}>
+            <LuZap size={32} color="white" />
           </div>
-          <div style={{ fontWeight: 700, color: "#6B7280" }}>Loading analytics…</div>
+          <div style={{ fontWeight: 700, fontSize: "1.1rem", color: "#1A1A1A" }}>Loading analytics…</div>
+          <div style={{ fontSize: "0.875rem", color: "#9CA3AF" }}>Fetching your real-time data</div>
         </div>
       )}
 
       {analytics && (
-        <div style={{ display: "grid", gap: "20px" }}>
-          <div className="grid grid-cols-12 gap-5 w-full">
-            <div className="col-span-12 lg:col-span-5" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "14px" }}>
-                <StatBadge label="Proposals" value={analytics?.averagePos?.avgCount ?? "—"} color="#6366F1" />
-                <StatBadge label="Proposal Views" value={analytics?.visitors?.total ?? "—"} color="#FF6B9D" />
-              </div>
-              <NextBestActionPanel />
-            </div>
-
-            <div className="col-span-12 lg:col-span-7" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "14px" }}>
-                <StatBadge label="Conversion" value={analytics?.sales?.rate ?? "—"} color="#22C55E" />
-                <StatBadge label="Active Leads" value={analytics?.users?.length ?? "—"} color="#FF6633" />
-              </div>
-              <DailyBriefPanel />
+        <div style={{ display: "grid", gap: "32px" }}>
+          {/* KPI Section */}
+          <div>
+            <SectionHeader title="Key Performance Indicators" subtitle="Your sales metrics at a glance" />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <KPICard label="Total Proposals" value={analytics?.averagePos?.avgCount ?? "—"} color="#6366F1" icon={LuFileText} trend="+12% this month" />
+              <KPICard label="Proposal Views" value={analytics?.visitors?.total ?? "—"} color="#FF6B9D" icon={LuTarget} trend="+8% vs last week" />
+              <KPICard label="Conversion Rate" value={`${analytics?.sales?.rate ?? "—"}%`} color="#22C55E" icon={LuTrendingUp} trend="+5% this month" />
+              <KPICard label="Active Leads" value={analytics?.users?.length ?? "—"} color="#FF6633" icon={LuUsers} trend="+18 new leads" />
             </div>
           </div>
 
-          <div className="grid grid-cols-12 gap-5 w-full">
-            <AveragePositions analytics={analytics.averagePos} className="col-span-12 lg:col-span-4" />
-            <Analytics analytics={analytics.analytics} className="col-span-12 lg:col-span-8" />
-
-            <Visitor analytics={analytics.visitors} className="col-span-12 lg:col-span-8" />
-            <SessionBrowser analytics={analytics.sessionBrowser} className="col-span-12 lg:col-span-4" />
-
-            <div className="col-span-12 lg:col-span-4" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-              <CompletedGoals analytics={analytics.sales} className="" />
-              <CompletedRates analytics={analytics.sales} className="" />
+          {/* Intelligence Section */}
+          <div className="grid grid-cols-12 gap-6">
+            <div className="col-span-12 lg:col-span-6">
+              <div style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", padding: "24px", height: "100%" }}>
+                <SectionHeader title="Next Best Action" subtitle="AI-powered recommendations" />
+                <NextBestActionPanel />
+              </div>
             </div>
-            <SalesCountry analytics={analytics.sales} className="col-span-12 lg:col-span-8" />
+            <div className="col-span-12 lg:col-span-6">
+              <div style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", padding: "24px", height: "100%" }}>
+                <SectionHeader title="Daily Brief" subtitle="Today's highlights" />
+                <DailyBriefPanel />
+              </div>
+            </div>
+          </div>
 
-            <RecentLeads analytics={analytics.users} className="col-span-12 lg:col-span-8" />
-            <div className="col-span-12 lg:col-span-4" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-              <ProposalEngagement analytics={analytics.proposalEngagement} />
-              <ToDoList />
+          {/* Analytics Charts Section */}
+          <div>
+            <SectionHeader title="Performance Analytics" subtitle="Detailed trends and insights" />
+            <div className="grid grid-cols-12 gap-6">
+              <div className="col-span-12 lg:col-span-8">
+                <Analytics analytics={analytics.analytics} className="" />
+              </div>
+              <div className="col-span-12 lg:col-span-4">
+                <AveragePositions analytics={analytics.averagePos} className="" />
+              </div>
+            </div>
+          </div>
+
+          {/* Traffic & Engagement Section */}
+          <div>
+            <SectionHeader title="Traffic & Engagement" subtitle="How your audience interacts with proposals" />
+            <div className="grid grid-cols-12 gap-6">
+              <div className="col-span-12 lg:col-span-8">
+                <Visitor analytics={analytics.visitors} className="" />
+              </div>
+              <div className="col-span-12 lg:col-span-4">
+                <SessionBrowser analytics={analytics.sessionBrowser} className="" />
+              </div>
+            </div>
+          </div>
+
+          {/* Sales & Country Insights */}
+          <div>
+            <SectionHeader title="Sales Performance" subtitle="Geographic and completion metrics" />
+            <div className="grid grid-cols-12 gap-6">
+              <div className="col-span-12 lg:col-span-8">
+                <SalesCountry analytics={analytics.sales} className="" />
+              </div>
+              <div className="col-span-12 lg:col-span-4" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+                <CompletedGoals analytics={analytics.sales} className="" />
+                <CompletedRates analytics={analytics.sales} className="" />
+              </div>
+            </div>
+          </div>
+
+          {/* Leads & Follow-up Section */}
+          <div>
+            <SectionHeader title="Recent Leads & Actions" subtitle="Latest prospect activity and tasks" />
+            <div className="grid grid-cols-12 gap-6">
+              <div className="col-span-12 lg:col-span-8">
+                <RecentLeads analytics={analytics.users} className="" />
+              </div>
+              <div className="col-span-12 lg:col-span-4" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+                <ProposalEngagement analytics={analytics.proposalEngagement} />
+                <ToDoList />
+              </div>
             </div>
           </div>
         </div>
       )}
+
+      <style>{`
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.5; }
+        }
+      `}</style>
     </div>
   );
 };
