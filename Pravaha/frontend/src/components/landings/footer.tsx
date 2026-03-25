@@ -1,14 +1,16 @@
 import Link from "next/link";
-
+import { PravahaLogo } from "@/components/PravahaLogo";
 
 const Footer = () => {
   return (
     <div className="container px-4">
       <div className="flex flex-col md:flex-row items-start justify-between gap-10 mb-16">
         <div className="w-full md:max-w-[420px]">
-          
-          <p className="font-medium text-black  mt-6 dark:drop-shadow-[0_0_0.3rem_#2b15ed] dark:invert">
-          Pravaha is a revolutionary tool designed to streamline the sales process by gathering customer data and generating tailored sales proposals efficiently.
+          <Link href="/" className="inline-block mb-6">
+            <PravahaLogo size="md" showText={true} />
+          </Link>
+          <p className="font-medium text-black mt-2">
+            Pravaha is a revolutionary tool designed to streamline the sales process by gathering customer data and generating tailored sales proposals efficiently.
           </p>
         </div>
         <div className="w-full md:max-w-[650px] flex flex-col md:flex-row justify-between gap-10">
