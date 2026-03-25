@@ -97,5 +97,5 @@ export const registerAndSignIn = async ({
     throw new Error(data?.detail || "Unable to create account");
   }
 
-  return signInWithCredentials(email, password);
+  return signInWithCredentials(username, password);
 };

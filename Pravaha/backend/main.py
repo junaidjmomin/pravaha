@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 load_dotenv()  # Load environment variables
 
 # Custom imports
-from utils.database import Database
+from utils.database import Database, db
 from utils.auth import (
     ALGORITHM,
     SECRET_KEY,
@@ -27,9 +27,6 @@ from utils.auth import (
 from routers.chat import router as chat_router
 from routers.chat.buyer_chat import router as buyer_chat_router
 from routers.admin import router as admin_router
-
-# Create global database instance
-db = Database("pravaha_app")
 
 desc = """
 Pravaha is a revolutionary tool designed to streamline the sales process by gathering customer data and generating tailored sales proposals efficiently.
@@ -240,6 +237,7 @@ allowed_origins = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -258,8 +256,6 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
     Use the OAuth2 authentication scheme to validate the username and password.
     Returns an access token to be used for further authentication.
     """
-    db = Database("pravaha_app")
-    await db.update_endpoint("/token")
     user = authenticate_user(form_data.username, form_data.password)
 
     if not user:
@@ -292,8 +288,6 @@ async def register_user(user: UserRegister):
     The password is hashed before storing in the database. If the username is
     already taken, an HTTP 400 error is raised.
     """
-    await db.update_endpoint("/register")
-
     # Check if user already exists
     existing_user = db.get_user_by_username(user.username)
     if existing_user:
@@ -329,9 +323,6 @@ async def read_users_me(token: str = Depends(oauth2_scheme)):
     Requires a Bearer token for authentication. If the token is invalid or the user
     cannot be found, an HTTP 401 error is raised.
     """
-    db = Database("pravaha_app")
-    await db.update_endpoint("/me")
-
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username: str = payload.get("sub")
@@ -343,7 +334,7 @@ async def read_users_me(token: str = Depends(oauth2_scheme)):
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        user = get_user(users_db, username)
+        user = db.get_user_by_username(username)
 
         if user is None:
             raise HTTPException(
@@ -352,7 +343,7 @@ async def read_users_me(token: str = Depends(oauth2_scheme)):
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        return {**user, "role": user.get("type", "user")}
+        return {**user, "role": user.get("role", "user")}
 
     except JWTError:
         raise HTTPException(
@@ -369,9 +360,6 @@ async def secure_endpoint(current_user: dict = Depends(read_users_me)):
 
     Returns a personalized greeting for the logged-in user.
     """
-    db = Database("pravaha_app")
-    await db.update_endpoint("/secure-route")
-
     return {"message": f"Hello, {current_user['username']}!"}
 
 
