@@ -63,7 +63,7 @@ class ChatBot:
         template = ROLE_PROMPTS.get(role, ROLE_PROMPTS["user"])
         self.prompt = ChatPromptTemplate.from_template(template=template)
         self.chain = LLMChain(llm=self.chat, prompt=self.prompt, memory=self.memory)
-        self.db = Database("pravaha")
+        self.db = Database("pravaha_app")
 
     def _get_email_insights_context(self) -> str:
         """Fetch recent email campaign themes for cross-channel personalization."""

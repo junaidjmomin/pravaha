@@ -18,7 +18,7 @@ load_dotenv()
 
 def migrate_test_users():
     """Seed test users into MongoDB users collection."""
-    db = Database("pravaha")
+    db = Database("pravaha_app")
 
     test_users = [
         {
@@ -49,7 +49,7 @@ def migrate_test_users():
         # Check if user already exists
         existing = users_collection.find_one({"username": username})
         if existing:
-            print(f"✓ User '{username}' already exists, skipping")
+            print(f"[OK] User '{username}' already exists, skipping")
             continue
 
         # Hash password and create user
@@ -63,9 +63,9 @@ def migrate_test_users():
         }
 
         users_collection.insert_one(user_doc)
-        print(f"✓ Created user '{username}' with email '{user_data['email']}' (role: {user_data['role']})")
+        print(f"[OK] Created user '{username}' with email '{user_data['email']}' (role: {user_data['role']})")
 
-    print("\n✓ Migration complete! Test users have been seeded.")
+    print("\n[OK] Migration complete! Test users have been seeded.")
     print("\nTest account credentials:")
     for user_data in test_users:
         print(f"  - Username: {user_data['username']}, Password: {user_data['password']}, Role: {user_data['role']}")
@@ -74,5 +74,5 @@ if __name__ == "__main__":
     try:
         migrate_test_users()
     except Exception as e:
-        print(f"✗ Migration failed: {e}")
+        print(f"[ERROR] Migration failed: {e}")
         sys.exit(1)

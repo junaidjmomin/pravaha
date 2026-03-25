@@ -339,7 +339,7 @@ def latest_summary(call_id: Optional[str] = None):
 
 def _persist_summary(summary: Dict[str, Any]) -> None:
     try:
-        db = Database("pravaha")
+        db = Database("pravaha_app")
         db.save_call_summary(
             call_id=summary.get("call_id") or "",
             phone=summary.get("phone_number") or "",
@@ -388,7 +388,7 @@ async def user_messages_latest():
 
 
 async def insert_user_message_db():
-    db = Database("pravaha")
+    db = Database("pravaha_app")
     user_msg = await user_messages_latest()
     arr = []
     for msg in user_msg:

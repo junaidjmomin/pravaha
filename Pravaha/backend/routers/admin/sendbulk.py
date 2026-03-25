@@ -39,7 +39,7 @@ def send_mails(subject: str, body: str | None, mail_list: List[str], sent_by: st
 
     # Log campaign to MongoDB for cross-channel intelligence
     try:
-        db = Database("pravaha")
+        db = Database("pravaha_app")
         db.save_email_campaign(
             subject=subject,
             body=template,
