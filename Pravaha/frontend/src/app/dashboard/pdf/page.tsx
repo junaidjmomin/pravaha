@@ -20,7 +20,6 @@ type PreviewState = {
 
 const authHeaders = () => ({
   Accept: "application/json",
-  Authorization: `Bearer ${typeof window !== "undefined" ? localStorage.getItem("accessToken") || "" : ""}`,
 });
 
 const sanitizeHtml = (html: string) => DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });

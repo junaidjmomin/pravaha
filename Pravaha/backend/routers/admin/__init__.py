@@ -4,7 +4,7 @@ import os
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, EmailStr, Field
-from utils.auth import oauth2_scheme, is_admin, get_current_user
+from utils.auth import is_admin, get_current_user
 from utils.database import Database
 from typing import List
 
@@ -28,7 +28,7 @@ router = APIRouter(
     prefix="/admin",
     tags=["admin"],
     responses={404: {"description": "Not found"}},
-    dependencies=[Depends(oauth2_scheme)],
+    dependencies=[Depends(get_current_user)],
 )
 
 

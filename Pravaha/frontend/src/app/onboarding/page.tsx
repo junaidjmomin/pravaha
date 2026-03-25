@@ -153,7 +153,6 @@ export default function OnboardingPage() {
 
   const handleDocsSelection = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const token = localStorage.getItem("accessToken");
     const results: { name: string; status: string }[] = [];
 
     for (const file of Array.from(files)) {
@@ -162,7 +161,7 @@ export default function OnboardingPage() {
       try {
         const res = await fetch(`${API_BASE_URL}/admin/upload_pdf`, {
           method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: "include",
           body: formData,
         });
         results.push({ name: file.name, status: res.ok ? "uploaded" : "failed" });
@@ -177,7 +176,8 @@ export default function OnboardingPage() {
     if (uploadedNames.length > 0) {
       await fetch(`${API_BASE_URL}/admin/update_selected_docs`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(uploadedNames),
       });
     }

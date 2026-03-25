@@ -1,15 +1,35 @@
 export type AuthRole = "user" | "team" | "admin";
 
-export const AUTH_TOKEN_KEY = "accessToken";
 export const AUTH_ROLE_KEY = "userRole";
-export const AUTH_COOKIE_NAME = "accessToken";
 export const AUTH_ROLE_COOKIE_NAME = "userRole";
 export const AUTH_API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-export const getPostLoginRoute = (role?: string | null) => {
-  if (role === "admin") return "/dashboard";
-  return "/chat";
+export const getPostLoginRoute = async (role?: string | null) => {
+  if (role !== "admin") return "/chat";
+
+  try {
+    const response = await fetch(`${AUTH_API_BASE_URL}/admin/onboarding`, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+      },
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      return "/dashboard";
+    }
+
+    const data = await response.json();
+    if (!data?.completed_at) {
+      return "/onboarding";
+    }
+  } catch {
+    return "/dashboard";
+  }
+
+  return "/dashboard";
 };
 
 const cookieOptions = (maxAgeSeconds: number) => {
@@ -32,21 +52,29 @@ const clearCookie = (name: string) => {
   document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
 };
 
-export const setAuthSession = (accessToken: string, role: AuthRole, expiresInSeconds = 60 * 60 * 6) => {
+export const setAuthSession = (_accessToken: string, role: AuthRole, expiresInSeconds = 60 * 60 * 6) => {
   if (typeof window === "undefined") return;
 
-  localStorage.setItem(AUTH_TOKEN_KEY, accessToken);
   localStorage.setItem(AUTH_ROLE_KEY, role);
-  setCookie(AUTH_COOKIE_NAME, accessToken, expiresInSeconds);
   setCookie(AUTH_ROLE_COOKIE_NAME, role, expiresInSeconds);
 };
 
-export const clearAuthSession = () => {
+export const clearAuthSession = async () => {
   if (typeof window === "undefined") return;
 
-  localStorage.removeItem(AUTH_TOKEN_KEY);
+  try {
+    await fetch(`${AUTH_API_BASE_URL}/logout`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+      },
+      credentials: "include",
+    });
+  } catch {
+    // Clear local role state even if the backend cookie clear fails.
+  }
+
   localStorage.removeItem(AUTH_ROLE_KEY);
-  clearCookie(AUTH_COOKIE_NAME);
   clearCookie(AUTH_ROLE_COOKIE_NAME);
 };
 
@@ -61,6 +89,7 @@ export const signInWithCredentials = async (identifier: string, password: string
       "Content-Type": "application/x-www-form-urlencoded",
       Accept: "application/json",
     },
+    credentials: "include",
     body,
   });
 
@@ -89,6 +118,7 @@ export const registerAndSignIn = async ({
       "Content-Type": "application/json",
       Accept: "application/json",
     },
+    credentials: "include",
     body: JSON.stringify({ username, email, password }),
   });
 

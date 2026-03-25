@@ -56,8 +56,8 @@ export const Sidebar = () => {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  const handleLogout = () => {
-    clearAuthSession();
+  const handleLogout = async () => {
+    await clearAuthSession();
     router.push("/sign-in");
   };
 

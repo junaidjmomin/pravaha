@@ -4,7 +4,7 @@ from fastapi import Depends, Request
 from fastapi.routing import APIRouter
 from utils.chatbot import ChatBot
 from utils.database import Database
-from utils.auth import SECRET_KEY, ALGORITHM, oauth2_scheme
+from utils.auth import ACCESS_TOKEN_COOKIE_NAME, SECRET_KEY, ALGORITHM, get_current_user
 from jose import jwt, JWTError
 
 from .response import respond
@@ -21,8 +21,13 @@ chatbots = {}
 def get_role_from_request(request: Request) -> str:
     """Extract user role from Bearer token in Authorization header."""
     auth_header = request.headers.get("Authorization", "")
+    token = ""
     if auth_header.startswith("Bearer "):
         token = auth_header[7:]
+    else:
+        token = request.cookies.get(ACCESS_TOKEN_COOKIE_NAME, "")
+
+    if token:
         try:
             payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
             return payload.get("role", "user")
@@ -50,7 +55,7 @@ async def check():
 
 
 @router.post("/response")
-async def response(query: str, request: Request, _: str = Depends(oauth2_scheme), chatbot=Depends(get_chatbot)):
+async def response(query: str, request: Request, _: dict = Depends(get_current_user), chatbot=Depends(get_chatbot)):
     db = Database("pravaha_app")
     await db.update_endpoint("/chat/response")
     role = get_role_from_request(request)
