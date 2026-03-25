@@ -2,7 +2,45 @@ import { cn } from "@/lib/utils";
 import LineChart from "@/components/charts/line-chart";
 import { LuTrendingUp } from "react-icons/lu";
 
+interface ChartSeries {
+  name: string;
+  data: number[];
+}
+
+const weekdayFormatter = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+
+const isChartSeries = (value: unknown): value is ChartSeries =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as ChartSeries).name === "string" &&
+  Array.isArray((value as ChartSeries).data);
+
+const buildFallbackCategories = (series: ChartSeries[]) => {
+  const pointCount = series[0]?.data.length ?? 0;
+
+  if (pointCount === 0) {
+    return [];
+  }
+
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - (pointCount - 1));
+
+  return Array.from({ length: pointCount }, (_, index) => {
+    const date = new Date(startDate);
+    date.setDate(startDate.getDate() + index);
+    return weekdayFormatter.format(date);
+  });
+};
+
 const AveragePositions = ({ className, analytics, ...props }: any) => {
+  const chartSeries = Array.isArray(analytics?.chartSeries)
+    ? analytics.chartSeries.filter(isChartSeries)
+    : [];
+  const chartCategories =
+    Array.isArray(analytics?.chartCategories) && analytics.chartCategories.length > 0
+      ? analytics.chartCategories
+      : buildFallbackCategories(chartSeries);
+
   return (
     <div
       className={cn(className)}
@@ -20,15 +58,15 @@ const AveragePositions = ({ className, analytics, ...props }: any) => {
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "baseline", gap: "10px" }}>
-          <span style={{ fontSize: "2.25rem", fontWeight: 800, color: "#1A1A1A", lineHeight: 1.1 }}>{analytics?.avgCount ?? "—"}</span>
+          <span style={{ fontSize: "2.25rem", fontWeight: 800, color: "#1A1A1A", lineHeight: 1.1 }}>{analytics?.avgCount ?? "--"}</span>
           <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "#9CA3AF" }}>{analytics?.avgPos ?? ""}</span>
         </div>
       </div>
       <div style={{ padding: "12px 8px 12px" }}>
         <LineChart
           colors={["#6366F1"]}
-          chartSeries={[analytics?.chartSeries]}
-          chartCategories={analytics?.chartCategories}
+          chartSeries={chartSeries}
+          chartCategories={chartCategories}
         />
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import DOMPurify from "dompurify";
 import { ControlledBoard, moveCard, Card, KanbanBoard, OnDragEndNotification } from "@caldwell619/react-kanban";
@@ -77,7 +77,7 @@ export default function PDF() {
     setNewPDFs((prev) => [...prev, ...Array.from(e.target.files || [])]);
   };
 
-  const refreshDocuments = async () => {
+  const refreshDocuments = useCallback(async () => {
     try {
       const [allDocsResponse, selectedDocsResponse] = await Promise.all([
         axios.get(`${API_BASE_URL}/admin/get_all_docs`, { headers: authHeaders() }),
@@ -94,7 +94,7 @@ export default function PDF() {
         toast.error("Unable to load document lists.");
       }
     }
-  };
+  }, [router]);
 
   const loadHtmlPreview = async (fileName: string) => {
     if (!fileName) return;
@@ -237,7 +237,7 @@ export default function PDF() {
 
   useEffect(() => {
     refreshDocuments();
-  }, []);
+  }, [refreshDocuments]);
 
   useEffect(() => {
     setBoard(buildBoard(allPdfs, selectedPdfs));

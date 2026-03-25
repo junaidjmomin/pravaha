@@ -2,19 +2,78 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { LuBrain, LuZap, LuFileText, LuPhone, LuMail, LuArrowRight, LuCheck, LuChartBar } from "react-icons/lu";
-import { PravahaLogo, PravahaLogoIcon } from "@/components/PravahaLogo";
+import {
+  LuArrowRight,
+  LuBarChart3,
+  LuBrain,
+  LuFileText,
+  LuMail,
+  LuPhone,
+  LuZap,
+} from "react-icons/lu";
+import { PravahaLogo } from "@/components/PravahaLogo";
 
 const FEATURES = [
-  { icon: <LuBrain size={22} />, title: "Role-Based AI", desc: "Different AI personas for reps, coaches & admins — all powered by Groq Llama3.", color: "#6366F1", bg: "#EEF2FF", image: "/images/feature-coaching.jpg" },
-  { icon: <LuZap size={22} />, title: "Real-Time Coaching", desc: "Live objection detection on calls via VAPI webhooks + WebSocket push to rep's screen.", color: "#FF6B9D", bg: "#FFF0F5", image: "/images/feature-coaching.jpg" },
-  { icon: <LuFileText size={22} />, title: "Smart Proposals", desc: "AI-generated proposals with buyer-facing chat widget and engagement tracking.", color: "#22C55E", bg: "#F0FFF4", image: "/images/feature-proposals.jpg" },
-  { icon: <LuPhone size={22} />, title: "AI Agent Calls", desc: "Automated outbound calls with VAPI + Twilio. Summaries and recordings saved.", color: "#FF6633", bg: "#FFF7F0", image: "/images/feature-ai-calls.jpg" },
-  { icon: <LuMail size={22} />, title: "Mass Mail", desc: "AI-crafted personalized emails sent via SMTP at scale from the dashboard.", color: "#A855F7", bg: "#F9F0FF", image: "/images/feature-proposals.jpg" },
-  { icon: <LuChartBar size={22} />, title: "Sales Analytics", desc: "Pipeline health, conversion trends, deal risks — all in one dashboard.", color: "#FBBF24", bg: "#FFFBEB", image: "/images/hero-dashboard.jpg" },
+  {
+    icon: <LuBrain size={22} />,
+    title: "Role-Based AI",
+    desc: "Different AI personas for reps, coaches, and admins - all powered by Groq Llama3.",
+    color: "#6366F1",
+    bg: "#EEF2FF",
+    image: "/images/feature-coaching.jpg",
+  },
+  {
+    icon: <LuZap size={22} />,
+    title: "Real-Time Coaching",
+    desc: "Live objection detection on calls via VAPI webhooks and WebSocket push to the rep screen.",
+    color: "#FF6B9D",
+    bg: "#FFF0F5",
+    image: "/images/feature-coaching.jpg",
+  },
+  {
+    icon: <LuFileText size={22} />,
+    title: "Smart Proposals",
+    desc: "AI-generated proposals with a buyer-facing chat widget and engagement tracking.",
+    color: "#22C55E",
+    bg: "#F0FFF4",
+    image: "/images/feature-proposals.jpg",
+  },
+  {
+    icon: <LuPhone size={22} />,
+    title: "AI Agent Calls",
+    desc: "Automated outbound calls with VAPI and Twilio. Summaries and recordings are saved automatically.",
+    color: "#FF6633",
+    bg: "#FFF7F0",
+    image: "/images/feature-ai-calls.jpg",
+  },
+  {
+    icon: <LuMail size={22} />,
+    title: "Mass Mail",
+    desc: "AI-crafted personalized emails sent via SMTP at scale from the dashboard.",
+    color: "#A855F7",
+    bg: "#F9F0FF",
+    image: "/images/feature-proposals.jpg",
+  },
+  {
+    icon: <LuBarChart3 size={22} />,
+    title: "Sales Analytics",
+    desc: "Pipeline health, conversion trends, and deal risks in one dashboard.",
+    color: "#FBBF24",
+    bg: "#FFFBEB",
+    image: "/images/hero-dashboard.jpg",
+  },
 ];
 
-const TICKER_ITEMS = ["FASTER LEAD RESPONSE", "LIVE CALL COACHING", "SMART PROPOSALS IN MINUTES", "PERSONALIZED BULK OUTREACH", "ROLE-BASED AI ASSISTANTS", "PIPELINE RISK ALERTS", "BUYER ENGAGEMENT TRACKING", "SINGLE SALES WORKSPACE"];
+const TICKER_ITEMS = [
+  "FASTER LEAD RESPONSE",
+  "LIVE CALL COACHING",
+  "SMART PROPOSALS IN MINUTES",
+  "PERSONALIZED BULK OUTREACH",
+  "ROLE-BASED AI ASSISTANTS",
+  "PIPELINE RISK ALERTS",
+  "BUYER ENGAGEMENT TRACKING",
+  "SINGLE SALES WORKSPACE",
+];
 
 const TRUSTED_COMPANIES = [
   { name: "TechCorp", logo: "/images/company-logo-1.jpg" },
@@ -26,10 +85,29 @@ const TRUSTED_COMPANIES = [
 
 export default function LandingPage() {
   return (
-    <main style={{ backgroundColor: "#FAFAF5", backgroundImage: "linear-gradient(#E5E5DD 1px, transparent 1px), linear-gradient(90deg, #E5E5DD 1px, transparent 1px)", backgroundSize: "24px 24px", minHeight: "100vh", color: "#1A1A1A" }}>
-
-      {/* Navbar */}
-      <nav style={{ borderBottom: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", padding: "0 40px", display: "flex", alignItems: "center", justifyContent: "space-between", height: "64px", position: "sticky", top: 0, zIndex: 100 }}>
+    <main
+      style={{
+        backgroundColor: "#FAFAF5",
+        backgroundImage: "linear-gradient(#E5E5DD 1px, transparent 1px), linear-gradient(90deg, #E5E5DD 1px, transparent 1px)",
+        backgroundSize: "24px 24px",
+        minHeight: "100vh",
+        color: "#1A1A1A",
+      }}
+    >
+      <nav
+        style={{
+          borderBottom: "2px solid #1A1A1A",
+          backgroundColor: "#FFFFFF",
+          padding: "0 40px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          height: "64px",
+          position: "sticky",
+          top: 0,
+          zIndex: 100,
+        }}
+      >
         <Link href="/" style={{ display: "flex", alignItems: "center", textDecoration: "none", cursor: "pointer" }}>
           <PravahaLogo size="sm" showText={true} />
         </Link>
@@ -41,21 +119,21 @@ export default function LandingPage() {
             Sign In
           </Link>
           <Link href="/sign-up" style={{ padding: "8px 18px", backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "10px", fontWeight: 700, fontSize: "0.875rem", textDecoration: "none", boxShadow: "3px 3px 0px #1A1A1A", transition: "all 0.1s" }}>
-            Get Started →
+            Get Started -&gt;
           </Link>
         </div>
       </nav>
 
-      {/* Hero */}
       <section style={{ padding: "80px 40px 60px", maxWidth: "1100px", margin: "0 auto", position: "relative" }}>
-        {/* Decorative shapes */}
         <div style={{ position: "absolute", top: "60px", right: "40px", width: "80px", height: "80px", backgroundColor: "#FF6B9D", border: "2px solid #1A1A1A", borderRadius: "14px", boxShadow: "4px 4px 0px #1A1A1A", transform: "rotate(12deg)", opacity: 0.8 }} />
         <div style={{ position: "absolute", top: "160px", right: "160px", width: "50px", height: "50px", backgroundColor: "#FBBF24", border: "2px solid #1A1A1A", borderRadius: "50%", boxShadow: "3px 3px 0px #1A1A1A", opacity: 0.8 }} />
         <div style={{ position: "absolute", bottom: "20px", left: "10px", width: "60px", height: "60px", backgroundColor: "#C4B5FD", border: "2px solid #1A1A1A", borderRadius: "10px", boxShadow: "4px 4px 0px #1A1A1A", transform: "rotate(-8deg)", opacity: 0.8 }} />
 
         <h1 style={{ fontSize: "clamp(2.5rem, 6vw, 4.5rem)", fontWeight: 800, color: "#1A1A1A", lineHeight: 1.05, letterSpacing: "-0.02em", marginBottom: "20px", maxWidth: "800px" }}>
-          Close More Deals<br />
-          <span style={{ color: "#6366F1" }}>with AI Sales</span><br />
+          Close More Deals
+          <br />
+          <span style={{ color: "#6366F1" }}>with AI Sales</span>
+          <br />
           Automation
         </h1>
 
@@ -76,7 +154,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Trusted By Section */}
       <section style={{ padding: "40px 40px 60px", maxWidth: "1100px", margin: "0 auto" }}>
         <p style={{ textAlign: "center", fontSize: "0.8rem", fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: "28px" }}>
           Trusted by innovative sales teams
@@ -84,32 +161,34 @@ export default function LandingPage() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "48px", flexWrap: "wrap", opacity: 0.8 }}>
           {TRUSTED_COMPANIES.map((company) => (
             <div key={company.name} style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Image 
-                src={company.logo} 
-                alt={`${company.name} logo`} 
-                width={140} 
+              <Image
+                src={company.logo}
+                alt={`${company.name} logo`}
+                width={140}
                 height={60}
                 style={{ height: "56px", width: "auto", objectFit: "contain", filter: "grayscale(100%)", transition: "filter 0.2s ease" }}
-                onMouseEnter={(e) => { (e.currentTarget as HTMLImageElement).style.filter = "grayscale(0%)"; }}
-                onMouseLeave={(e) => { (e.currentTarget as HTMLImageElement).style.filter = "grayscale(100%)"; }}
+                onMouseEnter={(event) => {
+                  (event.currentTarget as HTMLImageElement).style.filter = "grayscale(0%)";
+                }}
+                onMouseLeave={(event) => {
+                  (event.currentTarget as HTMLImageElement).style.filter = "grayscale(100%)";
+                }}
               />
             </div>
           ))}
         </div>
       </section>
 
-      {/* Ticker */}
       <div style={{ backgroundColor: "#6366F1", borderTop: "2px solid #1A1A1A", borderBottom: "2px solid #1A1A1A", padding: "12px 0", overflow: "hidden", whiteSpace: "nowrap" }}>
         <div style={{ display: "inline-flex", gap: "48px", animation: "ticker 20s linear infinite" }}>
-          {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
-            <span key={i} style={{ fontSize: "0.875rem", fontWeight: 700, color: "#FFFFFF", letterSpacing: "0.05em" }}>
-              ◆ {item}
+          {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, index) => (
+            <span key={index} style={{ fontSize: "0.875rem", fontWeight: 700, color: "#FFFFFF", letterSpacing: "0.05em" }}>
+              + {item}
             </span>
           ))}
         </div>
       </div>
 
-      {/* Features */}
       <section style={{ padding: "80px 40px", maxWidth: "1100px", margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "48px" }}>
           <h2 style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 800, color: "#1A1A1A", margin: 0 }}>Everything Your Team Needs</h2>
@@ -117,35 +196,40 @@ export default function LandingPage() {
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "24px" }}>
-          {FEATURES.map((feat) => (
+          {FEATURES.map((feature) => (
             <div
-              key={feat.title}
+              key={feature.title}
               style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "18px", boxShadow: "6px 6px 0px #1A1A1A", overflow: "hidden", transition: "all 0.15s ease-out", cursor: "default" }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(-3px,-3px)"; (e.currentTarget as HTMLElement).style.boxShadow = "9px 9px 0px #1A1A1A"; }}
-              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "6px 6px 0px #1A1A1A"; }}
+              onMouseEnter={(event) => {
+                (event.currentTarget as HTMLElement).style.transform = "translate(-3px,-3px)";
+                (event.currentTarget as HTMLElement).style.boxShadow = "9px 9px 0px #1A1A1A";
+              }}
+              onMouseLeave={(event) => {
+                (event.currentTarget as HTMLElement).style.transform = "translate(0,0)";
+                (event.currentTarget as HTMLElement).style.boxShadow = "6px 6px 0px #1A1A1A";
+              }}
             >
               <div style={{ position: "relative", height: "160px", overflow: "hidden", borderBottom: "2px solid #1A1A1A" }}>
-                <Image 
-                  src={feat.image} 
-                  alt={feat.title}
+                <Image
+                  src={feature.image}
+                  alt={feature.title}
                   fill
                   sizes="(max-width: 768px) 100vw, 340px"
                   style={{ objectFit: "cover" }}
                 />
-                <div style={{ position: "absolute", top: "12px", left: "12px", width: "44px", height: "44px", backgroundColor: feat.bg, border: "2px solid #1A1A1A", borderRadius: "12px", boxShadow: "3px 3px 0px rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", color: feat.color }}>
-                  {feat.icon}
+                <div style={{ position: "absolute", top: "12px", left: "12px", width: "44px", height: "44px", backgroundColor: feature.bg, border: "2px solid #1A1A1A", borderRadius: "12px", boxShadow: "3px 3px 0px rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", color: feature.color }}>
+                  {feature.icon}
                 </div>
               </div>
               <div style={{ padding: "20px" }}>
-                <h3 style={{ fontWeight: 800, fontSize: "1.15rem", color: "#1A1A1A", marginBottom: "8px" }}>{feat.title}</h3>
-                <p style={{ fontSize: "0.875rem", color: "#6B7280", lineHeight: 1.65 }}>{feat.desc}</p>
+                <h3 style={{ fontWeight: 800, fontSize: "1.15rem", color: "#1A1A1A", marginBottom: "8px" }}>{feature.title}</h3>
+                <p style={{ fontSize: "0.875rem", color: "#6B7280", lineHeight: 1.65 }}>{feature.desc}</p>
               </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* CTA */}
       <section style={{ padding: "60px 40px", maxWidth: "1100px", margin: "0 auto" }}>
         <div style={{ backgroundColor: "#6366F1", border: "3px solid #1A1A1A", borderRadius: "20px", boxShadow: "8px 8px 0px #1A1A1A", padding: "60px 48px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "32px", position: "relative", overflow: "hidden" }}>
           <div style={{ position: "absolute", top: "-20px", right: "60px", width: "80px", height: "80px", backgroundColor: "#FBBF24", border: "2px solid #1A1A1A", borderRadius: "14px", transform: "rotate(15deg)", opacity: 0.6 }} />
@@ -160,7 +244,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Footer */}
       <footer style={{ borderTop: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", padding: "32px 40px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "16px" }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
           <PravahaLogo size="xs" showText={true} />
@@ -174,7 +257,10 @@ export default function LandingPage() {
       </footer>
 
       <style>{`
-        @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        @keyframes ticker {
+          from { transform: translateX(0); }
+          to { transform: translateX(-50%); }
+        }
       `}</style>
     </main>
   );
