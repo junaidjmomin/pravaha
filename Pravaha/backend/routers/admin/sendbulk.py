@@ -3,6 +3,7 @@ from typing import List
 
 from utils.bulkEmailSend import BulkEmailSender
 from utils.database import Database
+from utils.hubspot import sync_bulk_email_to_crm
 
 
 DEFAULT_EMAIL_TEMPLATE = """Hi {name},
@@ -49,6 +50,10 @@ def send_mails(subject: str, body: str | None, mail_list: List[str], sent_by: st
             results=results,
             sent_by=sent_by,
         )
+        try:
+            sync_bulk_email_to_crm(sent_by, subject, template, mail_list, results)
+        except Exception:
+            pass
     except Exception:
         pass  # Don't fail the send if logging fails
 

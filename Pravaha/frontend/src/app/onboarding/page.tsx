@@ -11,13 +11,16 @@ import { LuCheck, LuCircleDot, LuCopy, LuFileUp, LuSparkles } from "react-icons/
 type OnboardingState = {
   completed_steps?: string[];
   current_step?: string | null;
+  completed_at?: string | null;
   company_name?: string;
   company_description?: string;
   industry?: string;
   website?: string;
+  target_personas?: string[];
   uploaded_docs?: string[];
   test_question?: string;
   proposal_id?: string;
+  invite_team_emails?: string[] | string;
 };
 
 type StepId = "company_info" | "docs_uploaded" | "ai_trained" | "test_chat" | "share_proposal";
@@ -54,6 +57,27 @@ const STEPS: Array<{
   },
 ];
 
+const PERSONA_OPTIONS = ["Founders", "Sales leaders", "Sales reps", "RevOps", "Ops / Enablement"];
+
+function toCommaList(value: string[] | string | undefined | null) {
+  if (Array.isArray(value)) {
+    return value.filter(Boolean).join(", ");
+  }
+
+  if (typeof value === "string") {
+    return value;
+  }
+
+  return "";
+}
+
+function parseCommaList(value: string) {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 function makeSessionId() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
@@ -74,16 +98,21 @@ export default function OnboardingPage() {
   const [companyDescription, setCompanyDescription] = useState("");
   const [industry, setIndustry] = useState("");
   const [website, setWebsite] = useState("");
+  const [targetPersonas, setTargetPersonas] = useState<string[]>([]);
   const [selectedDocs, setSelectedDocs] = useState<string[]>([]);
   const [testQuestion, setTestQuestion] = useState("What does my company do?");
   const [chatHistory, setChatHistory] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [proposalId, setProposalId] = useState<string | null>(null);
   const [shareLink, setShareLink] = useState("");
+  const [inviteTeamEmails, setInviteTeamEmails] = useState("");
   const [localSessionId] = useState(() => makeSessionId());
 
   const completed = state.completed_steps || [];
   const stepIndex = Math.max(0, STEPS.findIndex((item) => item.id === activeStep));
   const progress = ((stepIndex + 1) / STEPS.length) * 100;
+  const completedCount = completed.length;
+  const isReturningUser = completedCount > 0 || Boolean(state.completed_at);
+  const canSkip = isReturningUser && activeStep !== "share_proposal";
 
   const suggestions = useMemo(
     () => [
@@ -105,9 +134,11 @@ export default function OnboardingPage() {
         setCompanyDescription(next.company_description || "");
         setIndustry(next.industry || "");
         setWebsite(next.website || "");
+        setTargetPersonas(next.target_personas || []);
         setSelectedDocs(next.uploaded_docs || []);
         setTestQuestion(next.test_question || "What does my company do?");
         setProposalId(next.proposal_id || null);
+        setInviteTeamEmails(toCommaList(next.invite_team_emails));
         if (next.current_step) {
           setActiveStep(next.current_step as StepId);
         }
@@ -242,7 +273,10 @@ export default function OnboardingPage() {
         setProposalId(nextProposalId);
         const nextLink = `${window.location.origin}/proposal/${nextProposalId}`;
         setShareLink(nextLink);
-        await persistStep("share_proposal", { proposal_id: nextProposalId });
+        await persistStep("share_proposal", {
+          proposal_id: nextProposalId,
+          invite_team_emails: parseCommaList(inviteTeamEmails),
+        });
         toast.success("Proposal link ready");
       } else {
         toast.error("No proposal id returned");
@@ -258,6 +292,16 @@ export default function OnboardingPage() {
     if (!shareLink) return;
     await navigator.clipboard.writeText(shareLink);
     toast.success("Link copied");
+  };
+
+  const togglePersona = (persona: string) => {
+    setTargetPersonas((current) =>
+      current.includes(persona) ? current.filter((item) => item !== persona) : [...current, persona]
+    );
+  };
+
+  const skipSetup = () => {
+    router.push("/dashboard");
   };
 
   if (loading) {
@@ -284,6 +328,18 @@ export default function OnboardingPage() {
               <p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-slate-700">
                 Fill the company profile, stage your docs, train the assistant, test a live answer, and publish the first proposal link.
               </p>
+              {canSkip && (
+                <div className="mt-4 inline-flex flex-wrap items-center gap-3 rounded-[20px] border-2 border-black bg-[#DCFCE7] px-4 py-3 shadow-[6px_6px_0_#000]">
+                  <div className="text-sm font-black">Returning setup detected.</div>
+                  <button
+                    type="button"
+                    onClick={skipSetup}
+                    className="rounded-2xl border-2 border-black bg-black px-4 py-2 text-xs font-black text-white shadow-[3px_3px_0_#000]"
+                  >
+                    Skip setup
+                  </button>
+                </div>
+              )}
             </div>
             <div className="w-full max-w-md rounded-[24px] border-2 border-black bg-[#F5F3FF] p-4 shadow-[6px_6px_0_#000]">
               <div className="flex items-center justify-between text-xs font-black uppercase tracking-[0.22em] text-slate-500">
@@ -293,8 +349,13 @@ export default function OnboardingPage() {
               <div className="mt-3 h-4 rounded-full border-2 border-black bg-white p-1">
                 <div className="h-full rounded-full bg-black" style={{ width: `${progress}%` }} />
               </div>
-              <div className="mt-3 text-sm font-semibold text-slate-700">
-                Current step: {STEPS[stepIndex]?.title || "Company Info"}
+              <div className="mt-3 space-y-1 text-sm font-semibold text-slate-700">
+                <div>
+                  Step {stepIndex + 1} of {STEPS.length}: {STEPS[stepIndex]?.title || "Company Info"}
+                </div>
+                <div>
+                  {completedCount} of {STEPS.length} steps completed
+                </div>
               </div>
             </div>
           </div>
@@ -316,16 +377,16 @@ export default function OnboardingPage() {
                     }`}
                   >
                     <div className="flex items-start gap-3">
-                      <div className={`mt-0.5 rounded-full border-2 border-black p-1 ${isDone ? "bg-[#DCFCE7]" : "bg-[#FFF7ED]"}`}>
-                        {isDone ? <LuCheck size={14} /> : <LuCircleDot size={14} />}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">
-                          Step {index + 1}
+                        <div className={`mt-0.5 rounded-full border-2 border-black p-1 ${isDone ? "bg-[#DCFCE7]" : "bg-[#FFF7ED]"}`}>
+                          {isDone ? <LuCheck size={14} /> : <LuCircleDot size={14} />}
                         </div>
-                        <div className="mt-1 text-sm font-black">{item.title}</div>
-                        <div className="mt-1 text-xs font-medium leading-5 text-slate-600">{item.description}</div>
-                      </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">
+                            Step {index + 1} of {STEPS.length}
+                          </div>
+                          <div className="mt-1 text-sm font-black">{item.title}</div>
+                          <div className="mt-1 text-xs font-medium leading-5 text-slate-600">{item.description}</div>
+                        </div>
                     </div>
                   </button>
                 );
@@ -366,6 +427,29 @@ export default function OnboardingPage() {
                       placeholder="Describe what your company does and who buys from you."
                     />
                   </label>
+                  <div className="space-y-2 md:col-span-2">
+                    <span className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Target personas</span>
+                    <div className="flex flex-wrap gap-2">
+                      {PERSONA_OPTIONS.map((persona) => {
+                        const active = targetPersonas.includes(persona);
+                        return (
+                          <button
+                            key={persona}
+                            type="button"
+                            onClick={() => togglePersona(persona)}
+                            className={`rounded-full border-2 border-black px-4 py-2 text-xs font-black shadow-[3px_3px_0_#000] ${
+                              active ? "bg-[#A855F7] text-white" : "bg-[#FFFDF7] text-slate-800"
+                            }`}
+                          >
+                            {persona}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs font-medium text-slate-600">
+                      Select the personas this setup should speak to. You can change these later.
+                    </p>
+                  </div>
                   <label className="space-y-2">
                     <span className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Website</span>
                     <input
@@ -381,12 +465,13 @@ export default function OnboardingPage() {
                     type="button"
                     onClick={() =>
                       persistStep("company_info", {
-                        company_name: companyName,
-                        company_description: companyDescription,
-                        industry,
-                        website,
-                      })
-                    }
+                      company_name: companyName,
+                      company_description: companyDescription,
+                      industry,
+                      website,
+                      target_personas: targetPersonas,
+                    })
+                  }
                     disabled={saving}
                     className="rounded-2xl border-2 border-black bg-black px-5 py-3 text-sm font-black text-white shadow-[4px_4px_0_#000] disabled:opacity-70"
                   >
@@ -579,6 +664,20 @@ export default function OnboardingPage() {
                 <p className="mt-1 text-sm font-medium text-slate-600">
                   Generate the first shareable proposal link and open the buyer-facing experience.
                 </p>
+
+                <label className="mt-6 block space-y-2">
+                  <span className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Invite team</span>
+                  <textarea
+                    value={inviteTeamEmails}
+                    onChange={(event) => setInviteTeamEmails(event.target.value)}
+                    rows={3}
+                    className="w-full rounded-2xl border-2 border-black bg-[#FFFDF7] px-4 py-3 text-sm font-medium shadow-[4px_4px_0_#000] outline-none"
+                    placeholder="anna@company.com, sam@company.com"
+                  />
+                  <p className="text-xs font-medium text-slate-600">
+                    Optional. Add comma-separated email addresses so the team can be invited after the proposal is shared.
+                  </p>
+                </label>
 
                 <div className="mt-6 flex flex-wrap gap-3">
                   <button

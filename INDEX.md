@@ -1,6 +1,6 @@
 # Pravaha — AI-Powered Sales Automation Platform | Complete Codebase Index
 
-> Last updated: 2026-03-23
+> Last updated: 2026-03-26
 
 ---
 
@@ -32,6 +32,8 @@ Pravaha is an AI-powered sales automation platform that helps teams:
 - Send bulk email campaigns
 - Sync leads and deals with HubSpot CRM
 - Track analytics, sales metrics, and intelligence insights
+
+Current implementation status is tracked in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). That plan now includes a live done/partial/not-done snapshot, and several areas remain partially implemented rather than complete.
 
 **Core Functionality**:
 - Multi-turn conversational AI with persistent conversation memory

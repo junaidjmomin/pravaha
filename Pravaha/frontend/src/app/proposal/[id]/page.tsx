@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import DOMPurify from "dompurify";
 import { useParams } from "next/navigation";
@@ -40,7 +40,7 @@ export default function ProposalPage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
 
-  const loadProposal = async () => {
+  const loadProposal = useCallback(async () => {
     if (!proposalId) return;
     setLoading(true);
     try {
@@ -53,24 +53,24 @@ export default function ProposalPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [proposalId]);
 
-  const recordView = async () => {
+  const recordView = useCallback(async () => {
     if (!proposalId) return;
     try {
       await axios.post(`${API_BASE_URL}/proposal/${proposalId}/view`);
     } catch {
       // Views are best-effort for the demo.
     }
-  };
+  }, [proposalId]);
 
   useEffect(() => {
     if (!proposalId) {
       setLoading(false);
       return;
     }
-    loadProposal();
-    recordView();
+    void loadProposal();
+    void recordView();
 
     const savedLead = localStorage.getItem(leadKey(proposalId));
     const savedSession = localStorage.getItem(sessionKey(proposalId));
@@ -95,7 +95,7 @@ export default function ProposalPage() {
       localStorage.setItem(sessionKey(proposalId), nextSession);
       setSessionId(nextSession);
     }
-  }, [proposalId]);
+  }, [loadProposal, proposalId, recordView]);
 
   const saveLead = () => {
     const trimmedName = buyerName.trim();

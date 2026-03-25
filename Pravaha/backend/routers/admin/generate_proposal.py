@@ -11,6 +11,7 @@ set_llm_cache(InMemoryCache())
 from langchain.chains import LLMChain
 from utils.markdown_to_html import markdown_to_html_file
 from utils.database import Database
+from utils.hubspot import sync_proposal_generation_to_crm
 
 dotenv.load_dotenv()
 from langchain.chains.summarize import load_summarize_chain
@@ -59,6 +60,12 @@ def generate_proposal(created_by: str = "admin", documents_used: list = None):
         created_by=created_by,
         documents_used=docs_list,
     )
+
+    # Best-effort HubSpot trace for generated proposals.
+    try:
+        sync_proposal_generation_to_crm(created_by, proposal_id, created_by, docs_list)
+    except Exception:
+        pass
 
     # Save the proposal as an HTML file
     with open("all_documents/proposal.html", "w", encoding="utf-8") as file:

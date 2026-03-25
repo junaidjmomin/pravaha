@@ -3,6 +3,22 @@
 **Duration**: 6–7 weeks
 **Stack**: FastAPI + Next.js + MongoDB + Pinecone + VAPI + Twilio
 
+## Current Status Snapshot (2026-03-26)
+
+This document is still the source backlog, but it is not fully complete. The current codebase is partially implemented across most phases:
+
+| Area | Status | Notes |
+|---|---|---|
+| Phase 0 â€” Fix Existing Stubs | Partial | Core email, voice, sidebar, PDF sanitization, and backend config work landed, but a few UX and contract items remain. |
+| Phase 1 â€” Role-Based AI Personas | Partial | Role-aware chat exists, but the dedicated team/admin surface split is not fully finished. |
+| Phase 2 â€” Buyer-Facing Proposal Chat | Partial | Public proposal viewing and buyer chat are implemented; engagement and CRM sync are present but still evolving. |
+| Phase 3 â€” Calls + Coaching | Partial | Call initiation, summary persistence, and coaching work; some live transcript and UI polish items remain open. |
+| Phase 4 â€” HubSpot CRM | Partial | OAuth, sync endpoints, and auto-sync triggers are wired; background workflow automation is still incomplete. |
+| Phase 5 â€” Intelligence + Agentic Ops | Partial | Daily brief and next-best-action exist; full agent-sidecar behavior and impact tracking are still missing. |
+| Phase 6 â€” Onboarding | Partial | The wizard and persistence exist; some step UX and routing polish still need work. |
+| Phase 7 â€” Pricing + Mobile + Search | Partial | Pricing, nav, and responsive improvements exist; comparison-table and hardening items remain. |
+| Security / Infra | Partial | Secure-cookie auth and Mongo-backed persistence improved the base, but there is still compatibility and environment hardening debt. |
+
 ---
 
 ## USP Summary (What We're Building)
@@ -1038,6 +1054,6 @@ redis>=5.0.0                   # Optional broker/cache for jobs and locks
 
 ---
 
-*Last Updated: March 17, 2026*
+*Last Updated: March 26, 2026*
 *Based on: Prototype analysis + Competitive research across 10 tools*
 *Target: Mid-market SaaS sales teams (50–200 reps)*

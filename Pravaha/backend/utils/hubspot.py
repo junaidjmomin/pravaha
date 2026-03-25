@@ -3,9 +3,11 @@ HubSpot CRM sync engine for Pravaha.
 Handles contact/deal creation and activity logging.
 """
 import os
+import re
 import requests
 from datetime import datetime
 from typing import Any, Dict, List, Optional
+
 from utils.database import Database
 
 HUBSPOT_API_BASE = "https://api.hubapi.com"
@@ -16,6 +18,47 @@ def _headers(access_token: str) -> dict:
         "Authorization": f"Bearer {access_token}",
         "Content-Type": "application/json",
     }
+
+
+def _resolve_hubspot_integration(user_id: Optional[str] = None) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """
+    Resolve a HubSpot integration by explicit user id first, then fall back
+    to the most recently connected integration so best-effort automations can
+    continue to work when a caller cannot supply a user id.
+    """
+    db = Database("pravaha_app")
+    integrations = db.db["integrations"]
+
+    if user_id:
+        tokens = integrations.find_one({"user_id": user_id, "provider": "hubspot"}, {"_id": 0})
+        if tokens:
+            return tokens, user_id
+
+    cursor = integrations.find({"provider": "hubspot"}, {"_id": 0}).sort(
+        [("connected_at", -1), ("created_at", -1), ("updated_at", -1)]
+    )
+    tokens = next(cursor, None)
+    if tokens:
+        return tokens, tokens.get("user_id")
+    return None, user_id
+
+
+def _split_name(value: str) -> tuple[str, str]:
+    cleaned = (value or "").strip()
+    if "@" in cleaned:
+        cleaned = cleaned.split("@", 1)[0]
+    parts = [part for part in re.split(r"[\s._-]+", cleaned) if part]
+    if not parts:
+        return "Pravaha", ""
+    first = parts[0].title()
+    last = " ".join(part.title() for part in parts[1:])
+    return first, last
+
+
+def _synthetic_email(prefix: str, seed: str) -> str:
+    token = re.sub(r"[^a-z0-9]+", "-", (seed or "unknown").lower()).strip("-")
+    token = token[:48] or "unknown"
+    return f"{prefix}-{token}@pravaha.ai"
 
 
 # ─── OAuth helpers ──────────────────────────────────────────────────────────
@@ -184,6 +227,36 @@ def log_activity(access_token: str, contact_id: str, subject: str, body: str, ac
     return note
 
 
+def _log_to_resolved_integration(
+    user_id: Optional[str],
+    entity_id: str,
+    sync_event: str,
+    log_body: Dict[str, Any],
+    handler,
+    skip_on_missing: bool = True,
+) -> Dict[str, Any]:
+    db = Database("pravaha_app")
+    tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
+    if not tokens:
+        if skip_on_missing:
+            return {"status": "skipped", "reason": "No HubSpot integration"}
+        raise RuntimeError("No HubSpot integration")
+
+    access_token = tokens.get("access_token", "")
+    if not access_token:
+        if skip_on_missing:
+            return {"status": "skipped", "reason": "No HubSpot access token"}
+        raise RuntimeError("No HubSpot access token")
+
+    try:
+        result = handler(access_token, resolved_user_id or user_id, db)
+        db.log_sync_event(sync_event, "hubspot", entity_id, "success", log_body)
+        return result
+    except Exception as e:
+        db.log_sync_event(sync_event, "hubspot", entity_id, "error", log_body, str(e))
+        return {"status": "error", "detail": str(e)}
+
+
 def build_crm_note_body(
     call_summary: Dict[str, Any],
     objection_summary: Optional[Dict[str, Any]] = None,
@@ -277,7 +350,7 @@ def sync_buyer_to_crm(user_id: str, proposal_id: str, buyer_name: str, buyer_ema
     Creates/updates a HubSpot contact and logs a deal + activity.
     """
     db = Database("pravaha_app")
-    tokens = db.get_crm_tokens(user_id, "hubspot")
+    tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
     if not tokens:
         return {"status": "skipped", "reason": "No HubSpot integration"}
 
@@ -305,21 +378,201 @@ def sync_buyer_to_crm(user_id: str, proposal_id: str, buyer_name: str, buyer_ema
             ),
         )
 
-        db.log_sync_event("buyer_synced", "hubspot", buyer_email, "success")
+        db.log_sync_event(
+            "buyer_synced",
+            "hubspot",
+            buyer_email,
+            "success",
+            {
+                "proposal_id": proposal_id,
+                "buyer_name": buyer_name,
+                "buyer_email": buyer_email,
+                "questions_asked": questions_asked,
+                "resolved_user_id": resolved_user_id or user_id,
+            },
+        )
         return {"status": "synced", "contact_id": contact_id, "deal_id": deal["id"]}
 
     except Exception as e:
-        db.log_sync_event("buyer_synced", "hubspot", buyer_email, "error", str(e))
+        db.log_sync_event(
+            "buyer_synced",
+            "hubspot",
+            buyer_email,
+            "error",
+            {
+                "proposal_id": proposal_id,
+                "buyer_name": buyer_name,
+                "buyer_email": buyer_email,
+                "questions_asked": questions_asked,
+            },
+            str(e),
+        )
         return {"status": "error", "detail": str(e)}
 
 
-def sync_call_to_crm(user_id: str, phone: str, call_summary: str, contact_name: str = ""):
+def sync_proposal_generation_to_crm(
+    user_id: str,
+    proposal_id: str,
+    created_by: str,
+    documents_used: Optional[List[str]] = None,
+):
+    """
+    Called when a proposal is generated.
+    Creates/updates a contact for the proposal owner and logs a CRM activity
+    so the connected HubSpot workspace can see the generation event.
+    """
+    db = Database("pravaha_app")
+    tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
+    if not tokens:
+        return {"status": "skipped", "reason": "No HubSpot integration"}
+
+    access_token = tokens.get("access_token", "")
+    try:
+        first, last = _split_name(created_by)
+        contact_email = created_by if "@" in (created_by or "") else _synthetic_email("proposal", proposal_id)
+        contact = upsert_contact(access_token, contact_email, first, last)
+        contact_id = contact["id"]
+        deal = create_deal(
+            access_token,
+            deal_name=f"Proposal {proposal_id[:8]} - Generated",
+            contact_id=contact_id,
+        )
+
+        document_list = documents_used or []
+        log_activity(
+            access_token,
+            contact_id=contact_id,
+            subject=f"Pravaha Proposal Generated - {proposal_id[:8]}",
+            body=(
+                f"Proposal `{proposal_id}` was generated by **{created_by}**.\n\n"
+                f"Documents used: {', '.join(document_list) if document_list else 'None recorded.'}"
+            ),
+        )
+
+        db.proposals_col.update_one(
+            {"proposal_id": proposal_id},
+            {
+                "$set": {
+                    "hubspot_contact_id": contact_id,
+                    "hubspot_deal_id": deal["id"],
+                    "hubspot_synced_at": datetime.utcnow(),
+                    "hubspot_synced_by": resolved_user_id or user_id,
+                    "hubspot_sync_status": "synced",
+                }
+            },
+        )
+        db.log_sync_event(
+            "proposal_generated",
+            "hubspot",
+            proposal_id,
+            "success",
+            {
+                "created_by": created_by,
+                "documents_used": document_list,
+                "contact_id": contact_id,
+                "deal_id": deal["id"],
+                "resolved_user_id": resolved_user_id or user_id,
+            },
+        )
+        return {"status": "synced", "contact_id": contact_id, "deal_id": deal["id"]}
+    except Exception as e:
+        db.log_sync_event(
+            "proposal_generated",
+            "hubspot",
+            proposal_id,
+            "error",
+            {
+                "created_by": created_by,
+                "documents_used": documents_used or [],
+            },
+            str(e),
+        )
+        return {"status": "error", "detail": str(e)}
+
+
+def sync_bulk_email_to_crm(
+    user_id: Optional[str],
+    subject: str,
+    body: str,
+    recipients: List[str],
+    results: Optional[List[Dict[str, Any]]] = None,
+):
+    """
+    Best-effort HubSpot logging for bulk email sends.
+    Logs each successful recipient as a contact note when a HubSpot
+    integration is available.
+    """
+    db = Database("pravaha_app")
+    tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
+    if not tokens:
+        return {"status": "skipped", "reason": "No HubSpot integration"}
+
+    access_token = tokens.get("access_token", "")
+    successful_results = results or []
+    sent_recipients = [
+        entry.get("recipient")
+        for entry in successful_results
+        if entry.get("status") == "sent" and entry.get("recipient")
+    ]
+    if not sent_recipients:
+        sent_recipients = [recipient for recipient in recipients if recipient]
+
+    try:
+        logged = 0
+        for recipient in sent_recipients:
+            first, last = _split_name(recipient)
+            contact = upsert_contact(access_token, recipient, first, last)
+            log_activity(
+                access_token,
+                contact_id=contact["id"],
+                subject=f"Pravaha Bulk Email - {subject}",
+                body=(
+                    f"Bulk email campaign sent to **{recipient}**.\n\n"
+                    f"Subject: {subject}\n\n"
+                    f"{body[:1200]}"
+                ),
+            )
+            logged += 1
+
+        db.log_sync_event(
+            "bulk_email_logged",
+            "hubspot",
+            subject,
+            "success",
+            {
+                "recipients_logged": logged,
+                "recipient_count": len(recipients),
+                "resolved_user_id": resolved_user_id or user_id,
+            },
+        )
+        return {"status": "synced", "logged": logged}
+    except Exception as e:
+        db.log_sync_event(
+            "bulk_email_logged",
+            "hubspot",
+            subject,
+            "error",
+            {
+                "recipient_count": len(recipients),
+                "resolved_user_id": resolved_user_id or user_id,
+            },
+            str(e),
+        )
+        return {"status": "error", "detail": str(e)}
+
+
+def sync_call_to_crm(user_id: Optional[str], phone: str, call_summary: str, contact_name: str = "", call_id: str = ""):
     """
     Called after a call completes.
     Creates/updates a HubSpot contact and logs the call summary as a note.
     """
     db = Database("pravaha_app")
-    tokens = db.get_crm_tokens(user_id, "hubspot")
+    if call_id:
+        existing_call = db.calls_col.find_one({"call_id": call_id}, {"_id": 0, "hubspot_sync_status": 1})
+        if existing_call and existing_call.get("hubspot_sync_status") == "synced":
+            return {"status": "skipped", "reason": "Already synced", "call_id": call_id}
+
+    tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
     if not tokens:
         return {"status": "skipped", "reason": "No HubSpot integration"}
 
@@ -337,9 +590,42 @@ def sync_call_to_crm(user_id: str, phone: str, call_summary: str, contact_name: 
             body=call_summary or "No summary available.",
         )
 
-        db.log_sync_event("call_synced", "hubspot", phone, "success")
+        if call_id:
+            db.calls_col.update_one(
+                {"call_id": call_id},
+                {
+                    "$set": {
+                        "hubspot_contact_id": contact_id,
+                        "hubspot_synced_at": datetime.utcnow(),
+                        "hubspot_synced_by": resolved_user_id or user_id,
+                        "hubspot_sync_status": "synced",
+                    }
+                },
+            )
+
+        db.log_sync_event(
+            "call_synced",
+            "hubspot",
+            phone,
+            "success",
+            {
+                "call_id": call_id,
+                "contact_id": contact_id,
+                "resolved_user_id": resolved_user_id or user_id,
+            },
+        )
         return {"status": "synced", "contact_id": contact_id}
 
     except Exception as e:
-        db.log_sync_event("call_synced", "hubspot", phone, "error", str(e))
+        db.log_sync_event(
+            "call_synced",
+            "hubspot",
+            phone,
+            "error",
+            {
+                "call_id": call_id,
+                "resolved_user_id": resolved_user_id or user_id,
+            },
+            str(e),
+        )
         return {"status": "error", "detail": str(e)}
