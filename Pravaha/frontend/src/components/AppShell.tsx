@@ -14,6 +14,7 @@ const QUICK_NAV = [
   { label: "Mass Mail", href: "/dashboard/email", keywords: "email campaigns outreach bulk" },
   { label: "Proposals", href: "/dashboard/proposals", keywords: "proposal buyer engagement revisions" },
   { label: "Sales Coach", href: "/salesteam_chatbot", keywords: "sales rep objections coach" },
+  { label: "Coaching Hub", href: "/dashboard/coaching", keywords: "coaching tips history leaderboard playbook analytics" },
   { label: "Settings", href: "/dashboard/settings", keywords: "hubspot crm automations integration" },
   { label: "Onboarding", href: "/onboarding", keywords: "setup wizard company docs" },
   { label: "Pricing", href: "/pricing", keywords: "plans subscription enterprise growth starter" },

@@ -1021,6 +1021,135 @@ class Database:
             "created_at": self._now(),
         })
 
+    # --- Coaching Tips ---
+
+    def save_coaching_tip(self, tip: dict) -> None:
+        self.db["coaching_tips"].insert_one(tip)
+
+    def get_coaching_tips_for_call(self, call_id: str) -> list:
+        return list(self.db["coaching_tips"].find(
+            {"call_id": call_id}, {"_id": 0}
+        ).sort("timestamp", 1))
+
+    def get_coaching_history(self, limit: int = 50, rep_id: str = None) -> list:
+        match = {}
+        if rep_id:
+            match["rep_id"] = rep_id
+        pipeline = [
+            {"$match": match},
+            {"$sort": {"timestamp": -1}},
+            {"$limit": limit},
+            {"$lookup": {
+                "from": "calls",
+                "localField": "call_id",
+                "foreignField": "call_id",
+                "as": "call_info",
+            }},
+            {"$unwind": {"path": "$call_info", "preserveNullAndEmpty": True}},
+            {"$project": {"_id": 0, "call_info._id": 0}},
+        ]
+        return list(self.db["coaching_tips"].aggregate(pipeline))
+
+    def update_coaching_tip_feedback(self, tip_id: str, feedback: str, rep_id: str) -> bool:
+        result = self.db["coaching_tips"].update_one(
+            {"tip_id": tip_id},
+            {"$set": {
+                "feedback": feedback,
+                "feedback_by": rep_id,
+                "feedback_at": self._now(),
+            }},
+        )
+        return result.modified_count > 0
+
+    def get_coaching_stats(self, days: int = 30) -> dict:
+        cutoff = self._now() - timedelta(days=days)
+        tips_col = self.db["coaching_tips"]
+
+        total = tips_col.count_documents({"timestamp": {"$gte": cutoff}})
+        with_feedback = tips_col.count_documents({"timestamp": {"$gte": cutoff}, "feedback": {"$ne": None}})
+        helpful = tips_col.count_documents({"timestamp": {"$gte": cutoff}, "feedback": "helpful"})
+
+        type_pipeline = [
+            {"$match": {"timestamp": {"$gte": cutoff}}},
+            {"$group": {"_id": "$type", "count": {"$sum": 1}}},
+            {"$sort": {"count": -1}},
+        ]
+        tips_by_type = {doc["_id"]: doc["count"] for doc in tips_col.aggregate(type_pipeline)}
+
+        objection_pipeline = [
+            {"$match": {"timestamp": {"$gte": cutoff}, "type": "objection"}},
+            {"$group": {"_id": "$subtype", "count": {"$sum": 1}}},
+            {"$sort": {"count": -1}},
+            {"$limit": 5},
+        ]
+        top_objections = [
+            {"subtype": doc["_id"], "count": doc["count"]}
+            for doc in tips_col.aggregate(objection_pipeline)
+        ]
+
+        unique_calls = len(tips_col.distinct("call_id", {"timestamp": {"$gte": cutoff}}))
+
+        return {
+            "total_tips": total,
+            "tips_by_type": tips_by_type,
+            "unique_calls_coached": unique_calls,
+            "avg_tips_per_call": round(total / unique_calls, 1) if unique_calls > 0 else 0,
+            "feedback_count": with_feedback,
+            "helpful_count": helpful,
+            "adoption_rate": round(helpful / with_feedback * 100, 1) if with_feedback > 0 else 0,
+            "top_objections": top_objections,
+            "period_days": days,
+        }
+
+    def get_coaching_leaderboard(self, days: int = 30) -> list:
+        cutoff = self._now() - timedelta(days=days)
+        pipeline = [
+            {"$match": {"timestamp": {"$gte": cutoff}}},
+            {"$group": {
+                "_id": "$rep_id",
+                "total_tips": {"$sum": 1},
+                "helpful": {"$sum": {"$cond": [{"$eq": ["$feedback", "helpful"]}, 1, 0]}},
+                "calls": {"$addToSet": "$call_id"},
+            }},
+            {"$project": {
+                "_id": 0,
+                "rep_id": "$_id",
+                "total_tips": 1,
+                "helpful": 1,
+                "calls_coached": {"$size": "$calls"},
+                "adoption_rate": {
+                    "$cond": [
+                        {"$gt": ["$total_tips", 0]},
+                        {"$multiply": [{"$divide": ["$helpful", "$total_tips"]}, 100]},
+                        0,
+                    ]
+                },
+            }},
+            {"$sort": {"helpful": -1}},
+            {"$limit": 20},
+        ]
+        return list(self.db["coaching_tips"].aggregate(pipeline))
+
+    # --- Coaching Playbook ---
+
+    def get_coaching_playbook(self) -> list:
+        return list(self.db["coaching_playbook"].find(
+            {}, {"_id": 0}
+        ).sort([("category", 1), ("priority", 1)]))
+
+    def upsert_playbook_entry(self, entry: dict) -> str:
+        entry["updated_at"] = self._now()
+        self.db["coaching_playbook"].update_one(
+            {"entry_id": entry["entry_id"]},
+            {"$set": entry},
+            upsert=True,
+        )
+        return entry["entry_id"]
+
+    def delete_playbook_entry(self, entry_id: str) -> bool:
+        result = self.db["coaching_playbook"].delete_one({"entry_id": entry_id})
+        return result.deleted_count > 0
+
 
 # Global database instance — single shared connection across the app
 db = Database(LEGACY_DB_NAME)

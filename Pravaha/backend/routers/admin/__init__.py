@@ -25,6 +25,7 @@ from .proposals import router as proposals_router
 from .crm import router as crm_router
 from .intelligence import router as intelligence_router
 from .automations import router as automations_router
+from .coaching import router as coaching_router
 
 router = APIRouter(
     prefix="/admin",
@@ -189,6 +190,7 @@ async def get_onboarding_status(current_user: dict = Depends(get_current_user)):
 
 
 router.include_router(intelligence_router)
+router.include_router(coaching_router)
 
 
 @router.get("/search")

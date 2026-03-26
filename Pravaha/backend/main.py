@@ -476,13 +476,37 @@ async def vapi_webhook(request: Request):
 
     tip = analyze_utterance(transcript_chunk)
 
-    if tip.get("type") != "none" and call_id in active_coaching_sessions:
-        ws = active_coaching_sessions[call_id]
+    if tip.get("type") != "none":
+        # Persist tip to MongoDB
+        import uuid as _uuid
+        from datetime import datetime as _dt
+        from utils.database import db as _db
+        tip_doc = {
+            "tip_id": str(_uuid.uuid4()),
+            "call_id": call_id,
+            "type": tip.get("type"),
+            "subtype": tip.get("subtype"),
+            "detected": tip.get("detected"),
+            "suggested_response": tip.get("suggested_response"),
+            "relevant_document": tip.get("relevant_document"),
+            "urgency": tip.get("urgency"),
+            "utterance": transcript_chunk,
+            "timestamp": _dt.utcnow(),
+            "feedback": None,
+        }
         try:
-            import json
-            await ws.send_text(json.dumps(tip))
+            _db.save_coaching_tip(tip_doc)
         except Exception:
-            active_coaching_sessions.pop(call_id, None)
+            pass
+
+        # Push to WebSocket if rep is connected
+        if call_id in active_coaching_sessions:
+            ws = active_coaching_sessions[call_id]
+            try:
+                import json
+                await ws.send_text(json.dumps(tip))
+            except Exception:
+                active_coaching_sessions.pop(call_id, None)
 
     return {"status": "ok", "tip_type": tip.get("type")}
 
