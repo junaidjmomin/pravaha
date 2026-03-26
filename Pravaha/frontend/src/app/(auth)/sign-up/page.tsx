@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { registerAndSignIn } from "@/lib/auth-client";
+import { getPostLoginRoute, registerAndSignIn } from "@/lib/auth-client";
 import toast from "react-hot-toast";
 import { LuArrowRight, LuLock, LuMail, LuUser } from "react-icons/lu";
 import { PravahaLogo } from "@/components/PravahaLogo";
@@ -24,9 +24,9 @@ export default function SignUpPage() {
 
     try {
       setIsLoading(true);
-      await registerAndSignIn({ username, email, password });
+      const { role } = await registerAndSignIn({ username, email, password });
       toast.success("Account created successfully!");
-      router.push("/onboarding");
+      router.push(await getPostLoginRoute(role));
     } catch (err: any) {
       toast.error(err.message || "Failed to create account");
     } finally {

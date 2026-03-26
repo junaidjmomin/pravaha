@@ -44,9 +44,17 @@ class AuthAndGeneralRoutesTestCase(IntegrationTestCase):
             self.login(client, "plain-user", "plain-pass")
             blocked = client.get("/admin/analytics")
             self.assertEqual(blocked.status_code, 401, blocked.text)
+            self.assertEqual(client.get("/admin/search", params={"q": "lead"}).status_code, 401)
+            self.assertEqual(client.get("/admin/onboarding").status_code, 401)
+            self.assertEqual(client.get("/admin/crm/status").status_code, 401)
+            self.assertEqual(client.delete("/admin/crm/disconnect").status_code, 401)
 
         with client_context() as client:
             self.login(client, "admin-user", "admin-pass")
             allowed = client.get("/admin/")
             self.assertEqual(allowed.status_code, 200, allowed.text)
             self.assertEqual(allowed.json()["message"], "Admin Endpoint")
+            self.assertEqual(client.get("/admin/search", params={"q": "lead"}).status_code, 200)
+            self.assertEqual(client.get("/admin/onboarding").status_code, 200)
+            self.assertEqual(client.get("/admin/crm/status").status_code, 200)
+            self.assertEqual(client.delete("/admin/crm/disconnect").status_code, 200)
