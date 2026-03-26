@@ -2,7 +2,7 @@ import os
 from typing import List
 
 from utils.bulkEmailSend import BulkEmailSender
-from utils.database import Database
+from utils.database import APP_DB_NAME, Database
 from utils.hubspot import sync_bulk_email_to_crm
 
 
@@ -38,10 +38,13 @@ def send_mails(subject: str, body: str | None, mail_list: List[str], sent_by: st
     successful = sum(1 for result in results if result["status"] == "sent")
     failed = len(results) - successful
 
+    campaign_id = None
+    crm_sync = {"status": "skipped", "reason": "CRM sync not attempted"}
+
     # Log campaign to MongoDB for cross-channel intelligence
     try:
-        db = Database("pravaha_app")
-        db.save_email_campaign(
+        db = Database(APP_DB_NAME)
+        campaign_id = db.save_email_campaign(
             subject=subject,
             body=template,
             recipients=mail_list,
@@ -51,9 +54,9 @@ def send_mails(subject: str, body: str | None, mail_list: List[str], sent_by: st
             sent_by=sent_by,
         )
         try:
-            sync_bulk_email_to_crm(sent_by, subject, template, mail_list, results)
+            crm_sync = sync_bulk_email_to_crm(sent_by, subject, template, mail_list, results)
         except Exception:
-            pass
+            crm_sync = {"status": "error", "reason": "CRM sync failed"}
     except Exception:
         pass  # Don't fail the send if logging fails
 
@@ -62,4 +65,6 @@ def send_mails(subject: str, body: str | None, mail_list: List[str], sent_by: st
         "successful": successful,
         "failed": failed,
         "results": results,
+        "campaign_id": campaign_id,
+        "crm_sync": crm_sync,
     }

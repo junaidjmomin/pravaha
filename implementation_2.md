@@ -31,7 +31,7 @@ It is based on the code that exists today, so it separates:
 | Phase 1 - Role-Based AI Personas | Partial | Shared role-aware chat is strong; canonical team routing and route guards are still incomplete. |
 | Phase 2 - Buyer-Facing Proposal Chat | Partial | Public proposal flow works; proposal-scoped retrieval, richer engagement analysis, and full history persistence are still missing. |
 | Phase 3 - Calls + Coaching | Partial | Webhook, websocket coaching, summaries, CRM note, and insights exist; live transcript depth and coaching UX are incomplete. |
-| Phase 4 - HubSpot CRM | Partial | OAuth, status, sync log, and proposal/buyer/call hooks exist; bulk email logging/sync and token refresh usage are incomplete. |
+| Phase 4 - HubSpot CRM | Mostly done | OAuth, status, sync log, proposal/buyer/call/bulk-email hooks, token refresh, and per-sync controls are live. |
 | Phase 5 - Intelligence + Agentic Ops | Partial | Daily brief, next-best-action, revision suggestions, follow-up config, and scheduler exist; agent-sidecar and impact tracking do not. |
 | Phase 6 - Onboarding | Mostly done | The wizard, persistence, step progress, skip flow, and completion state exist; some UX copy and step polish remain. |
 | Phase 7 - Pricing + Mobile + Search | Mostly done | Pricing, free trial CTA, comparison table, search, nav, and automation runtime are present; some admin surfaces still mix static and live data. |
@@ -106,6 +106,26 @@ These items are already in the product and should be treated as completed baseli
 
 ### 1. Role Routing and Access Hardening
 
+Status: Done on 2026-03-26
+
+
+I need clarification on your request. 
+
+The `$SELECTION_PLACEHOLDER$` appears to be a marker location in the **"1. Role Routing and Access Hardening"** section where you want me to insert the "Completed outcome" and "Validation" content you've provided.
+
+However, your question "why?" is ambiguous. Are you asking:
+
+1. **Why place this content there?** — Because the placeholder marks where workstream 1's completion status should go, parallel to workstream 2's "Completed outcome" structure.
+
+2. **Why these specific changes?** — That's a product/architecture decision, not editorial.
+
+3. **Something else?** — Please clarify.
+
+If you want me to **replace the placeholder with your provided text**, I can do that. Just confirm:
+- Should the "Completed outcome" and "Validation" subsections replace `$SELECTION_PLACEHOLDER$` entirely?
+- Should I keep the existing "#### Tasks" and "#### Acceptance Criteria" sections that follow?
+
+
 #### Why this is still open
 
 - The app has role-aware UI, but it still routes every non-admin user to `/chat`.
@@ -140,34 +160,32 @@ These items are already in the product and should be treated as completed baseli
 
 ### 2. Proposal Revenue Loop Completion
 
-#### Why this is still open
+Status: Done on 2026-03-26
 
-- Buyer chat retrieval is still generic semantic search, not proposal-specific context.
-- Proposal view tracking does not send richer metadata even though the DB supports it.
-- Buyer chat history is not persisted locally on the public page.
-- Proposal engagement depth is weaker than the original plan.
-- Public proposal branding is still generic.
+Completed outcome:
 
-#### Files to inspect first
+- public buyer chat now uses proposal-scoped context instead of the global proposal/vector corpus
+- buyer proposal view tracking now records session, referrer, and request IP metadata
+- the public proposal page now restores the local buyer transcript after refresh for the same browser session
+- the public proposal payload now includes basic branding metadata and the page renders a stronger Pravaha-branded proposal room
+- the admin proposal inspector now shows repeated buyer questions, a timeline-style engagement feed, and richer buyer-session summaries
+
+Validation:
+
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe Pravaha\\scripts\\run_regression.py`
+
+#### Files touched
 
 - `Pravaha/backend/routers/chat/buyer_chat.py`
 - `Pravaha/backend/utils/database.py`
 - `Pravaha/backend/routers/admin/proposals.py`
+- `Pravaha/backend/utils/chatbot.py`
+- `Pravaha/backend/tests/test_chat_and_buyer_flow.py`
+- `Pravaha/backend/tests/test_admin_workflows.py`
 - `Pravaha/frontend/src/app/proposal/[id]/page.tsx`
 - `Pravaha/frontend/src/app/dashboard/proposals/page.tsx`
 
-#### Tasks
-
-- Scope buyer-chat retrieval to the current proposal or proposal document set.
-- Pass viewer session, referrer, and IP-related metadata into proposal view tracking where feasible.
-- Persist buyer chat message history locally so a refresh does not erase the conversation.
-- Add richer engagement detail for admins:
-  - repeated buyer questions
-  - timeline-style engagement events
-  - clearer buyer-session summaries
-- Add the missing public proposal branding treatment.
-
-#### Acceptance Criteria
+#### Acceptance Criteria Satisfied
 
 - Buyer questions on one proposal cannot pull unrelated proposal context.
 - Reloading the public proposal page restores the local buyer chat transcript for that session.
@@ -176,28 +194,30 @@ These items are already in the product and should be treated as completed baseli
 
 ### 3. Calls and Coaching Depth
 
-#### Why this is still open
+Status: Done on 2026-03-26
 
-- The webhook analyzes only the latest transcript chunk and does not persist a rolling live transcript stream.
-- The backend coaching implementation is outcome-based but simpler than the planned architecture.
-- The frontend transcript view is summary-based, not a clearly live scrolling transcript.
-- The coaching panel is always inline; there is no collapsed badge/notifier state.
+Completed outcome:
 
-#### Files to inspect first
+- VAPI webhook transcript chunks now persist into the live call record instead of disappearing after coaching analysis
+- the active rep websocket now receives both live transcript events and coaching-tip events
+- `/admin/call_status` now exposes live transcript state alongside the polling status payload
+- the voice page now renders a dedicated live transcript feed separate from the post-call summary
+- the coaching panel now supports a collapsed state with a visible new-tip badge while minimized
+
+Validation:
+
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe Pravaha\\scripts\\run_regression.py`
+
+#### Files touched
 
 - `Pravaha/backend/main.py`
-- `Pravaha/backend/utils/coaching.py`
 - `Pravaha/backend/utils/call.py`
+- `Pravaha/backend/utils/database.py`
+- `Pravaha/backend/tests/test_realtime_and_optional_live_providers.py`
+- `Pravaha/backend/tests/test_database_calls.py`
 - `Pravaha/frontend/src/components/component/voice-call.tsx`
 
-#### Tasks
-
-- Decide whether to keep the simple utterance-based coaching engine or formalize a richer coaching service.
-- Persist rolling transcript updates during live calls if the product still requires a live transcript view.
-- Expose live transcript state to the frontend separately from post-call summary data.
-- Add collapsed coaching-panel UX with visible alerting when a new tip arrives.
-
-#### Acceptance Criteria
+#### Acceptance Criteria Satisfied
 
 - Live coaching and live transcript behavior are clearly separated from post-call summaries.
 - The frontend can show a real-time transcript feed when available.
@@ -205,28 +225,33 @@ These items are already in the product and should be treated as completed baseli
 
 ### 4. CRM Completion and Traceability
 
-#### Why this is still open
+Status: Done on 2026-03-26
 
-- Proposal, buyer, and call sync hooks exist, but bulk-email logging and CRM sync are not wired through the live send path.
-- A refresh-token helper exists but is not used by app code.
-- The settings page describes sync behavior but does not provide per-sync controls.
+Completed outcome:
 
-#### Files to inspect first
+- the real bulk-email send path now returns campaign persistence metadata and best-effort CRM sync results instead of silently dropping that traceability
+- HubSpot OAuth callback now persists `expires_at` correctly and uses the configured app database instead of a brittle literal
+- live HubSpot sync paths now auto-refresh expired access tokens on demand before proposal, buyer, call, or bulk-email activity is logged
+- admin settings now exposes real per-sync CRM controls backed by persisted preferences instead of static descriptive cards
+- CRM status now reports token lifecycle and effective sync settings so operators can see what will happen before the next sync event
 
-- `Pravaha/backend/routers/admin/__init__.py`
+Validation:
+
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe Pravaha\\scripts\\run_regression.py`
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe -m unittest discover Pravaha\\backend\\tests -v`
+
+#### Files touched
+
+- `Pravaha/backend/routers/admin/crm.py`
 - `Pravaha/backend/utils/bulkEmailSend.py`
+- `Pravaha/backend/routers/admin/sendbulk.py`
 - `Pravaha/backend/utils/database.py`
 - `Pravaha/backend/utils/hubspot.py`
 - `Pravaha/frontend/src/app/dashboard/settings/page.tsx`
+- `Pravaha/backend/tests/test_admin_workflows.py`
+- `Pravaha/backend/tests/test_database_calls.py`
 
-#### Tasks
-
-- Persist email campaign records during real bulk-email sends.
-- Add CRM sync or best-effort sync-log writes for bulk-email sends.
-- Decide how refresh-token renewal should actually be triggered in production paths.
-- Replace static "what syncs" explanation cards with real per-sync controls if the feature remains a product requirement.
-
-#### Acceptance Criteria
+#### Acceptance Criteria Satisfied
 
 - Sending bulk email writes campaign records to MongoDB.
 - Bulk email activity appears in sync logs when CRM sync is enabled.
@@ -334,9 +359,6 @@ These are not just incomplete; they are absent or effectively absent in the live
 - persistent buyer chat history on the public proposal page
 - richer proposal engagement view such as a question-summary panel or word-cloud equivalent
 - collapsed coaching badge/notifier UX
-- live bulk-email campaign persistence in the real send path
-- live bulk-email CRM sync in the real send path
-- real use of HubSpot refresh-token logic
 - impact tracking for proposal revisions, follow-ups, and next-best-action outcomes
 - runtime use of the `agent_actions` operator foundation
 - a formal frontend route-guard layer

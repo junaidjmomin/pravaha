@@ -322,6 +322,8 @@ def get_call_status(call_id: str) -> Dict[str, Any]:
     response = requests.get(f"{VAPI_BASE_URL}/call/{call_id}", headers={"Authorization": _headers()["Authorization"]}, timeout=30)
     response.raise_for_status()
     data = response.json()
+    db = Database(APP_DB_NAME)
+    live_doc = db.get_call_by_id(call_id) or {}
     return {
         "call_id": data.get("id") or call_id,
         "status": data.get("status", "unknown"),
@@ -329,6 +331,9 @@ def get_call_status(call_id: str) -> Dict[str, Any]:
         "started_at": data.get("createdAt") or data.get("startedAt"),
         "ended_at": data.get("updatedAt") or data.get("endedAt"),
         "duration_seconds": data.get("duration") or data.get("durationSeconds") or 0,
+        "live_transcript": live_doc.get("live_transcript", []),
+        "last_transcript_at": live_doc.get("last_transcript_at"),
+        "coaching_tip_count": len(db.get_coaching_tips_for_call(call_id)),
         "raw": data,
     }
 

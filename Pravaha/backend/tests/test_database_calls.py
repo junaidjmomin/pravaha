@@ -102,6 +102,10 @@ class DatabaseCallsTestCase(unittest.TestCase):
         call_id = f"call-{uuid4().hex[:8]}"
         user_id = f"user-{uuid4().hex[:8]}"
 
+        self.app_db.append_live_transcript_chunk(call_id, "customer", "Budget is still a concern for us.")
+        self.app_db.append_live_transcript_chunk(call_id, "customer", "Budget is still a concern for us.")
+        self.app_db.append_live_transcript_chunk(call_id, "assistant", "We can break down ROI and rollout timing.")
+
         self.app_db.save_call_summary(
             call_id=call_id,
             phone="+15550001111",
@@ -122,6 +126,8 @@ class DatabaseCallsTestCase(unittest.TestCase):
         call = self.app_db.get_call_by_id(call_id)
         self.assertIsNotNone(call)
         self.assertEqual(call["phone_number"], "+15550001111")
+        self.assertEqual(len(call["live_transcript"]), 2)
+        self.assertEqual(call["live_transcript"][0]["text"], "Budget is still a concern for us.")
 
         insight_summary = self.app_db.get_call_insight_summary(limit=5)
         self.assertEqual(insight_summary["total_calls"], 1)
@@ -140,6 +146,21 @@ class DatabaseCallsTestCase(unittest.TestCase):
         tokens = self.app_db.get_crm_tokens(user_id, "hubspot")
         self.assertIsNotNone(tokens)
         self.assertEqual(tokens["portal_id"], "portal-1")
+        self.assertTrue(tokens["sync_preferences"]["bulk_email"])
+
+        updated_preferences = self.app_db.update_crm_sync_preferences(
+            user_id,
+            "hubspot",
+            {
+                "proposal_generated": False,
+                "buyer_engagement": True,
+                "call_summary": True,
+                "bulk_email": False,
+            },
+        )
+        self.assertFalse(updated_preferences["proposal_generated"])
+        self.assertFalse(updated_preferences["bulk_email"])
+        self.assertTrue(self.app_db.get_crm_tokens(user_id, "hubspot")["sync_preferences"]["buyer_engagement"])
 
         self.app_db.log_sync_event(
             event="proposal_generated",
