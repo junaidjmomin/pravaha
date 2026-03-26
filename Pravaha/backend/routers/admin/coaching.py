@@ -33,7 +33,7 @@ class PlaybookEntryRequest(BaseModel):
 # ── Coaching Stats ────────────────────────────────────────────────────────────
 
 @router.get("/stats")
-async def coaching_stats(days: int = 30, _: str = Depends(is_admin)):
+async def coaching_stats(days: int = 30, _: dict = Depends(is_admin)):
     """Aggregate coaching analytics for the last N days."""
     return db.get_coaching_stats(days=days)
 
@@ -44,14 +44,14 @@ async def coaching_stats(days: int = 30, _: str = Depends(is_admin)):
 async def coaching_history(
     limit: int = 50,
     rep_id: Optional[str] = None,
-    _: str = Depends(is_admin),
+    _: dict = Depends(is_admin),
 ):
     """Recent coaching tips, optionally filtered by rep."""
     return db.get_coaching_history(limit=limit, rep_id=rep_id)
 
 
 @router.get("/history/{call_id}")
-async def coaching_history_for_call(call_id: str, _: str = Depends(is_admin)):
+async def coaching_history_for_call(call_id: str, _: dict = Depends(is_admin)):
     """All coaching tips for a specific call."""
     tips = db.get_coaching_tips_for_call(call_id)
     return {"call_id": call_id, "tips": tips, "total": len(tips)}
@@ -63,10 +63,11 @@ async def coaching_history_for_call(call_id: str, _: str = Depends(is_admin)):
 async def submit_tip_feedback(
     tip_id: str,
     body: TipFeedbackRequest,
-    current_user: str = Depends(is_admin),
+    current_user: dict = Depends(is_admin),
 ):
     """Rep marks a coaching tip as helpful / not_relevant / used."""
-    updated = db.update_coaching_tip_feedback(tip_id, body.feedback, current_user)
+    rep_id = current_user.get("username") or current_user.get("email", "unknown")
+    updated = db.update_coaching_tip_feedback(tip_id, body.feedback, rep_id)
     if not updated:
         raise HTTPException(status_code=404, detail="Tip not found")
     return {"tip_id": tip_id, "feedback": body.feedback}
@@ -75,7 +76,7 @@ async def submit_tip_feedback(
 # ── Leaderboard ───────────────────────────────────────────────────────────────
 
 @router.get("/leaderboard")
-async def coaching_leaderboard(days: int = 30, _: str = Depends(is_admin)):
+async def coaching_leaderboard(days: int = 30, _: dict = Depends(is_admin)):
     """Per-rep coaching stats sorted by helpful tip count."""
     return db.get_coaching_leaderboard(days=days)
 
@@ -83,7 +84,7 @@ async def coaching_leaderboard(days: int = 30, _: str = Depends(is_admin)):
 # ── Playbook ──────────────────────────────────────────────────────────────────
 
 @router.get("/playbook")
-async def get_playbook(_: str = Depends(is_admin)):
+async def get_playbook(_: dict = Depends(is_admin)):
     """List all custom coaching playbook entries."""
     return db.get_coaching_playbook()
 
@@ -91,19 +92,19 @@ async def get_playbook(_: str = Depends(is_admin)):
 @router.post("/playbook")
 async def upsert_playbook_entry(
     body: PlaybookEntryRequest,
-    current_user: str = Depends(is_admin),
+    current_user: dict = Depends(is_admin),
 ):
     """Create or update a coaching playbook entry."""
     entry = body.model_dump()
     if not entry.get("entry_id"):
         entry["entry_id"] = str(uuid4())
-    entry["created_by"] = current_user
+    entry["created_by"] = current_user.get("username") or current_user.get("email", "unknown")
     db.upsert_playbook_entry(entry)
     return {"entry_id": entry["entry_id"], "status": "saved"}
 
 
 @router.delete("/playbook/{entry_id}")
-async def delete_playbook_entry(entry_id: str, _: str = Depends(is_admin)):
+async def delete_playbook_entry(entry_id: str, _: dict = Depends(is_admin)):
     """Delete a coaching playbook entry."""
     deleted = db.delete_playbook_entry(entry_id)
     if not deleted:
