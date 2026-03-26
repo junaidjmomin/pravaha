@@ -574,7 +574,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="mt-5 overflow-hidden rounded-2xl border-2 border-black">
-            <div className="grid grid-cols-5 border-b-2 border-black bg-[#FFF7ED] px-4 py-3 text-[11px] font-black uppercase tracking-[0.22em] text-slate-600">
+            <div className="hidden grid-cols-5 border-b-2 border-black bg-[#FFF7ED] px-4 py-3 text-[11px] font-black uppercase tracking-[0.22em] text-slate-600 md:grid">
               <span>Event</span>
               <span>Provider</span>
               <span>Entity</span>
@@ -584,14 +584,34 @@ export default function SettingsPage() {
             <div className="divide-y-2 divide-black">
               {syncLog.length ? (
                 syncLog.map((entry, index) => (
-                  <div key={`${entry.event || "event"}-${index}`} className="grid grid-cols-5 gap-2 bg-white px-4 py-3 text-sm">
-                    <span className="font-black">{entry.event || "unknown"}</span>
-                    <span className="font-semibold capitalize">{entry.provider || "hubspot"}</span>
-                    <span className="font-semibold break-all">{entry.entity_id || "n/a"}</span>
-                    <span className="font-black uppercase tracking-[0.18em] text-slate-700">{entry.status || "unknown"}</span>
-                    <span className="font-medium text-slate-600">{formatDate(entry.timestamp || entry.created_at)}</span>
+                  <div key={`${entry.event || "event"}-${index}`} className="bg-white px-4 py-3 text-sm">
+                    <div className="grid gap-2 md:grid-cols-5">
+                      <span className="font-black">{entry.event || "unknown"}</span>
+                      <span className="font-semibold capitalize">{entry.provider || "hubspot"}</span>
+                      <span className="font-semibold break-all">{entry.entity_id || "n/a"}</span>
+                      <span className="font-black uppercase tracking-[0.18em] text-slate-700">{entry.status || "unknown"}</span>
+                      <span className="font-medium text-slate-600">{formatDate(entry.timestamp || entry.created_at)}</span>
+                    </div>
+                    <div className="mt-3 grid gap-2 md:hidden">
+                      <div className="rounded-xl border-2 border-black bg-[#FFFDF7] px-3 py-2">
+                        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Provider</div>
+                        <div className="mt-1 text-sm font-semibold capitalize">{entry.provider || "hubspot"}</div>
+                      </div>
+                      <div className="rounded-xl border-2 border-black bg-[#FFFDF7] px-3 py-2">
+                        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Entity</div>
+                        <div className="mt-1 break-all text-sm font-semibold">{entry.entity_id || "n/a"}</div>
+                      </div>
+                      <div className="rounded-xl border-2 border-black bg-[#FFFDF7] px-3 py-2">
+                        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Status</div>
+                        <div className="mt-1 text-sm font-black uppercase tracking-[0.16em] text-slate-700">{entry.status || "unknown"}</div>
+                      </div>
+                      <div className="rounded-xl border-2 border-black bg-[#FFFDF7] px-3 py-2">
+                        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Time</div>
+                        <div className="mt-1 text-sm font-medium text-slate-600">{formatDate(entry.timestamp || entry.created_at)}</div>
+                      </div>
+                    </div>
                     {entry.error ? (
-                      <div className="col-span-5 mt-2 rounded-xl border-2 border-black bg-[#FEE2E2] px-3 py-2 text-xs font-medium text-rose-900">
+                      <div className="mt-3 rounded-xl border-2 border-black bg-[#FEE2E2] px-3 py-2 text-xs font-medium text-rose-900">
                         {entry.error}
                       </div>
                     ) : null}

@@ -2,16 +2,21 @@
 Admin intelligence endpoints for actionable sales ops summaries.
 """
 
-from collections import Counter, defaultdict
-from datetime import datetime, timedelta
+from collections import Counter
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import PlainTextResponse
 
 from utils.auth import is_admin
-from utils.database import Database
+from utils.database import APP_DB_NAME, Database
 
 router = APIRouter(prefix="/intelligence", tags=["admin-intelligence"])
+
+
+def _db() -> Database:
+    return Database(APP_DB_NAME)
 
 
 def _normalise_text(value: Any) -> str:
@@ -46,6 +51,7 @@ def _extract_signals(text: str) -> List[str]:
 def _summarise_calls(calls: List[Dict[str, Any]]) -> Dict[str, Any]:
     objection_counter: Counter[str] = Counter()
     signal_counter: Counter[str] = Counter()
+    risk_counter: Counter[str] = Counter()
     recent_highlights: List[str] = []
 
     for call in calls:
@@ -56,167 +62,343 @@ def _summarise_calls(calls: List[Dict[str, Any]]) -> Dict[str, Any]:
             signal_counter[signal] += 1
             if signal in {"pricing", "timeline", "competitor", "integration", "security"}:
                 objection_counter[signal] += 1
+        risk_level = _normalise_text(call.get("risk_level") or call.get("objection_summary", {}).get("risk_level"))
+        if risk_level:
+            risk_counter[risk_level.lower()] += 1
         if summary:
             recent_highlights.append(summary[:220])
 
-    top_signals = [item for item, _ in signal_counter.most_common(5)]
-    top_objections = [item for item, _ in objection_counter.most_common(5)]
-
     return {
-        "top_signals": top_signals,
-        "top_objections": top_objections,
+        "top_signals": [{"label": item, "count": count} for item, count in signal_counter.most_common(5)],
+        "top_objections": [{"label": item, "count": count} for item, count in objection_counter.most_common(5)],
+        "risk_breakdown": dict(risk_counter),
         "recent_highlights": recent_highlights[:5],
     }
 
 
-def _next_best_action_from_signals(signals: Dict[str, Any], proposals: List[Dict[str, Any]]) -> Dict[str, Any]:
-    proposal_count = len(proposals)
-    total_views = sum(int(p.get("views", 0) or 0) for p in proposals)
-    total_buyer_sessions = sum(len(p.get("buyer_sessions", []) or []) for p in proposals)
-    top_objections = signals.get("top_objections", [])
-    top_signals = signals.get("top_signals", [])
-
-    if "pricing" in top_objections:
-        return {
-            "action": "Send pricing clarification and ROI follow-up",
-            "why": "Recent calls show pricing concerns; reinforcing value should unblock the deal.",
-            "urgency": "high",
-        }
-
-    if "timeline" in top_objections:
-        return {
-            "action": "Share implementation timeline and onboarding plan",
-            "why": "Timeline objections suggest the buyer needs a concrete delivery path.",
-            "urgency": "high",
-        }
-
-    if total_buyer_sessions > 0 and total_views >= max(1, proposal_count * 2):
-        return {
-            "action": "Review proposal revisions for repeated buyer questions",
-            "why": "Proposal engagement is active enough to justify tightening the response copy.",
-            "urgency": "medium",
-        }
-
-    if "competitor" in top_objections:
-        return {
-            "action": "Send competitive differentiation note",
-            "why": "Prospects are comparing vendors and need a crisp positioning message.",
-            "urgency": "high",
-        }
-
-    if "roi" in top_signals:
-        return {
-            "action": "Send ROI calculator and case study",
-            "why": "ROI language in the latest conversations is a positive buying signal.",
-            "urgency": "medium",
-        }
-
-    return {
-        "action": "Schedule a follow-up and confirm next decision date",
-        "why": "No urgent blockers surfaced, so the safest move is to keep the deal warm.",
-        "urgency": "medium",
-    }
+def _proposal_title(proposal: Dict[str, Any]) -> str:
+    return proposal.get("title") or proposal.get("proposal_id") or "Untitled proposal"
 
 
-@router.get("/email_insights")
-async def email_insights(_: str = Depends(is_admin)):
-    """Return aggregated insights from recent email campaigns for cross-channel use."""
-    db = Database("pravaha_app")
-    return db.get_email_insights(limit=20)
+def _extract_recent_leads(proposals: List[Dict[str, Any]], limit: int = 5) -> List[Dict[str, Any]]:
+    leads: List[Dict[str, Any]] = []
+    for proposal in proposals:
+        for session in proposal.get("buyer_sessions", []) or []:
+            messages = session.get("messages", []) or []
+            last_buyer_message = next(
+                (message.get("content", "") for message in reversed(messages) if message.get("role") == "user"),
+                "",
+            )
+            last_active = session.get("last_active") or session.get("started_at") or proposal.get("created_at")
+            leads.append(
+                {
+                    "proposal_id": proposal.get("proposal_id"),
+                    "proposal_title": _proposal_title(proposal),
+                    "buyer_name": session.get("buyer_name") or "Unknown buyer",
+                    "buyer_email": session.get("buyer_email") or "",
+                    "question_count": sum(1 for message in messages if message.get("role") == "user"),
+                    "last_message": last_buyer_message[:180],
+                    "last_active": last_active,
+                    "views": int(proposal.get("views", 0) or 0),
+                }
+            )
+
+    leads.sort(
+        key=lambda item: (
+            item.get("last_active") or datetime.min,
+            item.get("question_count", 0),
+            item.get("views", 0),
+        ),
+        reverse=True,
+    )
+    return leads[:limit]
 
 
-@router.get("/next_best_action")
-async def next_best_action(rep_id: Optional[str] = None, _: str = Depends(is_admin)):
-    db = Database("pravaha_app")
-    proposals = db.get_all_proposals_list()
-    calls = db.get_recent_call_insights(limit=10)
-    signals = _summarise_calls(calls)
-    recommendation = _next_best_action_from_signals(signals, proposals)
-
-    return {
-        "rep_id": rep_id,
-        "action": recommendation["action"],
-        "why": recommendation["why"],
-        "urgency": recommendation["urgency"],
-        "signals": signals,
-        "proposal_count": len(proposals),
-        "total_views": sum(int(p.get("views", 0) or 0) for p in proposals),
-        "total_buyer_sessions": sum(len(p.get("buyer_sessions", []) or []) for p in proposals),
-        "generated_at": datetime.utcnow(),
-    }
+def _brief_item(title: str, detail: str, tone: str, count: Optional[int] = None) -> Dict[str, Any]:
+    payload: Dict[str, Any] = {"title": title, "detail": detail, "tone": tone}
+    if count is not None:
+        payload["count"] = count
+    return payload
 
 
-@router.get("/daily_brief")
-async def daily_brief(manager_id: Optional[str] = None, _: str = Depends(is_admin)):
-    db = Database("pravaha_app")
+def _build_daily_brief(manager_id: Optional[str] = None) -> Dict[str, Any]:
+    db = _db()
     proposals = db.get_all_proposals_list()
     calls = db.get_recent_call_insights(limit=20)
     sync_log = db.get_sync_log(limit=20)
     email_data = db.get_email_insights(limit=10)
 
-    proposal_views = sum(int(p.get("views", 0) or 0) for p in proposals)
-    buyer_sessions = sum(len(p.get("buyer_sessions", []) or []) for p in proposals)
-    recent_call_signals = _summarise_calls(calls)
+    proposal_views = sum(int(proposal.get("views", 0) or 0) for proposal in proposals)
+    buyer_sessions = sum(len(proposal.get("buyer_sessions", []) or []) for proposal in proposals)
+    call_signals = _summarise_calls(calls)
+    recent_leads = _extract_recent_leads(proposals, limit=5)
+    sync_success_count = sum(1 for item in sync_log if item.get("status") == "success")
 
-    high_signal_proposals = sorted(
-        proposals,
-        key=lambda proposal: (
-            int(proposal.get("views", 0) or 0),
-            len(proposal.get("buyer_sessions", []) or []),
-        ),
-        reverse=True,
-    )[:5]
-
-    top_risks = []
-    if "pricing" in recent_call_signals["top_objections"]:
-        top_risks.append("Pricing objections are recurring in recent calls.")
-    if "timeline" in recent_call_signals["top_objections"]:
-        top_risks.append("Implementation timeline questions need a clearer answer.")
-    if "competitor" in recent_call_signals["top_objections"]:
-        top_risks.append("Competitive comparisons are active and need tighter positioning.")
+    top_risks: List[Dict[str, Any]] = []
+    for objection in call_signals["top_objections"]:
+        label = objection["label"]
+        count = int(objection["count"])
+        if label == "pricing":
+            top_risks.append(
+                _brief_item(
+                    "Pricing objections are recurring",
+                    f"Recent call summaries referenced pricing or budget concerns in {count} conversations.",
+                    "risk",
+                    count,
+                )
+            )
+        elif label == "timeline":
+            top_risks.append(
+                _brief_item(
+                    "Timeline questions need a tighter answer",
+                    f"Implementation timing surfaced in {count} recent calls and may be stalling next steps.",
+                    "risk",
+                    count,
+                )
+            )
+        elif label == "competitor":
+            top_risks.append(
+                _brief_item(
+                    "Competitive pressure is active",
+                    f"Prospects referenced other vendors in {count} recent conversations.",
+                    "risk",
+                    count,
+                )
+            )
     if not top_risks:
-        top_risks.append("No major objection cluster surfaced in the recent call set.")
-
-    top_opportunities = []
-    if buyer_sessions > 0:
-        top_opportunities.append("Buyer chat is active and can be mined for proposal improvements.")
-    if proposal_views > 0:
-        top_opportunities.append("Proposal engagement is happening and can be turned into follow-ups.")
-    if "roi" in recent_call_signals["top_signals"]:
-        top_opportunities.append("ROI language is showing up as a buying signal.")
-    if not top_opportunities:
-        top_opportunities.append("No strong upside signal surfaced yet; keep outbound motion active.")
-
-    briefs = [
-        f"Tracked {len(proposals)} proposals with {proposal_views} total views and {buyer_sessions} buyer sessions.",
-        f"Recent call themes: {', '.join(recent_call_signals['top_objections'][:3]) or 'none'}.",
-    ]
-    if sync_log:
-        successful_syncs = sum(1 for item in sync_log if item.get("status") == "success")
-        briefs.append(f"{successful_syncs} recent sync events completed successfully.")
-    if email_data.get("total_campaigns"):
-        email_themes = [t["theme"] for t in email_data.get("themes", [])[:3]]
-        briefs.append(
-            f"{email_data['total_campaigns']} email campaigns sent ({email_data['total_sent']} emails). "
-            f"Top themes: {', '.join(email_themes) or 'general outreach'}."
+        top_risks.append(
+            _brief_item(
+                "No dominant objection cluster",
+                "Recent call summaries did not surface a repeated risk pattern that needs urgent intervention.",
+                "neutral",
+            )
         )
+
+    top_opportunities: List[Dict[str, Any]] = []
+    if buyer_sessions:
+        top_opportunities.append(
+            _brief_item(
+                "Buyer chat is producing signal",
+                f"{buyer_sessions} buyer sessions are active across shared proposals and can drive targeted follow-ups.",
+                "opportunity",
+                buyer_sessions,
+            )
+        )
+    if proposal_views:
+        top_opportunities.append(
+            _brief_item(
+                "Proposal engagement is live",
+                f"Buyers generated {proposal_views} tracked proposal views, which is enough to justify sharper follow-up sequencing.",
+                "opportunity",
+                proposal_views,
+            )
+        )
+    roi_signal = next((item for item in call_signals["top_signals"] if item["label"] == "roi"), None)
+    if roi_signal:
+        top_opportunities.append(
+            _brief_item(
+                "ROI language is showing up",
+                f"Value and ROI signals appeared in {roi_signal['count']} recent conversations.",
+                "opportunity",
+                int(roi_signal["count"]),
+            )
+        )
+    if sync_success_count:
+        top_opportunities.append(
+            _brief_item(
+                "CRM sync is landing cleanly",
+                f"{sync_success_count} recent sync events completed successfully, so follow-ups can rely on CRM state.",
+                "opportunity",
+                sync_success_count,
+            )
+        )
+    if not top_opportunities:
+        top_opportunities.append(
+            _brief_item(
+                "Outbound motion needs more signal",
+                "No strong buyer or call signal has surfaced yet, so keep proposal and outreach velocity moving.",
+                "neutral",
+            )
+        )
+
+    rep_alerts: List[Dict[str, Any]] = []
+    for lead in recent_leads[:3]:
+        rep_alerts.append(
+            _brief_item(
+                f"{lead['buyer_name']} reopened {lead['proposal_title']}",
+                f"{lead['question_count']} buyer questions and {lead['views']} views. Latest note: {lead['last_message'] or 'No recent buyer message.'}",
+                "neutral",
+                int(lead["question_count"]),
+            )
+        )
+    if not rep_alerts and calls:
+        rep_alerts.append(
+            _brief_item(
+                "Review recent call summaries",
+                "Call activity exists, but there are no buyer engagement alerts yet. Review summaries for manual follow-up.",
+                "neutral",
+            )
+        )
+
+    summary_parts = [
+        f"Tracked {len(proposals)} proposals with {proposal_views} views and {buyer_sessions} buyer sessions.",
+        f"Processed {len(calls)} recent calls with top objections: {', '.join(item['label'] for item in call_signals['top_objections'][:3]) or 'none'}.",
+    ]
+    if email_data.get("total_campaigns"):
+        summary_parts.append(
+            f"Email activity covered {email_data['total_campaigns']} campaigns and {email_data['total_sent']} messages."
+        )
+    if sync_log:
+        summary_parts.append(f"{sync_success_count} recent CRM sync events completed successfully.")
+
+    stats = [
+        {"label": "Tracked Proposals", "value": len(proposals)},
+        {"label": "Proposal Views", "value": proposal_views},
+        {"label": "Buyer Sessions", "value": buyer_sessions},
+        {"label": "Recent Calls", "value": len(calls)},
+    ]
+
+    share_text = "\n".join(
+        [
+            "Pravaha Manager Daily Brief",
+            f"Generated: {datetime.utcnow().isoformat()}",
+            "",
+            "Summary:",
+            " ".join(summary_parts),
+            "",
+            "Top Risks:",
+            *[f"- {item['title']}: {item['detail']}" for item in top_risks],
+            "",
+            "Top Opportunities:",
+            *[f"- {item['title']}: {item['detail']}" for item in top_opportunities],
+        ]
+    )
 
     return {
         "manager_id": manager_id,
-        "summary": " ".join(briefs),
+        "summary": " ".join(summary_parts),
         "top_risks": top_risks,
         "top_opportunities": top_opportunities,
-        "reps_needing_attention": [],
-        "deals_most_likely_to_move": [
-            {
-                "proposal_id": proposal.get("proposal_id"),
-                "views": proposal.get("views", 0),
-                "buyer_sessions": len(proposal.get("buyer_sessions", []) or []),
-            }
-            for proposal in high_signal_proposals
-        ],
-        "recent_call_signals": recent_call_signals,
+        "rep_alerts": rep_alerts,
+        "stats": stats,
+        "recent_call_signals": call_signals,
+        "recent_leads": recent_leads,
         "email_insights": email_data,
         "sync_events": sync_log,
         "generated_at": datetime.utcnow(),
+        "share_text": share_text,
+        "export_filename": f"pravaha-daily-brief-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}.txt",
     }
+
+
+def _build_next_best_action(rep_id: Optional[str] = None) -> Dict[str, Any]:
+    db = _db()
+    proposals = db.get_all_proposals_list()
+    calls = db.get_recent_call_insights(limit=10)
+    signals = _summarise_calls(calls)
+    recent_leads = _extract_recent_leads(proposals, limit=5)
+
+    recommendation: Dict[str, Any]
+    pricing_signal = next((item for item in signals["top_objections"] if item["label"] == "pricing"), None)
+    timeline_signal = next((item for item in signals["top_objections"] if item["label"] == "timeline"), None)
+    competitor_signal = next((item for item in signals["top_objections"] if item["label"] == "competitor"), None)
+    roi_signal = next((item for item in signals["top_signals"] if item["label"] == "roi"), None)
+
+    if pricing_signal:
+        recommendation = {
+            "action": "Review active proposals and send a pricing clarification follow-up",
+            "why": f"Pricing objections appeared in {pricing_signal['count']} recent call summaries.",
+            "urgency": "high",
+            "confidence": 0.89,
+            "source": "call_objections",
+            "cta_label": "Open proposals",
+            "cta_href": "/dashboard/proposals",
+        }
+    elif timeline_signal:
+        recommendation = {
+            "action": "Send an implementation timeline and onboarding plan",
+            "why": f"Timeline risk appeared in {timeline_signal['count']} recent conversations and needs a clearer answer.",
+            "urgency": "high",
+            "confidence": 0.84,
+            "source": "call_objections",
+            "cta_label": "Open call summaries",
+            "cta_href": "/dashboard/voice",
+        }
+    elif recent_leads:
+        hottest_lead = recent_leads[0]
+        recommendation = {
+            "action": f"Follow up with {hottest_lead['buyer_name']} on {hottest_lead['proposal_title']}",
+            "why": f"The buyer reopened the proposal and asked {hottest_lead['question_count']} questions.",
+            "urgency": "medium",
+            "confidence": 0.8,
+            "source": "buyer_engagement",
+            "cta_label": "Review proposal engagement",
+            "cta_href": "/dashboard/proposals",
+        }
+    elif competitor_signal:
+        recommendation = {
+            "action": "Prepare a competitor differentiation note for the next follow-up",
+            "why": f"Competitive references showed up in {competitor_signal['count']} recent conversations.",
+            "urgency": "high",
+            "confidence": 0.83,
+            "source": "call_objections",
+            "cta_label": "Open sales coach",
+            "cta_href": "/salesteam_chatbot",
+        }
+    elif roi_signal:
+        recommendation = {
+            "action": "Send ROI proof points and a concrete case study",
+            "why": f"ROI language showed up in {roi_signal['count']} recent buyer conversations.",
+            "urgency": "medium",
+            "confidence": 0.78,
+            "source": "buying_signals",
+            "cta_label": "Open proposals",
+            "cta_href": "/dashboard/proposals",
+        }
+    else:
+        recommendation = {
+            "action": "Schedule the next decision-step follow-up",
+            "why": "No urgent blocker surfaced, so the best move is to keep active deals warm and time-bound.",
+            "urgency": "medium",
+            "confidence": 0.65,
+            "source": "baseline",
+            "cta_label": "Open dashboard",
+            "cta_href": "/dashboard",
+        }
+
+    recommendation["rep_id"] = rep_id
+    recommendation["proposal_count"] = len(proposals)
+    recommendation["total_views"] = sum(int(proposal.get("views", 0) or 0) for proposal in proposals)
+    recommendation["total_buyer_sessions"] = sum(len(proposal.get("buyer_sessions", []) or []) for proposal in proposals)
+    recommendation["signals"] = signals
+    recommendation["recent_leads"] = recent_leads[:3]
+    recommendation["generated_at"] = datetime.utcnow()
+    recommendation["copy_text"] = f"{recommendation['action']}\n\nWhy: {recommendation['why']}"
+
+    db.save_next_best_action(rep_id or "manager", recommendation, source="intelligence")
+    return recommendation
+
+
+@router.get("/email_insights")
+async def email_insights(_: str = Depends(is_admin)):
+    """Return aggregated insights from recent email campaigns for cross-channel use."""
+    return _db().get_email_insights(limit=20)
+
+
+@router.get("/next_best_action")
+async def next_best_action(rep_id: Optional[str] = None, _: str = Depends(is_admin)):
+    return _build_next_best_action(rep_id)
+
+
+@router.get("/daily_brief")
+async def daily_brief(manager_id: Optional[str] = None, _: str = Depends(is_admin)):
+    return _build_daily_brief(manager_id)
+
+
+@router.get("/daily_brief/export")
+async def export_daily_brief(manager_id: Optional[str] = None, _: str = Depends(is_admin)):
+    brief = _build_daily_brief(manager_id)
+    return PlainTextResponse(
+        brief["share_text"],
+        headers={"Content-Disposition": f'attachment; filename="{brief["export_filename"]}"'},
+    )

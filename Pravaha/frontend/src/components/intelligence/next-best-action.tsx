@@ -1,10 +1,17 @@
 "use client";
 
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { LuArrowRight, LuRefreshCw, LuSparkles, LuTarget } from "react-icons/lu";
+import { LuArrowRight, LuCopy, LuRefreshCw, LuSparkles, LuTarget } from "react-icons/lu";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
+
+type RecentLead = {
+  buyer_name?: string;
+  proposal_title?: string;
+  question_count?: number;
+};
 
 type NextBestAction = {
   rep_id?: string;
@@ -14,6 +21,10 @@ type NextBestAction = {
   urgency?: string;
   confidence?: number;
   source?: string;
+  cta_label?: string;
+  cta_href?: string;
+  copy_text?: string;
+  recent_leads?: RecentLead[];
 };
 
 type Props = {
@@ -28,17 +39,21 @@ const urgencyTone = (urgency?: string) => {
   return { label: urgency || "Ready", bg: "#EDE9FE", fg: "#6D28D9" };
 };
 
-const normalizeActions = (data: any): NextBestAction[] => {
+const normalizeActions = (data: unknown): NextBestAction[] => {
   if (!data) return [];
-  if (Array.isArray(data)) return data;
-  if (Array.isArray(data.actions)) return data.actions;
-  if (data.action || data.why) return [data];
+  if (Array.isArray(data)) return data as NextBestAction[];
+  if (typeof data === "object") {
+    const payload = data as Record<string, unknown>;
+    if (Array.isArray(payload.actions)) return payload.actions as NextBestAction[];
+    if (payload.action || payload.why) return [payload as NextBestAction];
+  }
   return [];
 };
 
 export default function NextBestActionPanel({ className }: Props) {
   const [items, setItems] = useState<NextBestAction[]>([]);
   const [loading, setLoading] = useState(true);
+  const router = useRouter();
 
   const load = async () => {
     setLoading(true);
@@ -56,8 +71,18 @@ export default function NextBestActionPanel({ className }: Props) {
   };
 
   useEffect(() => {
-    load();
+    void load();
   }, []);
+
+  const copyAction = async (item: NextBestAction) => {
+    const text = item.copy_text || item.action;
+    if (!text) {
+      toast.error("No action text to copy");
+      return;
+    }
+    await navigator.clipboard.writeText(text);
+    toast.success("Action copied");
+  };
 
   return (
     <section
@@ -70,7 +95,7 @@ export default function NextBestActionPanel({ className }: Props) {
         overflow: "hidden",
       }}
     >
-      <div style={{ padding: "24px 24px 16px", borderBottom: "2px solid #F0F0E8", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+      <div style={{ padding: "24px 24px 16px", borderBottom: "2px solid #F0F0E8", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
           <div style={{ width: "40px", height: "40px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#EEF2FF", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "2px 2px 0px rgba(99, 102, 241, 0.1)" }}>
             <LuTarget size={18} style={{ color: "#6366F1" }} />
@@ -80,31 +105,12 @@ export default function NextBestActionPanel({ className }: Props) {
             <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9CA3AF" }}>What the rep should do next</div>
           </div>
         </div>
-        <button
-          onClick={load}
-          style={{
-            padding: "10px 16px",
-            backgroundColor: "#FFFFFF",
-            color: "#1A1A1A",
-            border: "2px solid #1A1A1A",
-            borderRadius: "12px",
-            fontWeight: 700,
-            fontSize: "0.85rem",
-            cursor: "pointer",
-            boxShadow: "3px 3px 0px #1A1A1A",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px",
-            transition: "all 0.15s ease-out"
-          }}
-          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "1px 1px 0px #1A1A1A"; }}
-          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "3px 3px 0px #1A1A1A"; }}
-        >
+        <button onClick={() => void load()} style={actionButtonStyle}>
           <LuRefreshCw size={14} /> Refresh
         </button>
       </div>
 
-      <div style={{ padding: "20px 20px 20px" }}>
+      <div style={{ padding: "20px" }}>
         {loading ? (
           <div style={{ display: "grid", gap: "16px" }}>
             <div style={{ height: "100px", borderRadius: "12px", border: "2px dashed #D6D3D1", backgroundColor: "#FAFAF5" }} />
@@ -148,22 +154,44 @@ export default function NextBestActionPanel({ className }: Props) {
                     {item.why || "The latest activity suggests this deal needs a timely follow-up to keep momentum moving."}
                   </p>
 
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
                     {item.rep_id && (
-                      <span style={{ padding: "4px 10px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#EEF2FF", color: "#4F46E5", fontSize: "0.7rem", fontWeight: 800, boxShadow: "1px 1px 0px rgba(99, 102, 241, 0.1)" }}>
-                        Rep: {item.rep_id}
-                      </span>
+                      <span style={metaBadgeStyle("#EEF2FF", "#4F46E5")}>Rep: {item.rep_id}</span>
                     )}
                     {item.deal_id && (
-                      <span style={{ padding: "4px 10px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#FFF7ED", color: "#C2410C", fontSize: "0.7rem", fontWeight: 800, boxShadow: "1px 1px 0px rgba(194, 65, 12, 0.1)" }}>
-                        Deal: {item.deal_id}
-                      </span>
+                      <span style={metaBadgeStyle("#FFF7ED", "#C2410C")}>Deal: {item.deal_id}</span>
                     )}
                     {typeof item.confidence === "number" && (
-                      <span style={{ padding: "4px 10px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#ECFDF5", color: "#047857", fontSize: "0.7rem", fontWeight: 800, boxShadow: "1px 1px 0px rgba(4, 120, 87, 0.1)" }}>
-                        Confidence: {Math.round(item.confidence * 100)}%
-                      </span>
+                      <span style={metaBadgeStyle("#ECFDF5", "#047857")}>Confidence: {Math.round(item.confidence * 100)}%</span>
                     )}
+                  </div>
+
+                  {item.recent_leads?.length ? (
+                    <div style={{ marginBottom: "12px", display: "grid", gap: "8px" }}>
+                      {item.recent_leads.slice(0, 2).map((lead, leadIndex) => (
+                        <div key={`${lead.buyer_name || leadIndex}-${leadIndex}`} style={{ padding: "10px", borderRadius: "12px", border: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", boxShadow: "1px 1px 0px #1A1A1A" }}>
+                          <div style={{ fontWeight: 800, fontSize: "0.85rem", color: "#1A1A1A" }}>{lead.buyer_name || "Buyer signal"}</div>
+                          <div style={{ fontSize: "0.8rem", color: "#6B7280" }}>
+                            {lead.proposal_title || "Proposal"}{typeof lead.question_count === "number" ? ` | ${lead.question_count} buyer questions` : ""}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    {item.cta_href ? (
+                      <button
+                        type="button"
+                        onClick={() => router.push(item.cta_href || "/dashboard")}
+                        style={primaryButtonStyle}
+                      >
+                        {item.cta_label || "Open workflow"} <LuArrowRight size={14} />
+                      </button>
+                    ) : null}
+                    <button type="button" onClick={() => void copyAction(item)} style={actionButtonStyle}>
+                      <LuCopy size={14} /> Copy
+                    </button>
                   </div>
                 </article>
               );
@@ -180,4 +208,38 @@ export default function NextBestActionPanel({ className }: Props) {
       </div>
     </section>
   );
+}
+
+const actionButtonStyle: CSSProperties = {
+  padding: "10px 16px",
+  backgroundColor: "#FFFFFF",
+  color: "#1A1A1A",
+  border: "2px solid #1A1A1A",
+  borderRadius: "12px",
+  fontWeight: 700,
+  fontSize: "0.85rem",
+  cursor: "pointer",
+  boxShadow: "3px 3px 0px #1A1A1A",
+  display: "flex",
+  alignItems: "center",
+  gap: "6px",
+};
+
+const primaryButtonStyle: CSSProperties = {
+  ...actionButtonStyle,
+  backgroundColor: "#111827",
+  color: "#FFFFFF",
+};
+
+function metaBadgeStyle(backgroundColor: string, color: string): CSSProperties {
+  return {
+    padding: "4px 10px",
+    borderRadius: "12px",
+    border: "2px solid #1A1A1A",
+    backgroundColor,
+    color,
+    fontSize: "0.7rem",
+    fontWeight: 800,
+    boxShadow: "1px 1px 0px rgba(26, 26, 26, 0.1)",
+  };
 }

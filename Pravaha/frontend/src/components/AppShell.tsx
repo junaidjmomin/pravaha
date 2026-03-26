@@ -20,7 +20,7 @@ const QUICK_NAV = [
 ];
 
 interface SearchResult {
-  type: "document" | "proposal" | "call";
+  type: "document" | "proposal" | "call" | "lead";
   id: string;
   title: string;
   snippet: string;
@@ -32,6 +32,7 @@ const RESULT_HREF: Record<string, string> = {
   document: "/dashboard/pdf",
   proposal: "/dashboard/proposals",
   call: "/dashboard/voice",
+  lead: "/dashboard/proposals",
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -135,9 +136,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="flex w-full max-w-xl items-center gap-3 rounded-2xl border-2 border-black bg-[#FFFDF7] px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
           >
             <LuSearch className="text-slate-500" size={18} />
-            <span className="flex-1 text-sm font-semibold text-slate-600">
-              Search pages, automations, proposals, or settings
-            </span>
+              <span className="flex-1 text-sm font-semibold text-slate-600">
+              Search pages, proposals, calls, leads, or settings
+              </span>
             <span className="rounded-lg border-2 border-black bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-slate-600">
               Ctrl K
             </span>
@@ -158,8 +159,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <input
                 autoFocus
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Jump to dashboard pages and key workflows"
+                onChange={(event) => {
+                  const nextQuery = event.target.value;
+                  setQuery(nextQuery);
+                  if (nextQuery.length < 3) {
+                    setSearchResults([]);
+                  }
+                }}
+                placeholder="Jump to pages or search proposals, calls, and leads"
                 className="w-full bg-transparent text-sm font-semibold text-slate-800 outline-none"
               />
             </div>
@@ -211,7 +218,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               {navResults.length === 0 && visibleSearchResults.length === 0 && (
                 <div className="rounded-2xl border-2 border-dashed border-black bg-slate-50 px-4 py-6 text-sm font-semibold text-slate-500">
-                  No matches. Try &quot;proposal&quot;, &quot;crm&quot;, &quot;calls&quot;, or &quot;pricing&quot;.
+                  No matches. Try &quot;proposal&quot;, &quot;lead&quot;, &quot;crm&quot;, &quot;calls&quot;, or &quot;pricing&quot;.
                 </div>
               )}
             </div>

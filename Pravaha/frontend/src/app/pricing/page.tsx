@@ -49,6 +49,19 @@ const PLANS = [
   },
 ];
 
+const COMPARISON_ROWS = [
+  ["Role-based AI chat", true, true, true],
+  ["Proposal generation and buyer chat", true, true, true],
+  ["Bulk email campaigns", true, true, true],
+  ["Live sales call coaching", false, true, true],
+  ["HubSpot sync", false, true, true],
+  ["Next-best-action recommendations", false, true, true],
+  ["Manager daily brief", false, true, true],
+  ["White-label proposal portal", false, false, true],
+  ["Custom integrations", false, false, true],
+  ["Advanced automation controls", false, false, true],
+];
+
 const FAQ = [
   ["What counts as a call?", "A completed or in-progress agent call session initiated from Pravaha. We do not hide usage behind credits."],
   ["Is HubSpot included?", "Growth includes HubSpot sync. Enterprise covers custom CRM workflows and deeper field mapping."],
@@ -109,6 +122,53 @@ export default function PricingPage() {
           </div>
         </section>
 
+        <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+          <div className="rounded-[28px] border-2 border-black bg-[#0F172A] p-6 text-white shadow-[10px_10px_0_#000] md:p-8">
+            <div className="inline-flex items-center gap-2 rounded-full border-2 border-black bg-[#FDE68A] px-4 py-2 text-xs font-black uppercase tracking-[0.22em] text-slate-950">
+              <LuBadgeDollarSign size={14} />
+              14-day free trial
+            </div>
+            <h2 className="mt-5 text-3xl font-black leading-tight md:text-4xl">
+              Start with the trial, then keep the plan that matches your pipeline.
+            </h2>
+            <p className="mt-4 max-w-2xl text-sm font-medium leading-7 text-slate-200">
+              Try buyer chat, proposal generation, and the dashboard without credits or surprise usage gates. If you outgrow Starter, move to Growth when calls, CRM sync, and automation matter.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                href="/sign-up"
+                className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-[#FDE68A] px-5 py-3 text-sm font-black text-slate-950 shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
+              >
+                Start free trial
+                <LuArrowRight size={16} />
+              </Link>
+              <Link
+                href="/sign-in"
+                className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/20 bg-white/10 px-5 py-3 text-sm font-black text-white shadow-[4px_4px_0_rgba(0,0,0,0.35)] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
+              >
+                Sign in
+              </Link>
+            </div>
+          </div>
+
+          <div className="rounded-[28px] border-2 border-black bg-white p-6 shadow-[10px_10px_0_#000] md:p-8">
+            <div className="text-xs font-black uppercase tracking-[0.28em] text-slate-500">Trial includes</div>
+            <div className="mt-4 grid gap-3">
+              {[
+                "Buyer-facing proposal links",
+                "Role-aware chat and coaching",
+                "Dashboard analytics and call insights",
+                "CRM sync visibility",
+              ].map((item) => (
+                <div key={item} className="flex items-start gap-3 rounded-2xl border-2 border-black bg-[#FFFDF7] px-4 py-3 shadow-[4px_4px_0_#000]">
+                  <LuCheck className="mt-0.5 shrink-0" size={18} />
+                  <span className="text-sm font-semibold leading-6">{item}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section className="grid gap-6 xl:grid-cols-3">
           {PLANS.map((plan) => (
             <article
@@ -149,6 +209,46 @@ export default function PricingPage() {
               </Link>
             </article>
           ))}
+        </section>
+
+        <section className="rounded-[28px] border-2 border-black bg-white p-6 shadow-[10px_10px_0_#000] md:p-8">
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div className="text-xs font-black uppercase tracking-[0.28em] text-slate-500">Feature comparison</div>
+              <h2 className="mt-2 text-3xl font-black">What changes as you move up.</h2>
+              <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">
+                Pricing stays simple. The plans differ by how much of the revenue loop you want automated, coached, and synced.
+              </p>
+            </div>
+            <div className="rounded-2xl border-2 border-black bg-[#DCFCE7] px-4 py-3 text-xs font-black uppercase tracking-[0.22em] shadow-[4px_4px_0_#000]">
+              No hidden metering
+            </div>
+          </div>
+
+          <div className="mt-6 overflow-hidden rounded-[24px] border-2 border-black">
+            <div className="grid grid-cols-[1.5fr_repeat(3,minmax(0,1fr))] border-b-2 border-black bg-[#FFF7ED] text-[11px] font-black uppercase tracking-[0.22em] text-slate-600">
+              <div className="px-4 py-3">Feature</div>
+              <div className="px-4 py-3 text-center">Starter</div>
+              <div className="px-4 py-3 text-center">Growth</div>
+              <div className="px-4 py-3 text-center">Enterprise</div>
+            </div>
+            <div className="divide-y-2 divide-black">
+              {COMPARISON_ROWS.map(([feature, starter, growth, enterprise]) => (
+                <div key={String(feature)} className="grid grid-cols-[1.5fr_repeat(3,minmax(0,1fr))] bg-white">
+                  <div className="px-4 py-4 text-sm font-bold leading-6">{feature}</div>
+                  <div className="flex items-center justify-center px-4 py-4">
+                    {starter ? <LuCheck size={18} className="text-emerald-600" /> : <span className="text-sm font-black text-slate-300">-</span>}
+                  </div>
+                  <div className="flex items-center justify-center px-4 py-4">
+                    {growth ? <LuCheck size={18} className="text-emerald-600" /> : <span className="text-sm font-black text-slate-300">-</span>}
+                  </div>
+                  <div className="flex items-center justify-center px-4 py-4">
+                    {enterprise ? <LuCheck size={18} className="text-emerald-600" /> : <span className="text-sm font-black text-slate-300">-</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
 
         <section className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
