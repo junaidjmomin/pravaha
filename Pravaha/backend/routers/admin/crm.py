@@ -2,10 +2,11 @@
 HubSpot CRM OAuth + sync log endpoints (mounted under /admin).
 """
 import os
+from datetime import datetime, timedelta
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
-from utils.database import Database
+from utils.database import APP_DB_NAME, Database, normalize_crm_sync_preferences
 from utils.hubspot import (
     get_oauth_url,
     exchange_code_for_tokens,
@@ -17,6 +18,22 @@ from utils.auth import is_admin, get_current_user
 from fastapi import Depends
 
 router = APIRouter(prefix="/crm", tags=["admin"])
+
+
+def _token_status(tokens: dict | None) -> str:
+    if not tokens or not tokens.get("access_token"):
+        return "disconnected"
+    expires_at = tokens.get("expires_at")
+    if isinstance(expires_at, str):
+        try:
+            expires_at = datetime.fromisoformat(expires_at)
+        except ValueError:
+            expires_at = None
+    if expires_at and expires_at <= datetime.utcnow():
+        return "expired"
+    if expires_at and expires_at <= datetime.utcnow() + timedelta(minutes=5):
+        return "refreshing_soon"
+    return "connected"
 
 
 # ─── OAuth flow ──────────────────────────────────────────────────────────────
@@ -38,13 +55,15 @@ async def hubspot_callback(code: str, request: Request, state: str = ""):
         token_data = exchange_code_for_tokens(code)
         access_token = token_data["access_token"]
         refresh_token = token_data.get("refresh_token", "")
+        expires_in = int(token_data.get("expires_in") or 1800)
+        expires_at = datetime.utcnow() + timedelta(seconds=expires_in)
 
         portal = get_portal_info(access_token)
         portal_id = str(portal.get("hub_id", ""))
         user_id = state or portal.get("user_id", "unknown")
 
-        db = Database("pravaha_app")
-        db.save_crm_tokens(user_id, "hubspot", access_token, refresh_token, portal_id)
+        db = Database(APP_DB_NAME)
+        db.save_crm_tokens(user_id, "hubspot", access_token, refresh_token, expires_at, portal_id)
 
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(f"{frontend_url}/dashboard/settings?crm=connected")
@@ -55,7 +74,7 @@ async def hubspot_callback(code: str, request: Request, state: str = ""):
 @router.delete("/disconnect")
 async def hubspot_disconnect(current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
     """Remove stored HubSpot tokens for the current user."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     db.delete_crm_tokens(current_user["email"], "hubspot")
     return {"status": "disconnected"}
 
@@ -63,11 +82,46 @@ async def hubspot_disconnect(current_user: dict = Depends(get_current_user), _: 
 @router.get("/status")
 async def crm_status(current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
     """Check if HubSpot is connected for the current user."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     tokens = db.get_crm_tokens(current_user["email"], "hubspot")
-    if tokens:
-        return {"connected": True, "portal_id": tokens.get("portal_id"), "connected_at": tokens.get("connected_at")}
-    return {"connected": False}
+    preferences = normalize_crm_sync_preferences(tokens.get("sync_preferences") if tokens else None)
+    if tokens and tokens.get("access_token"):
+        return {
+            "connected": True,
+            "portal_id": tokens.get("portal_id"),
+            "connected_at": tokens.get("connected_at"),
+            "expires_at": tokens.get("expires_at"),
+            "token_status": _token_status(tokens),
+            "refresh_strategy": "auto_on_sync",
+            "sync_preferences": preferences,
+        }
+    return {
+        "connected": False,
+        "token_status": "disconnected",
+        "refresh_strategy": "auto_on_sync",
+        "sync_preferences": preferences,
+    }
+
+
+class SyncPreferenceUpdateRequest(BaseModel):
+    event: str
+    enabled: bool
+
+
+@router.put("/preferences")
+async def update_crm_preferences(
+    body: SyncPreferenceUpdateRequest,
+    current_user: dict = Depends(get_current_user),
+    _: str = Depends(is_admin),
+):
+    db = Database(APP_DB_NAME)
+    current_tokens = db.get_crm_tokens(current_user["email"], "hubspot") or {}
+    preferences = normalize_crm_sync_preferences(current_tokens.get("sync_preferences"))
+    if body.event not in preferences:
+        raise HTTPException(status_code=400, detail="Unknown CRM sync event.")
+    preferences[body.event] = body.enabled
+    updated = db.update_crm_sync_preferences(current_user["email"], "hubspot", preferences)
+    return {"sync_preferences": updated}
 
 
 # ─── Sync log ────────────────────────────────────────────────────────────────
@@ -75,7 +129,7 @@ async def crm_status(current_user: dict = Depends(get_current_user), _: str = De
 @router.get("/sync_log")
 async def get_sync_log(_: str = Depends(is_admin)):
     """Return the last 20 CRM sync events."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     log = db.get_sync_log(limit=20)
     # Convert datetime objects to ISO strings for JSON serialisation
     for entry in log:

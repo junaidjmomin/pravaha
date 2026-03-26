@@ -4,13 +4,14 @@ Buyers access this via a shared proposal link and can ask questions
 about the proposal content. The admin sees all buyer interactions.
 """
 from datetime import datetime
+from html import unescape
+import re
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from utils.chatbot import ChatBot
 from utils.database import APP_DB_NAME, Database
 from utils.hubspot import sync_buyer_to_crm
-from utils.vectorbase import query_index
 
 router = APIRouter(
     prefix="/proposal",
@@ -28,6 +29,49 @@ class BuyerChatRequest(BaseModel):
     session_id: str
 
 
+class ProposalViewRequest(BaseModel):
+    viewer_session: str | None = None
+    referrer: str | None = None
+
+
+def _strip_html(html_content: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", unescape(html_content or ""))).strip()
+
+
+def _proposal_context(proposal: dict, session_id: str) -> str:
+    proposal_text = proposal.get("markdown_content") or _strip_html(proposal.get("html_content", ""))
+    documents = proposal.get("documents_used") or []
+    session_history = next(
+        (session for session in proposal.get("buyer_sessions", []) if session.get("session_id") == session_id),
+        None,
+    )
+
+    context_parts = [
+        f"Proposal ID: {proposal.get('proposal_id', '')}",
+        f"Title: {proposal.get('title') or 'Shared proposal'}",
+        f"Documents used: {', '.join(documents) if documents else 'Not specified'}",
+    ]
+    if proposal_text:
+        context_parts.append(f"Proposal content:\n{proposal_text[:5000]}")
+    if session_history and session_history.get("messages"):
+        recent_turns = []
+        for message in session_history["messages"][-6:]:
+            role = "Buyer" if message.get("role") == "user" else "Assistant"
+            content = str(message.get("content") or "").strip()
+            if content:
+                recent_turns.append(f"{role}: {content}")
+        if recent_turns:
+            context_parts.append("Conversation so far:\n" + "\n".join(recent_turns))
+    return "\n\n".join(part for part in context_parts if part)
+
+
+def _viewer_ip(request: Request) -> str | None:
+    forwarded_for = request.headers.get("x-forwarded-for", "")
+    if forwarded_for:
+        return forwarded_for.split(",")[0].strip() or None
+    return request.client.host if request.client else None
+
+
 @router.post("/{proposal_id}/chat")
 async def buyer_chat(proposal_id: str, body: BuyerChatRequest):
     """
@@ -39,7 +83,6 @@ async def buyer_chat(proposal_id: str, body: BuyerChatRequest):
     # Verify proposal exists
     proposal = db.get_proposal_by_id(proposal_id)
     if not proposal:
-        from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Proposal not found")
 
     buyer_sessions = proposal.get("buyer_sessions") or []
@@ -86,14 +129,16 @@ async def buyer_chat(proposal_id: str, body: BuyerChatRequest):
         except Exception:
             pass
 
-    # Retrieve context from vector store
-    try:
-        document_data = await query_index(body.message)
-    except Exception:
-        document_data = ""
+    document_data = _proposal_context(proposal, body.session_id)
 
     # Get AI response
-    ai_response = bot.invoke(text=body.message, document_data=document_data[:600])
+    ai_response = bot.invoke(
+        text=body.message,
+        document_data=document_data[:5000],
+        proposal_context=document_data[:5000],
+        include_all_proposals=False,
+        persist_session=False,
+    )
 
     # Store AI response
     db.add_buyer_message(
@@ -109,10 +154,15 @@ async def buyer_chat(proposal_id: str, body: BuyerChatRequest):
 
 
 @router.post("/{proposal_id}/view")
-async def record_view(proposal_id: str):
+async def record_view(proposal_id: str, request: Request, body: ProposalViewRequest | None = None):
     """Track when a buyer opens the proposal."""
     db = Database(APP_DB_NAME)
-    db.increment_proposal_view(proposal_id)
+    db.increment_proposal_view(
+        proposal_id,
+        viewer_session=body.viewer_session if body else None,
+        viewer_ip=_viewer_ip(request),
+        referrer=(body.referrer if body and body.referrer else request.headers.get("referer")),
+    )
     return {"status": "recorded"}
 
 
@@ -122,10 +172,17 @@ async def get_proposal_public(proposal_id: str):
     db = Database(APP_DB_NAME)
     proposal = db.get_proposal_by_id(proposal_id)
     if not proposal:
-        from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Proposal not found")
+    onboarding = db.get_onboarding(proposal.get("created_by", "")) or {}
     return {
         "proposal_id": proposal_id,
         "html_content": proposal.get("html_content", ""),
         "created_at": proposal.get("created_at"),
+        "title": proposal.get("title"),
+        "brand": {
+            "company_name": onboarding.get("company_name") or "Pravaha",
+            "company_description": onboarding.get("company_description"),
+            "website": onboarding.get("website"),
+            "watermark_text": "Pravaha",
+        },
     }

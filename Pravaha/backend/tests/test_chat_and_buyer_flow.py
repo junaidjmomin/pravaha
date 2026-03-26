@@ -47,8 +47,13 @@ class ChatAndBuyerFlowTestCase(IntegrationTestCase):
             proposal = client.get(f"/proposal/{proposal_id}")
             self.assertEqual(proposal.status_code, 200, proposal.text)
             self.assertIn("Integration Proposal", proposal.json()["html_content"])
+            self.assertEqual(proposal.json()["title"], "Integration Proposal")
+            self.assertEqual(proposal.json()["brand"]["company_name"], "Pravaha")
 
-            view = client.post(f"/proposal/{proposal_id}/view")
+            view = client.post(
+                f"/proposal/{proposal_id}/view",
+                json={"viewer_session": "viewer-session", "referrer": "https://buyer.example.com/proposal"},
+            )
             self.assertEqual(view.status_code, 200, view.text)
 
             session_id = f"buyer-{uuid4().hex[:8]}"
@@ -69,6 +74,10 @@ class ChatAndBuyerFlowTestCase(IntegrationTestCase):
         proposal_doc = TEST_APP_DB.get_proposal_by_id(proposal_id)
         self.assertIsNotNone(proposal_doc)
         self.assertEqual(proposal_doc["views"], 1)
+        self.assertEqual(proposal_doc["view_log"][0]["viewer_session"], "viewer-session")
+        self.assertEqual(proposal_doc["view_log"][0]["referrer"], "https://buyer.example.com/proposal")
+        self.assertTrue(proposal_doc["view_log"][0]["viewer_ip"])
         self.assertEqual(len(proposal_doc["buyer_sessions"]), 1)
         self.assertEqual(len(proposal_doc["buyer_sessions"][0]["messages"]), 2)
+        self.assertTrue(proposal_doc.get("latest_buyer_activity"))
         self.assertTrue(buyer_chat_module.buyer_bots)

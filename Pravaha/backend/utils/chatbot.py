@@ -120,9 +120,16 @@ class ChatBot:
         document_data: str = "",
         user_id: Optional[str] = None,
         session_id: Optional[str] = None,
+        proposal_context: Optional[str] = None,
+        include_all_proposals: bool = True,
+        persist_session: bool = True,
     ):
-        proposal = self.get_proposal()
-        proposal_str = " ".join(proposal) if isinstance(proposal, list) else proposal
+        proposal_str = ""
+        if proposal_context is not None:
+            proposal_str = proposal_context
+        elif include_all_proposals:
+            proposal = self.get_proposal()
+            proposal_str = " ".join(proposal) if isinstance(proposal, list) else proposal
         email_ctx = self._get_email_insights_context()
         company_ctx = self._get_company_context(user_id)
         combined_context = (
@@ -142,16 +149,17 @@ class ChatBot:
         }
         ai_response = self.chain.invoke(inputs)
         ai_text = ai_response["text"]
-        self.append_session(
-            {
-                "user": "AI",
-                "message": ai_text,
-                "role": self.role,
-                "created_at": datetime.utcnow(),
-            },
-            user_id=user_id,
-            session_id=session_id,
-        )
+        if persist_session:
+            self.append_session(
+                {
+                    "user": "AI",
+                    "message": ai_text,
+                    "role": self.role,
+                    "created_at": datetime.utcnow(),
+                },
+                user_id=user_id,
+                session_id=session_id,
+            )
         return ai_text
 
     def get_sessions_by_user_id(self, user_id, limit=10):

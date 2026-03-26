@@ -340,7 +340,7 @@ export default function CoachingPage() {
                       <span className="text-xs text-slate-400 font-medium">{new Date(tip.timestamp).toLocaleString()}</span>
                     </div>
                     {tip.utterance && (
-                      <p className="text-xs font-medium text-slate-500 mb-2 italic">"{tip.utterance}"</p>
+                      <p className="text-xs font-medium text-slate-500 mb-2 italic">&quot;{tip.utterance}&quot;</p>
                     )}
                     {tip.suggested_response && (
                       <p className="text-sm font-medium text-slate-800">{tip.suggested_response}</p>
@@ -460,7 +460,7 @@ export default function CoachingPage() {
                           <div className="flex items-center gap-2 mb-2">
                             <TypeBadge type={entry.category} />
                             <UrgencyBadge urgency={entry.urgency} />
-                            <span className="text-xs font-black text-slate-500">"{entry.trigger_phrase}"</span>
+                            <span className="text-xs font-black text-slate-500">&quot;{entry.trigger_phrase}&quot;</span>
                           </div>
                           <p className="text-sm font-black text-slate-900">{entry.label}</p>
                           <p className="text-sm font-medium text-slate-600 mt-1">{entry.suggested_response}</p>
