@@ -1,6 +1,8 @@
 # routers/admin.py
 import base64
+import inspect
 import os
+import re
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, EmailStr, Field
@@ -30,6 +32,34 @@ router = APIRouter(
     responses={404: {"description": "Not found"}},
     dependencies=[Depends(get_current_user)],
 )
+
+
+def _regex_query(term: str):
+    return {"$regex": re.escape(term.strip()), "$options": "i"}
+
+
+def _search_collection(app_db: Database, collection_name: str, search_term: str, text_fields: list[str], limit: int = 5):
+    collection = app_db.db[collection_name]
+    projection = {"score": {"$meta": "textScore"}}
+    results: list[dict] = []
+
+    try:
+        collection.create_index([(field, "text") for field in text_fields], background=True)
+        results = list(
+            collection.find(
+                {"$text": {"$search": search_term}},
+                projection,
+            ).sort([("score", {"$meta": "textScore"})]).limit(limit)
+        )
+    except Exception:
+        results = []
+
+    if results or not search_term.strip():
+        return results
+
+    regex = _regex_query(search_term)
+    fallback_query = {"$or": [{field: regex} for field in text_fields]}
+    return list(collection.find(fallback_query).sort("created_at", -1).limit(limit))
 
 
 @router.get("/")
@@ -173,35 +203,40 @@ async def search(q: str, types: str = "docs,proposals,calls,leads", current_user
     if "docs" in type_list:
         try:
             from utils.vectorbase import query_index
-            docs = query_index(q, top_k=5)
-            for doc in docs:
-                results.append({
-                    "type": "document",
-                    "id": doc.metadata.get("source", ""),
-                    "title": doc.metadata.get("source", "Unknown Document"),
-                    "snippet": doc.page_content[:200],
-                    "score": float(doc.metadata.get("score", 0)),
-                    "created_at": "",
-                })
+            docs = query_index(q)
+            if inspect.isawaitable(docs):
+                docs = await docs
+            if docs:
+                results.append(
+                    {
+                        "type": "document",
+                        "id": "semantic-search",
+                        "title": "Knowledge Base Match",
+                        "snippet": str(docs)[:200],
+                        "score": 80.0,
+                        "created_at": "",
+                    }
+                )
         except Exception:
             pass
 
     # Search proposals via MongoDB text search
     if "proposals" in type_list:
         try:
-            # Ensure text index exists
-            app_db.db["proposals"].create_index([("html_content", "text"), ("title", "text")], background=True)
-            proposal_results = app_db.db["proposals"].find(
-                {"$text": {"$search": q}},
-                {"score": {"$meta": "textScore"}},
-            ).sort([("score", {"$meta": "textScore"})]).limit(5)
+            proposal_results = _search_collection(
+                app_db,
+                "proposals",
+                q,
+                ["title", "html_content", "markdown_content", "buyer_sessions.messages.content"],
+                limit=5,
+            )
             for p in proposal_results:
                 results.append({
                     "type": "proposal",
                     "id": str(p.get("proposal_id", p.get("_id", ""))),
                     "title": p.get("title", "Untitled Proposal"),
                     "snippet": p.get("html_content", "")[:200],
-                    "score": p.get("score", 0),
+                    "score": float(p.get("score", 75)),
                     "created_at": str(p.get("created_at", "")),
                 })
         except Exception:
@@ -210,18 +245,20 @@ async def search(q: str, types: str = "docs,proposals,calls,leads", current_user
     # Search call summaries
     if "calls" in type_list:
         try:
-            app_db.db["calls"].create_index([("summary", "text"), ("transcript", "text")], background=True)
-            call_results = app_db.db["calls"].find(
-                {"$text": {"$search": q}},
-                {"score": {"$meta": "textScore"}},
-            ).sort([("score", {"$meta": "textScore"})]).limit(5)
+            call_results = _search_collection(
+                app_db,
+                "calls",
+                q,
+                ["summary", "transcript", "crm_note"],
+                limit=5,
+            )
             for c in call_results:
                 results.append({
                     "type": "call",
                     "id": str(c.get("call_id", c.get("_id", ""))),
                     "title": f"Call {c.get('call_id', 'Unknown')}",
                     "snippet": c.get("summary", c.get("transcript", ""))[:200],
-                    "score": c.get("score", 0),
+                    "score": float(c.get("score", 70)),
                     "created_at": str(c.get("created_at", "")),
                 })
         except Exception:
