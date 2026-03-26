@@ -1475,6 +1475,177 @@ class Database:
         result = self.db["coaching_playbook"].delete_one({"entry_id": entry_id})
         return result.deleted_count > 0
 
+    # ------------------------------------------------------------------
+    # Zapier — API key storage (reuses integrations collection)
+    # ------------------------------------------------------------------
+
+    def save_zapier_api_key(self, user_id: str, api_key: str) -> None:
+        self.db["integrations"].update_one(
+            {"user_id": user_id, "provider": "zapier"},
+            {"$set": {
+                "user_id": user_id,
+                "provider": "zapier",
+                "api_key": api_key,
+                "updated_at": self._now(),
+            }, "$setOnInsert": {"created_at": self._now()}},
+            upsert=True,
+        )
+
+    def get_zapier_api_key(self, user_id: str) -> Optional[str]:
+        doc = self.db["integrations"].find_one(
+            {"user_id": user_id, "provider": "zapier"},
+            {"api_key": 1},
+        )
+        return doc.get("api_key") if doc else None
+
+    def delete_zapier_api_key(self, user_id: str) -> bool:
+        result = self.db["integrations"].delete_one(
+            {"user_id": user_id, "provider": "zapier"}
+        )
+        return result.deleted_count > 0
+
+    # ------------------------------------------------------------------
+    # Zapier — webhook configuration
+    # ------------------------------------------------------------------
+
+    def create_zapier_webhook(
+        self,
+        user_id: str,
+        event_type: str,
+        webhook_url: str,
+        label: str,
+        enabled: bool = True,
+    ) -> dict:
+        now = self._now()
+        doc = {
+            "webhook_id": str(uuid.uuid4()),
+            "user_id": user_id,
+            "event_type": event_type,
+            "webhook_url": webhook_url,
+            "label": label,
+            "enabled": enabled,
+            "created_at": now,
+            "updated_at": now,
+            "last_fired_at": None,
+            "last_status": None,
+            "fire_count": 0,
+        }
+        self.db["zapier_webhooks"].insert_one(doc)
+        return self._clean_doc(doc)  # type: ignore[return-value]
+
+    def list_zapier_webhooks(self, user_id: Optional[str] = None) -> List[dict]:
+        query: Dict[str, Any] = {}
+        if user_id:
+            query["user_id"] = user_id
+        return [
+            self._clean_doc(d)
+            for d in self.db["zapier_webhooks"].find(query, {"_id": 0}).sort("created_at", -1)
+        ]
+
+    def get_zapier_webhook(self, webhook_id: str) -> Optional[dict]:
+        return self._clean_doc(
+            self.db["zapier_webhooks"].find_one({"webhook_id": webhook_id}, {"_id": 0})
+        )
+
+    def update_zapier_webhook(self, webhook_id: str, updates: Dict[str, Any]) -> bool:
+        allowed = {"webhook_url", "label", "enabled"}
+        safe = {k: v for k, v in updates.items() if k in allowed}
+        if not safe:
+            return False
+        safe["updated_at"] = self._now()
+        result = self.db["zapier_webhooks"].update_one(
+            {"webhook_id": webhook_id}, {"$set": safe}
+        )
+        return result.modified_count > 0
+
+    def delete_zapier_webhook(self, webhook_id: str) -> bool:
+        result = self.db["zapier_webhooks"].delete_one({"webhook_id": webhook_id})
+        return result.deleted_count > 0
+
+    def get_webhooks_for_event(self, event_type: str) -> List[dict]:
+        return [
+            self._clean_doc(d)
+            for d in self.db["zapier_webhooks"].find(
+                {"event_type": event_type, "enabled": True}, {"_id": 0}
+            )
+        ]
+
+    def record_webhook_fire(self, webhook_id: str, status: str) -> None:
+        self.db["zapier_webhooks"].update_one(
+            {"webhook_id": webhook_id},
+            {
+                "$set": {"last_fired_at": self._now(), "last_status": status},
+                "$inc": {"fire_count": 1},
+            },
+        )
+
+    # ------------------------------------------------------------------
+    # Zapier — automation rules
+    # ------------------------------------------------------------------
+
+    def create_automation_rule(self, rule: dict) -> dict:
+        rule["created_at"] = self._now()
+        rule["updated_at"] = self._now()
+        self.db["automation_rules"].insert_one(rule)
+        return self._clean_doc(rule)  # type: ignore[return-value]
+
+    def list_automation_rules(self, user_id: Optional[str] = None) -> List[dict]:
+        query: Dict[str, Any] = {}
+        if user_id:
+            query["created_by"] = user_id
+        return [
+            self._clean_doc(d)
+            for d in self.db["automation_rules"].find(query, {"_id": 0}).sort("created_at", -1)
+        ]
+
+    def get_automation_rule(self, rule_id: str) -> Optional[dict]:
+        return self._clean_doc(
+            self.db["automation_rules"].find_one({"rule_id": rule_id}, {"_id": 0})
+        )
+
+    def update_automation_rule(self, rule_id: str, updates: Dict[str, Any]) -> bool:
+        allowed = {"name", "event_type", "conditions", "actions", "enabled"}
+        safe = {k: v for k, v in updates.items() if k in allowed}
+        if not safe:
+            return False
+        safe["updated_at"] = self._now()
+        result = self.db["automation_rules"].update_one(
+            {"rule_id": rule_id}, {"$set": safe}
+        )
+        return result.modified_count > 0
+
+    def delete_automation_rule(self, rule_id: str) -> bool:
+        result = self.db["automation_rules"].delete_one({"rule_id": rule_id})
+        return result.deleted_count > 0
+
+    # ------------------------------------------------------------------
+    # Engagement scores
+    # ------------------------------------------------------------------
+
+    def get_engagement_score(self, proposal_id: str) -> Optional[dict]:
+        return self._clean_doc(
+            self.db["engagement_scores"].find_one({"proposal_id": proposal_id}, {"_id": 0})
+        )
+
+    def upsert_engagement_score(self, proposal_id: str, data: dict) -> None:
+        data["updated_at"] = self._now()
+        self.db["engagement_scores"].update_one(
+            {"proposal_id": proposal_id},
+            {"$set": data, "$setOnInsert": {"created_at": self._now()}},
+            upsert=True,
+        )
+
+    def append_engagement_event(self, proposal_id: str, event: dict) -> None:
+        self.db["engagement_scores"].update_one(
+            {"proposal_id": proposal_id},
+            {
+                "$push": {"events": event},
+                "$set": {"updated_at": self._now()},
+                "$setOnInsert": {"created_at": self._now()},
+            },
+            upsert=True,
+        )
+
 
 # Global database instance — single shared connection across the app
 db = Database(LEGACY_DB_NAME)

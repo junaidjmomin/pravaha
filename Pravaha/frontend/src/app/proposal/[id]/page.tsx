@@ -148,6 +148,15 @@ export default function ProposalPage() {
 
     void loadProposal();
     void recordView(activeSession);
+
+    // Emit buyer engagement event (non-blocking, best-effort)
+    const isRepeat = Boolean(savedSession);
+    axios.post(`${API_BASE_URL}/events/buyer/page-view`, {
+      proposal_id: proposalId,
+      buyer_email: savedLead ? (() => { try { return JSON.parse(savedLead).email || ""; } catch { return ""; } })() : "",
+      buyer_name: savedLead ? (() => { try { return JSON.parse(savedLead).name || ""; } catch { return ""; } })() : "",
+      is_repeat: isRepeat,
+    }).catch(() => {});
   }, [loadProposal, proposalId, recordView]);
 
   const saveLead = () => {
