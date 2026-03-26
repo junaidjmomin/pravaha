@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 from uuid import uuid4
 import os
 
+from bson import ObjectId
 from pymongo import ReturnDocument
 
 from utils.database import APP_DB_NAME, Database
@@ -46,7 +47,17 @@ def _runs_collection():
 def _serialize(doc: Dict[str, Any]) -> Dict[str, Any]:
     data = dict(doc)
     data.pop("_id", None)
-    return data
+    return _serialize_value(data)
+
+
+def _serialize_value(value: Any) -> Any:
+    if isinstance(value, ObjectId):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _serialize_value(item) for key, item in value.items() if key != "_id"}
+    if isinstance(value, list):
+        return [_serialize_value(item) for item in value]
+    return value
 
 
 def _normalize_schedule(schedule: Optional[Dict[str, Any]], now: Optional[datetime] = None) -> Dict[str, Any]:
@@ -458,6 +469,8 @@ def _run_manager_daily_brief(automation: Dict[str, Any], input_data: Dict[str, A
         # Summarize recent calls
         from routers.admin.intelligence import _summarise_calls
         recent_call_signals = _summarise_calls(calls)
+        objection_labels = [item.get("label", "") for item in recent_call_signals.get("top_objections", []) if item.get("label")]
+        signal_labels = [item.get("label", "") for item in recent_call_signals.get("top_signals", []) if item.get("label")]
 
         # Identify high-signal proposals
         high_signal_proposals = sorted(
@@ -471,11 +484,11 @@ def _run_manager_daily_brief(automation: Dict[str, Any], input_data: Dict[str, A
 
         # Build top risks and opportunities
         top_risks = []
-        if "pricing" in recent_call_signals.get("top_objections", []):
+        if "pricing" in objection_labels:
             top_risks.append("Pricing objections are recurring in recent calls.")
-        if "timeline" in recent_call_signals.get("top_objections", []):
+        if "timeline" in objection_labels:
             top_risks.append("Implementation timeline questions need a clearer answer.")
-        if "competitor" in recent_call_signals.get("top_objections", []):
+        if "competitor" in objection_labels:
             top_risks.append("Competitive comparisons are active and need tighter positioning.")
         if not top_risks:
             top_risks.append("No major objection cluster surfaced in the recent call set.")
@@ -485,7 +498,7 @@ def _run_manager_daily_brief(automation: Dict[str, Any], input_data: Dict[str, A
             top_opportunities.append("Buyer chat is active and can be mined for proposal improvements.")
         if proposal_views > 0:
             top_opportunities.append("Proposal engagement is happening and can be turned into follow-ups.")
-        if "roi" in recent_call_signals.get("top_signals", []):
+        if "roi" in signal_labels:
             top_opportunities.append("ROI language is showing up as a buying signal.")
         if not top_opportunities:
             top_opportunities.append("No strong upside signal surfaced yet; keep outbound motion active.")
@@ -493,7 +506,7 @@ def _run_manager_daily_brief(automation: Dict[str, Any], input_data: Dict[str, A
         # Build summary briefs
         briefs = [
             f"Tracked {len(proposals)} proposals with {proposal_views} total views and {buyer_sessions} buyer sessions.",
-            f"Recent call themes: {', '.join(recent_call_signals.get('top_objections', [])[:3]) or 'none'}.",
+            f"Recent call themes: {', '.join(objection_labels[:3]) or 'none'}.",
         ]
         if sync_log:
             successful_syncs = sum(1 for item in sync_log if item.get("status") == "success")
@@ -666,7 +679,7 @@ def _finalize_run(
             }
         },
     )
-    return run_doc
+    return _serialize(run_doc)
 
 
 def run_automation(automation_id: str, input_data: Dict[str, Any], triggered_by: str) -> Dict[str, Any]:
@@ -798,4 +811,5 @@ def list_recent_runs(limit: int = 20, automation_id: Optional[str] = None) -> Li
     query: Dict[str, Any] = {}
     if automation_id:
         query["automation_id"] = automation_id
-    return list(_runs_collection().find(query, {"_id": 0}).sort("started_at", -1).limit(limit))
+    runs = list(_runs_collection().find(query, {"_id": 0}).sort("started_at", -1).limit(limit))
+    return [_serialize(run) for run in runs]
