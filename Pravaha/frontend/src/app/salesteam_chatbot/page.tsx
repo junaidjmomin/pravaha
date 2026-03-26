@@ -49,8 +49,13 @@ function SalesTeamChatbot() {
       );
       const reply = response.data.response || response.data;
       setMessages((p) => [...p, { isUser: false, text: reply }]);
-    } catch {
-      toast.error("Failed to get coach response");
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 401 || status === 403) {
+        toast.error("Not signed in — please log in first");
+      } else {
+        toast.error("Failed to get coach response");
+      }
       setMessages((p) => p.slice(0, -1));
     } finally {
       setLoading(false);
