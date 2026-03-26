@@ -240,10 +240,14 @@ export function VoiceCall() {
   };
 
   const callUser = async () => {
-    if (!phoneNumber.trim()) {
+    const raw = phoneNumber.trim();
+    if (!raw) {
       toast.error("Enter a phone number");
       return;
     }
+
+    // Auto-add + prefix so users don't have to type it
+    const normalized = raw.startsWith("+") ? raw : `+${raw}`;
 
     setLoading(true);
     setStatus(null);
@@ -254,7 +258,7 @@ export function VoiceCall() {
       const response = await axios.post(
         `${API_BASE_URL}/admin/call`,
         {
-          phone_number: phoneNumber.trim(),
+          phone_number: normalized,
           script: script.trim(),
           context: context.trim(),
         },
@@ -271,8 +275,19 @@ export function VoiceCall() {
         await fetchSummary();
       }
     } catch (error: any) {
-      const message = error?.response?.data?.detail || error?.message || "Call failed";
-      toast.error(message);
+      const detail = error?.response?.data?.detail;
+      const status = error?.response?.status;
+      if (status === 400) {
+        toast.error(detail || "Invalid request — check phone number and Twilio config");
+      } else if (status === 401 || status === 403) {
+        toast.error("Not signed in — please log in first");
+      } else if (status === 502) {
+        toast.error(detail || "VAPI rejected the call — check your Twilio credentials");
+      } else if (status === 503) {
+        toast.error("Could not reach VAPI — check your internet connection");
+      } else {
+        toast.error(detail || error?.message || "Call failed");
+      }
     } finally {
       setLoading(false);
     }
@@ -300,7 +315,7 @@ export function VoiceCall() {
                 <Input
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="+91XXXXXXXXXX"
+                  placeholder="+91XXXXXXXXXX  (or 91XXXXXXXXXX — + added automatically)"
                   type="tel"
                   className="border-2 border-black bg-[#FFFDF7] font-medium shadow-[4px_4px_0_#000] focus-visible:ring-0"
                 />
