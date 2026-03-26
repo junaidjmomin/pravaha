@@ -31,7 +31,7 @@ The solution transforms reactive, manual sales operations into a **proactive, AI
           │                 │                 │
           ▼                 ▼                 ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
-│                    FRONTEND — Next.js 14 (App Router)                    │
+│                    FRONTEND — Next.js 16.2 (App Router)                  │
 │  ┌─────────────────────────────────────────────────────────────────────┐ │
 │  │  Landing Page ─── Auth (JWT + OAuth2) ─── Role-Based Routing       │ │
 │  ├─────────────────────────────────────────────────────────────────────┤ │
@@ -108,8 +108,8 @@ The solution transforms reactive, manual sales operations into a **proactive, AI
 │    MongoDB     │ │ Pinecone │ │ LLM APIs   │ │ External APIs    │
 │    Atlas       │ │ Vector   │ │            │ │                  │
 │ ────────────── │ │ Database │ │ ·Groq      │ │ ·VAPI (Voice)    │
-│ ·chats         │ │ ──────── │ │  (Llama3   │ │ ·Twilio (Phone)  │
-│ ·proposals     │ │ ·Document│ │  -8b-8192) │ │ ·HubSpot CRM     │
+│ ·chats         │ │ ──────── │ │  (llama-3.1│ │ ·Twilio (Phone)  │
+│ ·proposals     │ │ ·Document│ │  -8b-instant)│ │ ·HubSpot CRM   │
 │ ·endpoints     │ │  Chunks  │ │ ·OpenAI    │ │ ·SMTP (Email)    │
 │ ·integrations  │ │ ·Cohere  │ │  (GPT-3.5) │ │ ·Cohere          │
 │ ·sync_log      │ │  Embedds │ │ ·Fallback  │ │  (Embeddings)    │
@@ -149,7 +149,7 @@ The solution transforms reactive, manual sales operations into a **proactive, AI
                                     (USER / TEAM / ADMIN)
                                               │
                                               ▼
-                                    Groq LLM (Llama3-8b)
+                                    Groq LLM (llama-3.1-8b-instant)
                                     ──────────────────
                                     Fallback: OpenAI GPT-3.5
                                               │
@@ -196,7 +196,7 @@ The solution transforms reactive, manual sales operations into a **proactive, AI
 │                         FRONTEND                                     │
 │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐            │
 │  │ Next.js  │  │TypeScript│  │ Tailwind │  │ shadcn/  │            │
-│  │ 14.2.3   │  │ + React  │  │   CSS    │  │ ui+Radix │            │
+│  │ 16.2     │  │ + React  │  │   CSS    │  │ ui+Radix │            │
 │  └──────────┘  └──────────┘  └──────────┘  └──────────┘            │
 │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐            │
 │  │ Apex     │  │ Framer   │  │  Axios   │  │ DOMPurify│            │
@@ -220,8 +220,8 @@ The solution transforms reactive, manual sales operations into a **proactive, AI
 │                     AI / ML / LLM LAYER                              │
 │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐            │
 │  │   Groq   │  │  OpenAI  │  │  Cohere  │  │ Pinecone │            │
-│  │ Llama3   │  │ GPT-3.5  │  │Embeddings│  │ Vector   │            │
-│  │  -8b     │  │ (fallbck)│  │ (4096-d) │  │ Database │            │
+│  │ llama-3.1│  │ GPT-3.5  │  │Embeddings│  │ Vector   │            │
+│  │ -8b-inst.│  │ (fallbck)│  │ (1024-d) │  │ Database │            │
 │  └──────────┘  └──────────┘  └──────────┘  └──────────┘            │
 └─────────────────────────────────────────────────────────────────────┘
 

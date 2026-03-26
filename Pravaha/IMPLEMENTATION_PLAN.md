@@ -1,5 +1,7 @@
-# pravaha — Implementation Plan
-**Goal**: Elevate pravaha from prototype to a differentiated AI sales platform
+# Pravaha — Implementation Plan
+> **Status note**: This file is not authoritative. The live version is at the repo root: [`IMPLEMENTATION_PLAN.md`](../IMPLEMENTATION_PLAN.md).
+
+**Goal**: Elevate Pravaha from prototype to a differentiated AI sales platform
 **Duration**: 6–7 weeks
 **Stack**: FastAPI + Next.js + MongoDB + Pinecone + VAPI + Twilio
 
@@ -14,7 +16,7 @@
 | 3 | CRM Sync (HubSpot first) | Table-stakes; unlocks enterprise deals |
 | 4 | Cross-Channel Intelligence Loop | No competitor connects all channels |
 | 5 | Role-Based AI Personas | Unique UX for 3 different user types |
-| 6 | 30-Minute Onboarding Wizard | Drift takes days; pravaha takes 30 minutes |
+| 6 | 30-Minute Onboarding Wizard | Drift takes days; Pravaha takes 30 minutes |
 | 7 | Transparent Pricing Page | Every competitor hides pricing |
 | 8 | Agentic Revenue Ops Automation | OpenClaw-style internal operator across calls, proposals, CRM, and reminders |
 
@@ -357,7 +359,7 @@ If detected, respond with a JSON coaching tip:
 If nothing significant detected, return: {"type": "none"}
 """
 ```
-- [ ] Call LLM (Groq Llama3 for speed — low latency critical here)
+- [ ] Call LLM (Groq `llama-3.1-8b-instant` for speed — low latency critical here)
 - [ ] Parse JSON response
 - [ ] Push coaching tip to rep via WebSocket (see 3.3)
 
@@ -972,7 +974,7 @@ automation_runs → execution history and failures
 
 ## Dependency Additions
 
-### Backend (`requirements.txt`)
+### Backend (`requirements_fixed.txt`)
 ```
 hubspot-api-client>=8.0.0     # HubSpot CRM integration
 websockets>=12.0               # WebSocket support

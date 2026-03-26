@@ -78,7 +78,7 @@ Current implementation status is tracked in [IMPLEMENTATION_PLAN.md](IMPLEMENTAT
        ↑                              ↑
        └──────────────┬───────────────┘
             External Services
-            - Groq (Llama-3.3-70b / Llama3-8b)
+            - Groq (llama-3.1-8b-instant chat / llama-3.3-70b-versatile voice)
             - OpenAI (GPT-3.5-turbo fallback)
             - Cohere (Embeddings)
             - VAPI (Voice Calls)
@@ -140,7 +140,7 @@ Admin shares /proposal/{id} link →
 | Server | Uvicorn | 0.29.0 |
 | Language | Python | 3.9+ |
 | LLM Orchestration | LangChain | 0.1.13 |
-| Primary LLM | Groq (Llama3) | langchain-groq 0.1.3 |
+| Primary LLM | Groq (llama-3.1-8b-instant) | langchain-groq 0.1.3 |
 | Fallback LLM | OpenAI GPT-3.5-turbo | openai 1.14.3 |
 | Embeddings | Cohere | cohere 5.3.3 |
 | Vector DB | Pinecone | pinecone-client 3.2.2 |
@@ -347,7 +347,6 @@ pravaha/                                     ← repo root
             │   ├── currency.ts              ← currency formatting
             │   ├── events.ts                ← event bus
             │   ├── utils.ts                 ← general utilities (cn, etc.)
-            │   └── types.ts                 ← shared TypeScript types
             │
             ├── types.ts                     ← global type definitions
             └── __fakeData__/                ← mock data for dev/testing
@@ -456,7 +455,7 @@ Manages workflow automation: auto-send proposals on triggers, follow-up sequence
 | File | Purpose |
 |---|---|
 | `auth.py` | JWT creation/validation, bcrypt password hashing, OAuth2 scheme, admin role check |
-| `database.py` | MongoDB singleton client; collections: chats, proposals, endpoints, buyer_sessions, onboarding |
+| `database.py` | Shared MongoClient plus dual-db helpers (`pravaha` legacy auth, `pravaha_app` newer app flows) and collection accessors for users, chats, proposals, calls, integrations, sync logs, automations, and onboarding |
 | `chatbot.py` | LangChain `ConversationalRetrievalChain` with `ConversationBufferMemory`; role-based system prompts |
 | `vectorbase.py` | Load PDFs from `input_documents/`, chunk text, generate Cohere embeddings, upsert/query Pinecone |
 | `call.py` | VAPI REST API wrapper — initiate calls, poll status, fetch transcripts/summaries |
@@ -511,7 +510,7 @@ Manages workflow automation: auto-send proposals on triggers, follow-up sequence
 
 All API calls target the FastAPI backend at `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`). No Next.js API routes are used — all logic lives in the FastAPI backend.
 
-Client wrapper: `src/lib/api.ts` (Axios instance with auth token injection).
+Client wrapper: `src/lib/api.ts` (Axios instance configured for cookie-based auth requests).
 
 ---
 
@@ -521,11 +520,25 @@ Client wrapper: `src/lib/api.ts` (Axios instance with auth token injection).
 
 | Collection | Description |
 |---|---|
-| `chats` | Conversation history per session |
-| `proposals` | Generated proposals with status and metadata |
+| `users` | User accounts and credentials in the legacy auth database |
+| `chats` | Internal chat session history |
+| `proposal` | Legacy singleton proposal storage |
+| `proposals` | Modern proposal records with buyer engagement and revision metadata |
+| `calls` | Voice call records, summaries, and CRM note data |
 | `endpoints` | Tracked API usage per user |
-| `buyer_sessions` | Public buyer chat sessions per proposal |
+| `integrations` | CRM OAuth tokens and provider connection state |
+| `sync_log` | CRM sync history and statuses |
 | `onboarding` | User onboarding step completion |
+| `agent_actions` | Internal AI or ops action logs |
+| `automations` | Automation definitions |
+| `automation_runs` | Automation execution history |
+| `proposal_revision_suggestions` | AI-generated proposal revision suggestions |
+| `daily_briefs` | Cached daily sales intelligence briefs |
+| `next_best_actions` | Cached next-best-action recommendations |
+| `email_campaigns` | Bulk email campaign records |
+| `followup_config` | Proposal follow-up automation settings |
+
+Buyer chat sessions are embedded on proposal documents rather than stored in a standalone `buyer_sessions` collection.
 
 ### Pinecone Vector Index
 
@@ -708,10 +721,10 @@ For production (Heroku/Render): `Procfile` is configured.
 
 ```bash
 cd Pravaha/frontend
-yarn install
-yarn dev          # development (port 3000)
-yarn build        # production build
-yarn start        # production server
+npm install
+npm run dev       # development (port 3000)
+npm run build     # production build
+npm run start     # production server
 ```
 
 ---

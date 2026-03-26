@@ -22,7 +22,7 @@ Pravaha/
 | Frontend | Next.js 16.2, React 18, TypeScript, Tailwind, shadcn/Radix, Axios |
 | Auth UX | JWT sign-in with secure cookies, optional Clerk-backed sign-up |
 | Backend | FastAPI, Starlette sessions, JWT bearer auth |
-| AI chat | LangChain + Groq `Llama3-8b-8192` role-based prompts |
+| AI chat | LangChain + Groq `llama-3.1-8b-instant` role-based prompts |
 | Retrieval | PyPDF loaders, text splitting, Cohere embeddings, Pinecone vector search |
 | Proposal generation | LLM summary/generation, markdown-to-HTML, external markdown-to-PDF service |
 | Persistence | MongoDB collections for proposals, calls, automations, logs, onboarding state |
