@@ -1,6 +1,5 @@
 "use client";
 
-// Showcase component for landing page
 import { LuPhone, LuFileText, LuUsers, LuMic, LuTrendingUp, LuCheck, LuTriangleAlert } from "react-icons/lu";
 
 const SHOWCASES = [

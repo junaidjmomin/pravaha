@@ -39,32 +39,32 @@ export function HowItWorks() {
           </p>
         </div>
 
-        <div className="grid gap-8 md:grid-cols-3">
-          {STEPS.map((step, i) => (
-            <div key={i} className="relative">
-              {/* Connector line */}
-              {i < STEPS.length - 1 && (
-                <div className="absolute left-1/2 top-12 hidden h-0.5 w-full bg-nb-border md:block" />
-              )}
-              
-              <div className="relative flex flex-col items-center text-center">
-                <div
-                  className={`relative z-10 flex h-24 w-24 items-center justify-center rounded-2xl border-2 border-nb-border ${step.color} text-white shadow-nb-md`}
-                >
-                  <step.icon size={36} />
-                </div>
-                <div className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-nb-border bg-nb-surface text-xs font-bold text-nb-fg shadow-nb-sm">
-                  {step.step}
+        <div className="relative">
+          {/* Connector lines - behind the cards */}
+          <div className="absolute left-0 right-0 top-12 hidden h-0.5 bg-nb-border md:block" style={{ marginLeft: '16.67%', marginRight: '16.67%' }} />
+          
+          <div className="grid gap-8 md:grid-cols-3">
+            {STEPS.map((step, i) => (
+              <div key={i} className="relative flex flex-col items-center text-center px-4">
+                <div className="relative">
+                  <div
+                    className={`relative z-10 flex h-24 w-24 items-center justify-center rounded-2xl border-2 border-nb-border ${step.color} text-white shadow-nb-md`}
+                  >
+                    <step.icon size={36} />
+                  </div>
+                  <div className="absolute -top-2 -right-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border-2 border-nb-border bg-nb-surface text-xs font-bold text-nb-fg shadow-nb-sm">
+                    {step.step}
+                  </div>
                 </div>
                 <h3 className="mt-6 text-xl font-bold text-nb-fg">
                   {step.title}
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-nb-fg-muted">
+                <p className="mt-2 max-w-xs text-sm leading-relaxed text-nb-fg-muted">
                   {step.desc}
                 </p>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </section>
