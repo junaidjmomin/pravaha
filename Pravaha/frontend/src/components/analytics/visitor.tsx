@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { useMemo } from "react";
 import ActionlessLineChart from "@/components/charts/actionless-line-chart";
 import Dribble from "@/components/icons/dribble";
 import Linkedin from "@/components/icons/linkedin";
@@ -34,11 +35,14 @@ const Visitor = ({ className, analytics, ...props }: any) => {
     chart: { series: ChartSeries[] };
   }
 
-  const visitors: VisitorsProps[] = [
-    { id: "dribbble", Icon: Dribble, title: "Dribbble", category: "Community", rate: 70, visit: 12350, chart: { series: normalizeSeries("Dribbble", analytics?.chartSeries) } },
-    { id: "linkedin", Icon: Linkedin, title: "LinkedIn", category: "Social Media", rate: 60, visit: 10275, chart: { series: normalizeSeries("LinkedIn", analytics?.chartSeries2) } },
-    { id: "twitter", Icon: Twitter, title: "Twitter / X", category: "Social Media", rate: 50, visit: 20348, chart: { series: normalizeSeries("Twitter / X", analytics?.chartSeries3) } },
-  ];
+  const visitors: VisitorsProps[] = useMemo(() => {
+    if (!analytics) return [];
+    return [
+      { id: "dribbble", Icon: Dribble, title: "Dribbble", category: "Community", rate: 70, visit: 12350, chart: { series: normalizeSeries("Dribbble", analytics.chartSeries) } },
+      { id: "linkedin", Icon: Linkedin, title: "LinkedIn", category: "Social Media", rate: 60, visit: 10275, chart: { series: normalizeSeries("LinkedIn", analytics.chartSeries2) } },
+      { id: "twitter", Icon: Twitter, title: "Twitter / X", category: "Social Media", rate: 50, visit: 20348, chart: { series: normalizeSeries("Twitter / X", analytics.chartSeries3) } },
+    ];
+  }, [analytics]);
 
   return (
     <div
@@ -68,7 +72,7 @@ const Visitor = ({ className, analytics, ...props }: any) => {
             </tr>
           </thead>
           <tbody>
-            {analytics && visitors.map((visitor) => (
+            {visitors.length > 0 && visitors.map((visitor) => (
               <tr
                 key={visitor.id}
                 style={{ borderBottom: "1px solid #F0F0E8", transition: "background 0.15s ease-out" }}
