@@ -52,12 +52,18 @@ async def create_automation(
 ):
     if body.type not in automation_service.AUTOMATION_TYPES:
         raise HTTPException(status_code=400, detail="Unsupported automation type")
-    return automation_service.create_automation(body.model_dump(), current_user.get("email", "admin"))
+    try:
+        return automation_service.create_automation(body.model_dump(), current_user.get("email", "admin"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.patch("/{automation_id}")
 async def update_automation(automation_id: str, body: AutomationUpdateRequest, _: str = Depends(is_admin)):
-    automation = automation_service.update_automation(automation_id, body.model_dump(exclude_none=True))
+    try:
+        automation = automation_service.update_automation(automation_id, body.model_dump(exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not automation:
         raise HTTPException(status_code=404, detail="Automation not found")
     return automation

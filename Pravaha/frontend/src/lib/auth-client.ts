@@ -52,7 +52,7 @@ const clearCookie = (name: string) => {
   document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
 };
 
-export const setAuthSession = (_accessToken: string, role: AuthRole, expiresInSeconds = 60 * 60 * 6) => {
+export const setAuthSession = (role: AuthRole, expiresInSeconds = 60 * 60 * 6) => {
   if (typeof window === "undefined") return;
 
   localStorage.setItem(AUTH_ROLE_KEY, role);
@@ -99,8 +99,8 @@ export const signInWithCredentials = async (identifier: string, password: string
   }
 
   const role = (data.role || "user") as AuthRole;
-  setAuthSession(data.access_token, role);
-  return { accessToken: data.access_token as string, role };
+  setAuthSession(role);
+  return { role };
 };
 
 export const registerAndSignIn = async ({

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from collections import Counter
 from typing import Any, Dict, List, Optional
 import os
 import uuid
@@ -8,6 +9,9 @@ from pymongo import MongoClient
 
 
 load_dotenv()
+
+LEGACY_DB_NAME = os.getenv("LEGACY_DB_NAME", "pravaha")
+APP_DB_NAME = os.getenv("APP_DB_NAME", "pravaha_app")
 
 # Singleton MongoClient — created once, reused across all requests
 _mongo_client: Optional[MongoClient] = None
@@ -409,6 +413,7 @@ class Database:
                 {
                     "call_id": call.get("call_id"),
                     "phone_number": call.get("phone_number"),
+                    "status": call.get("status"),
                     "summary": call.get("summary"),
                     "key_points": call.get("key_points", []),
                     "next_steps": call.get("next_steps", []),
@@ -416,9 +421,76 @@ class Database:
                     "crm_note": call.get("crm_note"),
                     "created_at": call.get("created_at"),
                     "duration_seconds": call.get("duration_seconds", 0),
+                    "follow_up_actions": call.get("follow_up_actions", []),
+                    "buying_signals": call.get("buying_signals", []),
+                    "open_questions": call.get("open_questions", []),
+                    "risk_level": call.get("risk_level"),
+                    "recommended_next_step": call.get("recommended_next_step"),
                 }
             )
         return insights
+
+    def get_call_insight_summary(self, limit: int = 10) -> Dict[str, Any]:
+        calls = self.get_recent_call_insights(limit=limit)
+
+        risk_breakdown: Counter[str] = Counter()
+        objection_counter: Counter[str] = Counter()
+        signal_counter: Counter[str] = Counter()
+        next_step_counter: Counter[str] = Counter()
+        total_duration_seconds = 0
+
+        for call in calls:
+            total_duration_seconds += int(call.get("duration_seconds", 0) or 0)
+            objection_summary = call.get("objection_summary") or {}
+            risk_level = (
+                objection_summary.get("risk_level")
+                or call.get("risk_level")
+                or "unknown"
+            )
+            risk_breakdown[str(risk_level).lower()] += 1
+
+            for item in objection_summary.get("objections", []) or []:
+                label = item.get("label") or item.get("type")
+                if label:
+                    objection_counter[str(label)] += 1
+
+            for item in objection_summary.get("buying_signals", []) or []:
+                label = item.get("label") or item.get("type")
+                if label:
+                    signal_counter[str(label)] += 1
+
+            for item in call.get("buying_signals", []) or []:
+                if isinstance(item, dict):
+                    label = item.get("label") or item.get("type")
+                    if label:
+                        signal_counter[str(label)] += 1
+                elif item:
+                    signal_counter[str(item)] += 1
+
+            for item in call.get("next_steps", []) or []:
+                if item:
+                    next_step_counter[str(item)] += 1
+
+            for item in call.get("follow_up_actions", []) or []:
+                if item:
+                    next_step_counter[str(item)] += 1
+
+        return {
+            "total_calls": len(calls),
+            "total_duration_seconds": total_duration_seconds,
+            "average_duration_seconds": round(total_duration_seconds / len(calls), 1) if calls else 0,
+            "risk_breakdown": dict(risk_breakdown),
+            "top_objections": [
+                {"label": label, "count": count} for label, count in objection_counter.most_common(5)
+            ],
+            "top_buying_signals": [
+                {"label": label, "count": count} for label, count in signal_counter.most_common(5)
+            ],
+            "top_next_steps": [
+                {"label": label, "count": count} for label, count in next_step_counter.most_common(5)
+            ],
+            "recent_calls": calls,
+        }
 
     # Agent actions
     def save_agent_action(
@@ -951,5 +1023,6 @@ class Database:
 
 
 # Global database instance — single shared connection across the app
-db = Database("pravaha")
+db = Database(LEGACY_DB_NAME)
+app_db = Database(APP_DB_NAME)
 

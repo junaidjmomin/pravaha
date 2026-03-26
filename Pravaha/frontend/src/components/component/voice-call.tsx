@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import axios from "axios";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
 type CallStatus = {
@@ -53,6 +53,17 @@ type CallHistoryItem = {
   summary?: string;
 };
 
+type CallInsights = {
+  total_calls?: number;
+  total_duration_seconds?: number;
+  average_duration_seconds?: number;
+  risk_breakdown?: Record<string, number>;
+  top_objections?: Array<{ label?: string; count?: number }>;
+  top_buying_signals?: Array<{ label?: string; count?: number }>;
+  top_next_steps?: Array<{ label?: string; count?: number }>;
+  recent_calls?: CallStatus[];
+};
+
 interface CoachingTip {
   type: "objection" | "opportunity" | "question" | "signal" | "none";
   detected: string;
@@ -85,6 +96,7 @@ export function VoiceCall() {
   const [copiedCrmNote, setCopiedCrmNote] = useState(false);
   const [coachingTips, setCoachingTips] = useState<CoachingTip[]>([]);
   const [wsConnected, setWsConnected] = useState(false);
+  const [callInsights, setCallInsights] = useState<CallInsights | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
   const isTerminal = useMemo(
@@ -100,6 +112,59 @@ export function VoiceCall() {
     summary?.automation_followups ||
     summary?.follow_up_actions ||
     [];
+
+  const loadCallInsights = useCallback(async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/admin/call_insights`, {
+        headers: getAuthHeaders(),
+        params: { limit: 10 },
+      });
+      setCallInsights(response.data);
+    } catch {
+      setCallInsights(null);
+    }
+  }, []);
+
+  const fetchSummary = useCallback(async (targetCallId?: string) => {
+    setRefreshingSummary(true);
+    try {
+      const response = await axios.get(`${API_BASE_URL}/admin/get_last_summary`, {
+        params: targetCallId ? { call_id: targetCallId } : undefined,
+        headers: getAuthHeaders(),
+      });
+      setSummary(response.data);
+      setCopiedCrmNote(false);
+      void loadCallInsights();
+      toast.success("Call summary refreshed");
+    } catch (error: any) {
+      const message = error?.response?.data?.detail || error?.message || "Failed to fetch call summary";
+      toast.error(message);
+    } finally {
+      setRefreshingSummary(false);
+    }
+  }, [loadCallInsights]);
+
+  useEffect(() => {
+    if (!callId || !status?.status) return;
+
+    setHistory((current) => {
+      const next = current.filter((item) => item.callId !== callId);
+      return [
+        {
+          callId,
+          phoneNumber: phoneNumber || status.phone_number || "",
+          status: status.status || "unknown",
+          startedAt: status.started_at || new Date().toISOString(),
+          summary: summary?.summary,
+        },
+        ...next,
+      ].slice(0, 5);
+    });
+  }, [callId, status?.status, status?.started_at, summary?.summary, phoneNumber, status?.phone_number]);
+
+  useEffect(() => {
+    void loadCallInsights();
+  }, [loadCallInsights]);
 
   useEffect(() => {
     if (!callId) return;
@@ -132,43 +197,7 @@ export function VoiceCall() {
       active = false;
       window.clearInterval(interval);
     };
-  }, [callId]);
-
-  useEffect(() => {
-    if (!callId || !status?.status) return;
-
-    setHistory((current) => {
-      const next = current.filter((item) => item.callId !== callId);
-      return [
-        {
-          callId,
-          phoneNumber: phoneNumber || status.phone_number || "",
-          status: status.status || "unknown",
-          startedAt: status.started_at || new Date().toISOString(),
-          summary: summary?.summary,
-        },
-        ...next,
-      ].slice(0, 5);
-    });
-  }, [callId, status?.status, status?.started_at, summary?.summary, phoneNumber, status?.phone_number]);
-
-  const fetchSummary = async (targetCallId?: string) => {
-    setRefreshingSummary(true);
-    try {
-      const response = await axios.get(`${API_BASE_URL}/admin/get_last_summary`, {
-        params: targetCallId ? { call_id: targetCallId } : undefined,
-        headers: getAuthHeaders(),
-      });
-      setSummary(response.data);
-      setCopiedCrmNote(false);
-      toast.success("Call summary refreshed");
-    } catch (error: any) {
-      const message = error?.response?.data?.detail || error?.message || "Failed to fetch call summary";
-      toast.error(message);
-    } finally {
-      setRefreshingSummary(false);
-    }
-  };
+  }, [callId, fetchSummary]);
 
   const copyCrmNote = async () => {
     if (!crmNote.trim()) {
@@ -507,6 +536,35 @@ export function VoiceCall() {
                   The latest call summary appears here after a call completes. Use the refresh button once the backend has
                   a finished call.
                 </p>
+              )}
+            </div>
+          </section>
+
+          <section className="rounded-[28px] border-2 border-black bg-[#DBEAFE] p-5 shadow-[8px_8px_0_#000]">
+            <p className="text-sm font-black uppercase tracking-[0.2em] text-sky-900">Call intelligence</p>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-2xl border-2 border-black bg-white p-3 shadow-[4px_4px_0_#000]">
+                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Recent calls</p>
+                <p className="mt-2 text-2xl font-black">{callInsights?.total_calls ?? 0}</p>
+              </div>
+              <div className="rounded-2xl border-2 border-black bg-white p-3 shadow-[4px_4px_0_#000]">
+                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Avg duration</p>
+                <p className="mt-2 text-2xl font-black">{callInsights?.average_duration_seconds ? `${callInsights.average_duration_seconds}s` : "0s"}</p>
+              </div>
+            </div>
+            <div className="mt-4 space-y-3">
+              <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Top objections</div>
+              {callInsights?.top_objections?.length ? (
+                callInsights.top_objections.slice(0, 3).map((item) => (
+                  <div key={item.label} className="rounded-xl border-2 border-black bg-white px-3 py-2 text-sm font-medium shadow-[3px_3px_0_#000]">
+                    <div className="font-black text-slate-950">{item.label || "Unknown"}</div>
+                    <div className="text-xs text-slate-500">{item.count || 0} mentions</div>
+                  </div>
+                ))
+              ) : (
+                <div className="rounded-xl border-2 border-dashed border-black bg-white px-3 py-3 text-sm font-medium text-slate-500">
+                  No call insights yet.
+                </div>
               )}
             </div>
           </section>

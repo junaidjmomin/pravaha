@@ -16,16 +16,55 @@ import axios from "axios";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
-import { LuFileText, LuZap, LuRefreshCw, LuTrendingUp, LuTarget, LuBarChart3, LuUsers } from "react-icons/lu";
+import { LuFileText, LuZap, LuRefreshCw, LuTrendingUp, LuTarget, LuUsers } from "react-icons/lu";
 
-const KPICard = ({ label, value, color, icon: Icon, trend }: { label: string; value: string | number; color: string; icon: React.ElementType; trend?: string }) => (
-  <div style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", padding: "24px", position: "relative", overflow: "hidden" }}>
-    <div style={{ position: "absolute", top: "-8px", right: "-8px", width: "80px", height: "80px", backgroundColor: color, opacity: 0.08, borderRadius: "50%" }} />
+const KPICard = ({
+  label,
+  value,
+  color,
+  icon: Icon,
+  trend,
+}: {
+  label: string;
+  value: string | number;
+  color: string;
+  icon: React.ElementType;
+  trend?: string;
+}) => (
+  <div
+    style={{
+      backgroundColor: "#FFFFFF",
+      border: "2px solid #1A1A1A",
+      borderRadius: "16px",
+      boxShadow: "4px 4px 0px #1A1A1A",
+      padding: "24px",
+      position: "relative",
+      overflow: "hidden",
+    }}
+  >
+    <div
+      style={{
+        position: "absolute",
+        top: "-8px",
+        right: "-8px",
+        width: "80px",
+        height: "80px",
+        backgroundColor: color,
+        opacity: 0.08,
+        borderRadius: "50%",
+      }}
+    />
     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", position: "relative", zIndex: 1 }}>
       <div>
-        <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "12px" }}>{label}</div>
+        <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "12px" }}>
+          {label}
+        </div>
         <div style={{ fontSize: "2.5rem", fontWeight: 800, color: "#1A1A1A", lineHeight: 1, marginBottom: "8px" }}>{value}</div>
-        {trend && <div style={{ fontSize: "0.75rem", fontWeight: 600, color: trend.startsWith("+") ? "#22C55E" : "#EF4444", display: "flex", alignItems: "center", gap: "4px" }}><LuTrendingUp size={12} /> {trend}</div>}
+        {trend ? (
+          <div style={{ fontSize: "0.75rem", fontWeight: 600, color: trend.startsWith("+") ? "#22C55E" : "#EF4444", display: "flex", alignItems: "center", gap: "4px" }}>
+            <LuTrendingUp size={12} /> {trend}
+          </div>
+        ) : null}
       </div>
       <div style={{ width: "48px", height: "48px", backgroundColor: color, border: "2px solid #1A1A1A", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "2px 2px 0px rgba(26, 26, 26, 0.2)" }}>
         <Icon size={24} color="#FFFFFF" />
@@ -43,6 +82,7 @@ const SectionHeader = ({ title, subtitle }: { title: string; subtitle?: string }
 
 const Page = () => {
   const [analytics, setAnalytics] = useState<any>(undefined);
+  const [callInsights, setCallInsights] = useState<any>(undefined);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
@@ -63,41 +103,101 @@ const Page = () => {
     }
   }, [router]);
 
-  useEffect(() => { void loadAnalytics(); }, [loadAnalytics]);
+  const loadCallInsights = useCallback(async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/admin/call_insights`, {
+        headers: getAuthHeaders(),
+        params: { limit: 10 },
+      });
+      setCallInsights(response.data);
+    } catch {
+      setCallInsights(undefined);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAnalytics();
+  }, [loadAnalytics]);
+
+  useEffect(() => {
+    void loadCallInsights();
+  }, [loadCallInsights]);
 
   const generateProposal = () => {
-    toast.promise(
-      axios.get(`${API_BASE_URL}/admin/generate_proposal`, { headers: getAuthHeaders() }),
-      {
-        loading: "Generating proposal with AI… this may take a moment.",
-        success: "Proposal generated successfully! 🎉",
-        error: "Failed to generate proposal. Please try again.",
-      }
-    );
+    toast.promise(axios.get(`${API_BASE_URL}/admin/generate_proposal`, { headers: getAuthHeaders() }), {
+      loading: "Generating proposal with AI... this may take a moment.",
+      success: "Proposal generated successfully!",
+      error: "Failed to generate proposal. Please try again.",
+    });
   };
+
+  const activeLeadCount =
+    analytics?.analytics?.details?.find((detail: { title?: string; count?: number }) => detail.title === "Active Leads")
+      ?.count ?? "—";
 
   return (
     <div style={{ minHeight: "100vh", paddingBottom: "40px" }}>
-      {/* Premium Header */}
       <div style={{ marginBottom: "40px", display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "24px" }}>
         <div>
-          <h1 style={{ fontWeight: 900, fontSize: "2.25rem", color: "#1A1A1A", margin: 0, lineHeight: 1.1, letterSpacing: "-0.02em" }}>Sales Dashboard</h1>
+          <h1 style={{ fontWeight: 900, fontSize: "2.25rem", color: "#1A1A1A", margin: 0, lineHeight: 1.1, letterSpacing: "-0.02em" }}>
+            Sales Dashboard
+          </h1>
           <p style={{ color: "#9CA3AF", fontSize: "1rem", marginTop: "8px", margin: 0 }}>Real-time AI-powered insights for your sales operations</p>
         </div>
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", justifyContent: "flex-end" }}>
           <button
             onClick={loadAnalytics}
-            style={{ padding: "12px 20px", backgroundColor: "#FFFFFF", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "12px", fontWeight: 700, fontSize: "0.9rem", cursor: "pointer", boxShadow: "3px 3px 0px #1A1A1A", display: "flex", alignItems: "center", gap: "8px", transition: "all 0.15s ease-out" }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "1px 1px 0px #1A1A1A"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "3px 3px 0px #1A1A1A"; }}
+            style={{
+              padding: "12px 20px",
+              backgroundColor: "#FFFFFF",
+              color: "#1A1A1A",
+              border: "2px solid #1A1A1A",
+              borderRadius: "12px",
+              fontWeight: 700,
+              fontSize: "0.9rem",
+              cursor: "pointer",
+              boxShadow: "3px 3px 0px #1A1A1A",
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              transition: "all 0.15s ease-out",
+            }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)";
+              (e.currentTarget as HTMLElement).style.boxShadow = "1px 1px 0px #1A1A1A";
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLElement).style.transform = "translate(0,0)";
+              (e.currentTarget as HTMLElement).style.boxShadow = "3px 3px 0px #1A1A1A";
+            }}
           >
             <LuRefreshCw size={16} /> Refresh
           </button>
           <button
             onClick={generateProposal}
-            style={{ padding: "12px 24px", backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "12px", fontWeight: 800, fontSize: "0.95rem", cursor: "pointer", boxShadow: "4px 4px 0px #1A1A1A", display: "flex", alignItems: "center", gap: "8px", transition: "all 0.15s ease-out" }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "2px 2px 0px #1A1A1A"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "4px 4px 0px #1A1A1A"; }}
+            style={{
+              padding: "12px 24px",
+              backgroundColor: "#6366F1",
+              color: "#FFFFFF",
+              border: "2px solid #1A1A1A",
+              borderRadius: "12px",
+              fontWeight: 800,
+              fontSize: "0.95rem",
+              cursor: "pointer",
+              boxShadow: "4px 4px 0px #1A1A1A",
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              transition: "all 0.15s ease-out",
+            }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)";
+              (e.currentTarget as HTMLElement).style.boxShadow = "2px 2px 0px #1A1A1A";
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLElement).style.transform = "translate(0,0)";
+              (e.currentTarget as HTMLElement).style.boxShadow = "4px 4px 0px #1A1A1A";
+            }}
           >
             <LuFileText size={18} /> Generate Proposal
           </button>
@@ -109,25 +209,23 @@ const Page = () => {
           <div style={{ width: "64px", height: "64px", backgroundColor: "#6366F1", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", display: "flex", alignItems: "center", justifyContent: "center", animation: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite" }}>
             <LuZap size={32} color="white" />
           </div>
-          <div style={{ fontWeight: 700, fontSize: "1.1rem", color: "#1A1A1A" }}>Loading analytics…</div>
+          <div style={{ fontWeight: 700, fontSize: "1.1rem", color: "#1A1A1A" }}>Loading analytics...</div>
           <div style={{ fontSize: "0.875rem", color: "#9CA3AF" }}>Fetching your real-time data</div>
         </div>
       )}
 
       {analytics && (
         <div style={{ display: "grid", gap: "32px" }}>
-          {/* KPI Section */}
           <div>
             <SectionHeader title="Key Performance Indicators" subtitle="Your sales metrics at a glance" />
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <KPICard label="Total Proposals" value={analytics?.averagePos?.avgCount ?? "—"} color="#6366F1" icon={LuFileText} trend="+12% this month" />
-              <KPICard label="Proposal Views" value={analytics?.visitors?.total ?? "—"} color="#FF6B9D" icon={LuTarget} trend="+8% vs last week" />
-              <KPICard label="Conversion Rate" value={`${analytics?.sales?.rate ?? "—"}%`} color="#22C55E" icon={LuTrendingUp} trend="+5% this month" />
-              <KPICard label="Active Leads" value={analytics?.users?.length ?? "—"} color="#FF6633" icon={LuUsers} trend="+18 new leads" />
+              <KPICard label="Total Proposals" value={analytics?.averagePos?.avgCount ?? "—"} color="#6366F1" icon={LuFileText} />
+              <KPICard label="Proposal Views" value={analytics?.visitors?.total ?? "—"} color="#FF6B9D" icon={LuTarget} />
+              <KPICard label="Conversion Rate" value={analytics?.sales?.rate ?? "—"} color="#22C55E" icon={LuTrendingUp} />
+              <KPICard label="Active Leads" value={activeLeadCount} color="#FF6633" icon={LuUsers} />
             </div>
           </div>
 
-          {/* Intelligence Section */}
           <div className="grid grid-cols-12 gap-6">
             <div className="col-span-12 lg:col-span-6">
               <div style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", padding: "24px", height: "100%" }}>
@@ -143,7 +241,93 @@ const Page = () => {
             </div>
           </div>
 
-          {/* Analytics Charts Section */}
+          <div>
+            <SectionHeader title="Call Intelligence" subtitle="Recent call summaries and recurring call signals" />
+            <div className="grid grid-cols-12 gap-6">
+              <div className="col-span-12 lg:col-span-4">
+                <div style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", padding: "24px", height: "100%" }}>
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
+                    <div className="rounded-2xl border-2 border-black bg-[#FFF7ED] p-4 shadow-[3px_3px_0_#000]">
+                      <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Recent calls</p>
+                      <p className="mt-2 text-2xl font-black">{callInsights?.total_calls ?? 0}</p>
+                    </div>
+                    <div className="rounded-2xl border-2 border-black bg-[#DCFCE7] p-4 shadow-[3px_3px_0_#000]">
+                      <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Avg duration</p>
+                      <p className="mt-2 text-2xl font-black">{callInsights?.average_duration_seconds ? `${callInsights.average_duration_seconds}s` : "0s"}</p>
+                    </div>
+                    <div className="rounded-2xl border-2 border-black bg-[#FEE2E2] p-4 shadow-[3px_3px_0_#000]">
+                      <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">High risk</p>
+                      <p className="mt-2 text-2xl font-black">{callInsights?.risk_breakdown?.high || callInsights?.risk_breakdown?.critical || 0}</p>
+                    </div>
+                    <div className="rounded-2xl border-2 border-black bg-[#E0F2FE] p-4 shadow-[3px_3px_0_#000]">
+                      <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Signals</p>
+                      <p className="mt-2 text-2xl font-black">{callInsights?.top_buying_signals?.length || 0}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 space-y-3">
+                    <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Top objections</div>
+                    {callInsights?.top_objections?.length ? (
+                      callInsights.top_objections.slice(0, 4).map((item: { label?: string; count?: number }) => (
+                        <div key={item.label} className="rounded-xl border-2 border-black bg-white px-3 py-2 text-sm font-medium shadow-[3px_3px_0_#000]">
+                          <div className="font-black text-slate-950">{item.label || "Unknown"}</div>
+                          <div className="text-xs text-slate-500">{item.count || 0} mentions</div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="rounded-xl border-2 border-dashed border-black bg-white px-3 py-3 text-sm font-medium text-slate-500">
+                        No call objections recorded yet.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="col-span-12 lg:col-span-8">
+                <div style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "16px", boxShadow: "4px 4px 0px #1A1A1A", padding: "24px", height: "100%" }}>
+                  <div className="flex items-center justify-between gap-4">
+                    <SectionHeader title="Recent Calls" subtitle="Summaries pulled from stored call records" />
+                    <div className="rounded-full border-2 border-black bg-[#DBEAFE] px-3 py-1 text-xs font-black uppercase tracking-[0.2em] text-sky-900">
+                      {callInsights?.recent_calls?.length || 0} stored
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {callInsights?.recent_calls?.length ? (
+                      callInsights.recent_calls.slice(0, 4).map((call: any) => (
+                        <div key={call.call_id || call.phone_number} className="rounded-2xl border-2 border-black bg-[#FFFDF7] p-4 shadow-[4px_4px_0_#000]">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <div className="text-sm font-black">{call.phone_number || call.call_id || "Unknown call"}</div>
+                              <div className="mt-1 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
+                                {call.created_at ? new Date(call.created_at).toLocaleString() : "No timestamp"}
+                              </div>
+                            </div>
+                            <span className="rounded-full border-2 border-black bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.2em]">
+                              {call.risk_level || call.objection_summary?.risk_level || "unknown"}
+                            </span>
+                          </div>
+                          <p className="mt-3 text-sm font-medium leading-6 text-slate-700">{call.summary || "No summary available."}</p>
+                          {!!call.key_points?.length && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {call.key_points.slice(0, 3).map((point: string) => (
+                                <span key={point} className="rounded-full border-2 border-black bg-white px-3 py-1 text-xs font-black">
+                                  {point}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    ) : (
+                      <div className="rounded-2xl border-2 border-dashed border-black bg-slate-50 p-5 text-sm font-medium text-slate-500">
+                        No recent call summaries have been stored yet.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div>
             <SectionHeader title="Performance Analytics" subtitle="Detailed trends and insights" />
             <div className="grid grid-cols-12 gap-6">
@@ -156,7 +340,6 @@ const Page = () => {
             </div>
           </div>
 
-          {/* Traffic & Engagement Section */}
           <div>
             <SectionHeader title="Traffic & Engagement" subtitle="How your audience interacts with proposals" />
             <div className="grid grid-cols-12 gap-6">
@@ -169,7 +352,6 @@ const Page = () => {
             </div>
           </div>
 
-          {/* Sales & Country Insights */}
           <div>
             <SectionHeader title="Sales Performance" subtitle="Geographic and completion metrics" />
             <div className="grid grid-cols-12 gap-6">
@@ -183,7 +365,6 @@ const Page = () => {
             </div>
           </div>
 
-          {/* Leads & Follow-up Section */}
           <div>
             <SectionHeader title="Recent Leads & Actions" subtitle="Latest prospect activity and tasks" />
             <div className="grid grid-cols-12 gap-6">

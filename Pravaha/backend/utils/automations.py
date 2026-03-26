@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 import os
 
-from utils.database import Database, db
+from pymongo import ReturnDocument
+
+from utils.database import APP_DB_NAME, Database
 from utils.chatbot import ChatBot
 from utils.vectorbase import PDFProcessor
 from utils.bulkEmailSend import BulkEmailSender
@@ -23,9 +25,14 @@ AUTOMATION_TYPES = {
     "manager_daily_brief",
 }
 
+DEFAULT_INTERVAL_MINUTES = 60
+DEFAULT_RETRY_LIMIT = 3
+DEFAULT_RETRY_BACKOFF_MINUTES = 15
+CUSTOMER_FACING_AUTOMATION_TYPES = {"trigger_reminder"}
+
 
 def _db() -> Database:
-    return Database("pravaha_app")
+    return Database(APP_DB_NAME)
 
 
 def _automations_collection():
@@ -42,12 +49,94 @@ def _serialize(doc: Dict[str, Any]) -> Dict[str, Any]:
     return data
 
 
+def _normalize_schedule(schedule: Optional[Dict[str, Any]], now: Optional[datetime] = None) -> Dict[str, Any]:
+    now = now or datetime.utcnow()
+    payload = dict(schedule or {})
+    raw_mode = payload.get("mode") or payload.get("type") or payload.get("trigger") or payload.get("frequency")
+    has_interval_fields = any(
+        key in payload for key in ("interval_minutes", "every_minutes", "interval_hours", "every_hours", "interval")
+    )
+    mode = str(raw_mode or ("interval" if has_interval_fields else "manual")).strip().lower()
+    if mode in {"hourly", "hours", "interval_hours"}:
+        mode = "interval"
+    if mode not in {"manual", "interval"}:
+        raise ValueError("Unsupported schedule mode. Only manual and interval schedules are supported.")
+
+    interval_value = (
+        payload.get("interval_minutes")
+        or payload.get("every_minutes")
+        or (
+            int(payload.get("interval_hours") or payload.get("every_hours") or payload.get("interval") or 0) * 60
+            if payload.get("interval_hours") or payload.get("every_hours") or payload.get("interval")
+            else None
+        )
+        or DEFAULT_INTERVAL_MINUTES
+    )
+    interval_minutes = int(interval_value)
+    next_run_at = payload.get("next_run_at")
+    if isinstance(next_run_at, str):
+        try:
+            next_run_at = datetime.fromisoformat(next_run_at)
+        except ValueError:
+            next_run_at = None
+    if mode == "interval" and next_run_at is None:
+        next_run_at = now + timedelta(minutes=max(1, interval_minutes))
+    return {
+        **payload,
+        "mode": mode,
+        "interval_minutes": max(1, interval_minutes),
+        "next_run_at": next_run_at,
+    }
+
+
+def _normalize_config(automation_type: str, config: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    payload = dict(config or {})
+    payload.setdefault("retry_limit", DEFAULT_RETRY_LIMIT)
+    payload.setdefault("retry_backoff_minutes", DEFAULT_RETRY_BACKOFF_MINUTES)
+    if automation_type in CUSTOMER_FACING_AUTOMATION_TYPES:
+        payload.setdefault("review_required", True)
+    else:
+        payload.setdefault("review_required", False)
+    return payload
+
+
+def _next_run_for_schedule(schedule: Dict[str, Any], from_time: Optional[datetime] = None) -> Optional[datetime]:
+    mode = schedule.get("mode", "manual")
+    if mode != "interval":
+        return None
+    base = from_time or datetime.utcnow()
+    interval_minutes = int(schedule.get("interval_minutes") or DEFAULT_INTERVAL_MINUTES)
+    return base + timedelta(minutes=max(1, interval_minutes))
+
+
+def _safe_error_text(error: Optional[str]) -> Optional[str]:
+    if not error:
+        return None
+    return error[:1000]
+
+
 def list_automations() -> List[Dict[str, Any]]:
-    return list(_automations_collection().find({}, {"_id": 0}).sort("updated_at", -1))
+    ensure_default_automations()
+    items = list(_automations_collection().find({}, {"_id": 0}).sort("updated_at", -1))
+    normalized: List[Dict[str, Any]] = []
+    for item in items:
+        schedule = item.get("schedule")
+        if not schedule:
+            normalized.append(item)
+            continue
+        try:
+            item["schedule"] = _normalize_schedule(schedule)
+        except ValueError:
+            item["runtime_status"] = item.get("runtime_status") or "unsupported_schedule"
+            item["next_run_at"] = None
+        normalized.append(item)
+    return normalized
 
 
 def create_automation(payload: Dict[str, Any], created_by: str) -> Dict[str, Any]:
     now = datetime.utcnow()
+    schedule = _normalize_schedule(payload.get("schedule"), now=now)
+    config = _normalize_config(payload["type"], payload.get("config"))
     automation = {
         "automation_id": str(uuid4()),
         "name": payload["name"],
@@ -55,13 +144,18 @@ def create_automation(payload: Dict[str, Any], created_by: str) -> Dict[str, Any
         "description": payload.get("description", ""),
         "enabled": payload.get("enabled", True),
         "scope": payload.get("scope", {}),
-        "schedule": payload.get("schedule", {}),
-        "config": payload.get("config", {}),
+        "schedule": schedule,
+        "config": config,
         "created_by": created_by,
         "created_at": now,
         "updated_at": now,
         "last_run_at": None,
         "last_run_status": None,
+        "last_error": None,
+        "retry_count": 0,
+        "runtime_status": "idle",
+        "next_run_at": schedule.get("next_run_at"),
+        "dead_lettered_at": None,
     }
     _automations_collection().insert_one(automation)
     return _serialize(automation)
@@ -74,17 +168,83 @@ def get_automation(automation_id: str) -> Optional[Dict[str, Any]]:
 def update_automation(automation_id: str, payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     update = {key: value for key, value in payload.items() if value is not None}
     if update:
+        existing = get_automation(automation_id)
+        if not existing:
+            return None
+        if "schedule" in update:
+            update["schedule"] = _normalize_schedule(update["schedule"])
+            update["next_run_at"] = update["schedule"].get("next_run_at")
+        if "config" in update:
+            update["config"] = _normalize_config(existing.get("type", ""), update["config"])
         update["updated_at"] = datetime.utcnow()
         _automations_collection().update_one({"automation_id": automation_id}, {"$set": update})
     return get_automation(automation_id)
 
 
 def toggle_automation(automation_id: str, enabled: bool) -> Optional[Dict[str, Any]]:
+    current = get_automation(automation_id)
+    if not current:
+        return None
+    schedule = _normalize_schedule(current.get("schedule"))
+    next_run_at = _next_run_for_schedule(schedule) if enabled else None
     _automations_collection().update_one(
         {"automation_id": automation_id},
-        {"$set": {"enabled": enabled, "updated_at": datetime.utcnow()}},
+        {
+            "$set": {
+                "enabled": enabled,
+                "updated_at": datetime.utcnow(),
+                "runtime_status": "idle" if enabled else "paused",
+                "next_run_at": next_run_at,
+                "retry_count": 0 if enabled else current.get("retry_count", 0),
+                "dead_lettered_at": None if enabled else current.get("dead_lettered_at"),
+            }
+        },
     )
     return get_automation(automation_id)
+
+
+def ensure_default_automations() -> None:
+    now = datetime.utcnow()
+    defaults = [
+        {
+            "name": "Stale Proposal Follow-up",
+            "type": "trigger_reminder",
+            "description": "Review or send follow-ups for stale proposals on a recurring interval.",
+            "enabled": False,
+            "scope": {},
+            "schedule": _normalize_schedule({"mode": "interval", "interval_minutes": 60}, now=now),
+            "config": _normalize_config("trigger_reminder", {"review_required": True, "retry_limit": 2}),
+        },
+        {
+            "name": "Manager Daily Brief",
+            "type": "manager_daily_brief",
+            "description": "Generate a recurring manager brief from recent proposals, calls, syncs, and email activity.",
+            "enabled": False,
+            "scope": {},
+            "schedule": _normalize_schedule({"mode": "interval", "interval_minutes": 1440}, now=now),
+            "config": _normalize_config("manager_daily_brief", {"review_required": False, "retry_limit": 2}),
+        },
+    ]
+
+    for item in defaults:
+        _automations_collection().update_one(
+            {"name": item["name"]},
+            {
+                "$setOnInsert": {
+                    "automation_id": str(uuid4()),
+                    "created_at": now,
+                    "last_run_at": None,
+                    "last_run_status": None,
+                    "last_error": None,
+                    "retry_count": 0,
+                    "runtime_status": "idle" if item["enabled"] else "paused",
+                    "dead_lettered_at": None,
+                    **item,
+                    "next_run_at": item["schedule"].get("next_run_at"),
+                }
+            },
+            upsert=True,
+        )
 
 
 def _build_result(automation: Dict[str, Any], input_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -113,7 +273,7 @@ def _run_summarize_transcript(automation: Dict[str, Any], input_data: Dict[str, 
         call_id = input_data.get("call_id")
 
         if not transcript and call_id:
-            call_data = db.get_call_by_id(call_id)
+            call_data = _db().get_call_by_id(call_id)
             if call_data:
                 transcript = call_data.get("transcript", "")
 
@@ -181,7 +341,7 @@ def _run_prepare_crm_note(automation: Dict[str, Any], input_data: Dict[str, Any]
             return {"error": "call_id required"}
 
         # Fetch call summary
-        call_data = db.get_call_by_id(call_id)
+        call_data = _db().get_call_by_id(call_id)
         if not call_data:
             return {"error": "Call not found"}
 
@@ -210,7 +370,9 @@ def _run_trigger_reminder(automation: Dict[str, Any], input_data: Dict[str, Any]
     """Send follow-up emails for stale proposals."""
     try:
         # Get stale proposals
-        stale_proposals = db.get_stale_proposals(stale_hours=48)
+        automation_db = _db()
+        stale_hours = int(automation.get("config", {}).get("stale_hours") or 48)
+        stale_proposals = automation_db.get_stale_proposals(stale_hours=stale_hours)
 
         if not stale_proposals:
             return {"reminders_sent": 0, "proposal_ids": []}
@@ -263,11 +425,13 @@ Sales Team"""
                     proposal_ids.append(proposal_id)
 
                     # Mark follow-up sent
-                    db.mark_followup_sent(proposal_id)
+                    automation_db.mark_followup_sent(proposal_id)
                 except Exception as email_error:
                     pass  # Log but continue with other proposals
 
-        sender.connect()._connection.quit() if hasattr(sender, '_connection') else None
+        connection = getattr(sender, "_connection", None)
+        if connection:
+            connection.quit()
 
         return {
             "reminders_sent": reminders_sent,
@@ -282,10 +446,11 @@ def _run_manager_daily_brief(automation: Dict[str, Any], input_data: Dict[str, A
     """Generate and save a manager's daily brief."""
     try:
         # Replicate daily_brief endpoint logic
-        proposals = db.get_all_proposals_list()
-        calls = db.get_recent_call_insights(limit=20)
-        sync_log = db.get_sync_log(limit=20)
-        email_data = db.get_email_insights(limit=10)
+        automation_db = _db()
+        proposals = automation_db.get_all_proposals_list()
+        calls = automation_db.get_recent_call_insights(limit=20)
+        sync_log = automation_db.get_sync_log(limit=20)
+        email_data = automation_db.get_email_insights(limit=10)
 
         proposal_views = sum(int(p.get("views", 0) or 0) for p in proposals)
         buyer_sessions = sum(len(p.get("buyer_sessions", []) or []) for p in proposals)
@@ -361,9 +526,11 @@ def _run_manager_daily_brief(automation: Dict[str, Any], input_data: Dict[str, A
         }
 
         # Save to database
-        db.save_daily_brief(
-            user_id=input_data.get("user_id", "manager"),
-            brief_data=brief_data
+        automation_db.save_daily_brief(
+            scope_key=input_data.get("user_id", "manager"),
+            brief_type="manager_daily_brief",
+            content=brief_data,
+            metadata={"source": "automation", "automation_type": automation.get("type")},
         )
 
         return {
@@ -376,49 +543,255 @@ def _run_manager_daily_brief(automation: Dict[str, Any], input_data: Dict[str, A
         return {"error": str(e)}
 
 
+def _claim_automation(
+    automation_id: str,
+    now: datetime,
+    runner: str,
+    *,
+    require_enabled: bool = True,
+) -> Optional[Dict[str, Any]]:
+    query: Dict[str, Any] = {
+        "automation_id": automation_id,
+        "$or": [{"runtime_status": {"$exists": False}}, {"runtime_status": {"$ne": "running"}}],
+    }
+    if require_enabled:
+        query["enabled"] = True
+
+    return _automations_collection().find_one_and_update(
+        query,
+        {
+            "$set": {
+                "runtime_status": "running",
+                "claimed_at": now,
+                "claimed_by": runner,
+                "updated_at": now,
+            }
+        },
+        return_document=ReturnDocument.AFTER,
+        projection={"_id": 0},
+    )
+
+
+def _build_run_doc(
+    automation: Dict[str, Any],
+    input_data: Dict[str, Any],
+    output: Dict[str, Any],
+    status: str,
+    triggered_by: str,
+    started_at: datetime,
+    completed_at: datetime,
+    error: Optional[str] = None,
+) -> Dict[str, Any]:
+    return {
+        "run_id": str(uuid4()),
+        "automation_id": automation.get("automation_id"),
+        "automation_name": automation.get("name"),
+        "automation_type": automation.get("type"),
+        "input": input_data,
+        "output": output,
+        "status": status,
+        "error": _safe_error_text(error),
+        "triggered_by": triggered_by,
+        "started_at": started_at,
+        "completed_at": completed_at,
+        "finished_at": completed_at,
+    }
+
+
+def _finalize_run(
+    automation: Dict[str, Any],
+    run_doc: Dict[str, Any],
+    *,
+    success: bool,
+    now: datetime,
+    error: Optional[str] = None,
+    preserve_retry_state: bool = False,
+) -> Dict[str, Any]:
+    schedule = _normalize_schedule(automation.get("schedule"))
+    config = _normalize_config(automation.get("type", ""), automation.get("config"))
+    retry_count = int(automation.get("retry_count") or 0)
+    retry_limit = int(config.get("retry_limit") or DEFAULT_RETRY_LIMIT)
+    next_run_at: Optional[datetime] = None
+    runtime_status = "idle"
+    dead_lettered_at = automation.get("dead_lettered_at")
+    review_required = bool(config.get("review_required")) and not success and preserve_retry_state
+    review_required_reason = None
+    dead_lettered = False
+    dead_letter_reason = None
+
+    if success:
+        retry_count = 0
+        dead_lettered_at = None
+        next_run_at = _next_run_for_schedule(schedule, now)
+    elif preserve_retry_state:
+        next_run_at = _next_run_for_schedule(schedule, now)
+        review_required_reason = (
+            run_doc.get("output", {}).get("message")
+            if isinstance(run_doc.get("output"), dict)
+            else "Scheduled run skipped pending review."
+        )
+    else:
+        retry_count += 1
+        if retry_count > retry_limit:
+            runtime_status = "dead_letter"
+            dead_lettered_at = now
+            next_run_at = None
+            dead_lettered = True
+            dead_letter_reason = _safe_error_text(error) or "Retry limit exceeded."
+        else:
+            backoff = int(config.get("retry_backoff_minutes") or DEFAULT_RETRY_BACKOFF_MINUTES)
+            next_run_at = now + timedelta(minutes=max(1, backoff) * retry_count)
+
+    run_doc["retry_count"] = retry_count
+    run_doc["max_retries"] = retry_limit
+    run_doc["review_required"] = review_required
+    run_doc["review_required_reason"] = review_required_reason
+    run_doc["dead_lettered"] = dead_lettered
+    run_doc["dead_letter_reason"] = dead_letter_reason
+    _runs_collection().insert_one(run_doc)
+    _automations_collection().update_one(
+        {"automation_id": automation.get("automation_id")},
+        {
+            "$set": {
+                "last_run_at": now,
+                "last_run_status": run_doc["status"],
+                "last_error": _safe_error_text(error),
+                "updated_at": now,
+                "runtime_status": runtime_status,
+                "retry_count": retry_count,
+                "next_run_at": next_run_at,
+                "dead_lettered_at": dead_lettered_at,
+                "claimed_at": None,
+                "claimed_by": None,
+            }
+        },
+    )
+    return run_doc
+
+
 def run_automation(automation_id: str, input_data: Dict[str, Any], triggered_by: str) -> Dict[str, Any]:
     automation = get_automation(automation_id)
     if not automation:
         raise ValueError("Automation not found")
 
     started_at = datetime.utcnow()
-    status = "success"
-    error: Optional[str] = None
+    claimed = _claim_automation(automation_id, started_at, triggered_by, require_enabled=False)
+    if not claimed:
+        raise ValueError("Automation is already running")
 
     try:
-        output = _build_result(automation, input_data)
+        output = _build_result(claimed, input_data)
+        error = output.get("error") if isinstance(output, dict) else None
+        status = "failed" if error else "success"
+        completed_at = datetime.utcnow()
+        run_doc = _build_run_doc(
+            claimed,
+            input_data,
+            output if isinstance(output, dict) else {"output": output},
+            status,
+            triggered_by,
+            started_at,
+            completed_at,
+            error=error,
+        )
+        return _finalize_run(claimed, run_doc, success=(status == "success"), now=completed_at, error=error)
     except Exception as exc:  # pragma: no cover
-        status = "failed"
-        error = str(exc)
-        output = {"error": error}
+        completed_at = datetime.utcnow()
+        run_doc = _build_run_doc(
+            claimed,
+            input_data,
+            {"error": str(exc)},
+            "failed",
+            triggered_by,
+            started_at,
+            completed_at,
+            error=str(exc),
+        )
+        return _finalize_run(claimed, run_doc, success=False, now=completed_at, error=str(exc))
 
-    _automations_collection().update_one(
-        {"automation_id": automation_id},
-        {
-            "$set": {
-                "last_run_at": started_at,
-                "last_run_status": status,
-                "updated_at": started_at,
-            }
-        },
+
+def run_due_automations_once(triggered_by: str = "scheduler") -> List[Dict[str, Any]]:
+    now = datetime.utcnow()
+    results: List[Dict[str, Any]] = []
+    due_automations = list(
+        _automations_collection().find(
+            {
+                "enabled": True,
+                "schedule.mode": "interval",
+                "next_run_at": {"$ne": None, "$lte": now},
+                "$or": [{"runtime_status": {"$exists": False}}, {"runtime_status": {"$ne": "running"}}],
+            },
+            {"_id": 0},
+        )
     )
 
-    run_doc = {
-        "run_id": str(uuid4()),
-        "automation_id": automation_id,
-        "automation_name": automation.get("name"),
-        "automation_type": automation.get("type"),
-        "input": input_data,
-        "output": output,
-        "status": status,
-        "error": error,
-        "triggered_by": triggered_by,
-        "started_at": started_at,
-        "completed_at": datetime.utcnow(),
-    }
-    _runs_collection().insert_one(run_doc)
-    run_doc.pop("_id", None)
-    return run_doc
+    for automation in due_automations:
+        claimed = _claim_automation(automation.get("automation_id"), now, triggered_by)
+        if not claimed:
+            continue
+
+        config = _normalize_config(claimed.get("type", ""), claimed.get("config"))
+        started_at = datetime.utcnow()
+        if config.get("review_required"):
+            completed_at = datetime.utcnow()
+            output = {
+                "message": "Scheduled run skipped because review is required before executing this automation.",
+                "review_required": True,
+            }
+            run_doc = _build_run_doc(
+                claimed,
+                {},
+                output,
+                "pending_review",
+                triggered_by,
+                started_at,
+                completed_at,
+            )
+            results.append(
+                _finalize_run(
+                    claimed,
+                    run_doc,
+                    success=False,
+                    now=completed_at,
+                    error=None,
+                    preserve_retry_state=True,
+                )
+            )
+            continue
+
+        try:
+            output = _build_result(claimed, {})
+            error = output.get("error") if isinstance(output, dict) else None
+            status = "failed" if error else "success"
+            completed_at = datetime.utcnow()
+            run_doc = _build_run_doc(
+                claimed,
+                {},
+                output if isinstance(output, dict) else {"output": output},
+                status,
+                triggered_by,
+                started_at,
+                completed_at,
+                error=error,
+            )
+            results.append(
+                _finalize_run(claimed, run_doc, success=(status == "success"), now=completed_at, error=error)
+            )
+        except Exception as exc:  # pragma: no cover
+            completed_at = datetime.utcnow()
+            run_doc = _build_run_doc(
+                claimed,
+                {},
+                {"error": str(exc)},
+                "failed",
+                triggered_by,
+                started_at,
+                completed_at,
+                error=str(exc),
+            )
+            results.append(_finalize_run(claimed, run_doc, success=False, now=completed_at, error=str(exc)))
+
+    return results
 
 
 def list_recent_runs(limit: int = 20, automation_id: Optional[str] = None) -> List[Dict[str, Any]]:

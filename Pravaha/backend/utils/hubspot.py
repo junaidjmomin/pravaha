@@ -8,7 +8,7 @@ import requests
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from utils.database import Database
+from utils.database import APP_DB_NAME, Database
 
 HUBSPOT_API_BASE = "https://api.hubapi.com"
 
@@ -26,7 +26,7 @@ def _resolve_hubspot_integration(user_id: Optional[str] = None) -> tuple[Optiona
     to the most recently connected integration so best-effort automations can
     continue to work when a caller cannot supply a user id.
     """
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     integrations = db.db["integrations"]
 
     if user_id:
@@ -235,7 +235,7 @@ def _log_to_resolved_integration(
     handler,
     skip_on_missing: bool = True,
 ) -> Dict[str, Any]:
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
     if not tokens:
         if skip_on_missing:
@@ -349,7 +349,7 @@ def sync_buyer_to_crm(user_id: str, proposal_id: str, buyer_name: str, buyer_ema
     Called when a buyer completes a chat session on a proposal.
     Creates/updates a HubSpot contact and logs a deal + activity.
     """
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
     if not tokens:
         return {"status": "skipped", "reason": "No HubSpot integration"}
@@ -421,7 +421,7 @@ def sync_proposal_generation_to_crm(
     Creates/updates a contact for the proposal owner and logs a CRM activity
     so the connected HubSpot workspace can see the generation event.
     """
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
     if not tokens:
         return {"status": "skipped", "reason": "No HubSpot integration"}
@@ -502,7 +502,7 @@ def sync_bulk_email_to_crm(
     Logs each successful recipient as a contact note when a HubSpot
     integration is available.
     """
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
     if not tokens:
         return {"status": "skipped", "reason": "No HubSpot integration"}
@@ -566,7 +566,7 @@ def sync_call_to_crm(user_id: Optional[str], phone: str, call_summary: str, cont
     Called after a call completes.
     Creates/updates a HubSpot contact and logs the call summary as a note.
     """
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     if call_id:
         existing_call = db.calls_col.find_one({"call_id": call_id}, {"_id": 0, "hubspot_sync_status": 1})
         if existing_call and existing_call.get("hubspot_sync_status") == "synced":

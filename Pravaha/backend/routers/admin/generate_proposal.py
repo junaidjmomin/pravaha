@@ -10,7 +10,7 @@ import pypandoc
 set_llm_cache(InMemoryCache())
 from langchain.chains import LLMChain
 from utils.markdown_to_html import markdown_to_html_file
-from utils.database import Database
+from utils.database import APP_DB_NAME, Database
 from utils.hubspot import sync_proposal_generation_to_crm
 
 dotenv.load_dotenv()
@@ -51,7 +51,7 @@ def generate_proposal(created_by: str = "admin", documents_used: list = None):
     save_proposal({"proposal": md})
 
     # Save with a UUID for buyer-facing sharing
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     docs_list = documents_used or files
     html = markdown_to_html_file(md)
     proposal_id = db.save_proposal_with_id(
@@ -85,7 +85,7 @@ def generate_proposal(created_by: str = "admin", documents_used: list = None):
 def _get_call_insights_context() -> str:
     """Pull the last 3 call summaries and format them as context for the LLM."""
     try:
-        db = Database("pravaha_app")
+        db = Database(APP_DB_NAME)
         calls = db.get_recent_call_insights(limit=3)
         if not calls:
             return "No recent call insights available."
@@ -106,12 +106,12 @@ def summarize_pdf(path):
 
 
 def get_user_texts():
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     return db.get_texts_by_user_id("human")
 
 
 def save_proposal(proposal_data):
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     db.save_proposal(proposal_data)
 
 
