@@ -26,7 +26,7 @@ export function Hero() {
         <h1 className="text-balance text-4xl font-extrabold leading-[1.1] tracking-tight text-nb-fg md:text-5xl lg:text-7xl animate-fade-in-delay-1">
           Close more deals
           <br />
-          <span className="text-nb-primary">with AI-powered</span>
+          <span className="text-nb-primary font-[var(--font-abril-fatface)] italic">with AI-powered</span>
           <br />
           sales automation
         </h1>
