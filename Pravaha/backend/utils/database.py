@@ -1001,9 +1001,11 @@ class Database:
 
     # --- User Management (Auth) ---
     def get_user_by_username(self, username: str) -> Optional[Dict[str, Any]]:
-        """Get user by username."""
+        """Get user by username or email."""
         users = self.db["users"]
         doc = users.find_one({"username": username}, {"_id": 0})
+        if doc is None:
+            doc = users.find_one({"email": username}, {"_id": 0})
         return doc
 
     def create_user(self, username: str, email: str, hashed_password: str,
@@ -1045,7 +1047,7 @@ class Database:
                 "foreignField": "call_id",
                 "as": "call_info",
             }},
-            {"$unwind": {"path": "$call_info", "preserveNullAndEmpty": True}},
+            {"$unwind": {"path": "$call_info", "preserveNullAndEmptyArrays": True}},
             {"$project": {"_id": 0, "call_info._id": 0}},
         ]
         return list(self.db["coaching_tips"].aggregate(pipeline))

@@ -67,14 +67,14 @@ export default function SignInPage() {
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "20px", position: "relative", zIndex: 1 }}>
           <div>
-            <label style={{ display: "block", fontWeight: 800, color: "#1A1A1A", marginBottom: "8px", fontSize: "0.875rem" }}>Email Address</label>
+            <label style={{ display: "block", fontWeight: 800, color: "#1A1A1A", marginBottom: "8px", fontSize: "0.875rem" }}>Username or Email</label>
             <div style={{ position: "relative" }}>
               <div style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", color: "#6B7280", display: "flex" }}>
                 <LuMail size={18} />
               </div>
-              <input 
-                type="text" 
-                placeholder="you@company.com" 
+              <input
+                type="text"
+                placeholder="username or you@company.com" 
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 style={{

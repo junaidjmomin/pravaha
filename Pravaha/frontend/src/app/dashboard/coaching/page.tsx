@@ -122,6 +122,7 @@ export default function CoachingPage() {
   const [playbook, setPlaybook] = useState<PlaybookEntry[]>([]);
   const [tab, setTab] = useState<"overview" | "history" | "leaderboard" | "playbook">("overview");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Playbook form state
   const [pbCategory, setPbCategory] = useState("objection");
@@ -133,6 +134,7 @@ export default function CoachingPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [statsRes, historyRes, lbRes, pbRes] = await Promise.all([
         axios.get(`${API_BASE_URL}/admin/coaching/stats`, { headers: getAuthHeaders() }),
@@ -144,8 +146,13 @@ export default function CoachingPage() {
       setHistory(historyRes.data);
       setLeaderboard(lbRes.data);
       setPlaybook(pbRes.data);
-    } catch {
-      toast.error("Failed to load coaching data");
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 401 || status === 403) {
+        setLoadError("Not authenticated. Please sign in as admin to view coaching data.");
+      } else {
+        setLoadError("Failed to load coaching data. Check that the backend is running.");
+      }
     } finally {
       setLoading(false);
     }
@@ -255,9 +262,24 @@ export default function CoachingPage() {
         </div>
       )}
 
-      {!loading && (
+      {!loading && loadError && (
+        <div className="rounded-2xl border-2 border-red-400 bg-red-50 p-6 shadow-[4px_4px_0_#EF4444]">
+          <p className="text-sm font-black text-red-600">{loadError}</p>
+          <p className="mt-2 text-xs text-red-500 font-medium">
+            Sign in at <a href="/sign-in" className="underline font-black">/sign-in</a> with admin credentials, then return here.
+          </p>
+        </div>
+      )}
+
+      {!loading && !loadError && (
         <>
           {/* ── Overview Tab ── */}
+          {tab === "overview" && !stats && (
+            <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-10 text-center">
+              <p className="text-sm font-black text-slate-400 uppercase tracking-widest">No coaching data yet</p>
+              <p className="text-xs text-slate-400 mt-2 font-medium">Coaching tips appear here after your first AI-assisted call.</p>
+            </div>
+          )}
           {tab === "overview" && stats && (
             <div className="grid gap-6">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
