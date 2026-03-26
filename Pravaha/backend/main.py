@@ -29,6 +29,10 @@ from utils.auth import (
 from routers.chat import router as chat_router
 from routers.chat.buyer_chat import router as buyer_chat_router
 from routers.admin import router as admin_router
+from routers.events.buyer_events import router as buyer_events_router
+from routers.events.call_events import router as call_events_router
+from routers.events.proposal_events import router as proposal_events_router
+from routers.events.email_events import router as email_events_router
 
 desc = """
 Pravaha is a revolutionary tool designed to streamline the sales process by gathering customer data and generating tailored sales proposals efficiently.
@@ -248,6 +252,31 @@ app.add_middleware(
 app.include_router(chat_router)
 app.include_router(buyer_chat_router)   # public proposal + buyer chat (no auth)
 app.include_router(admin_router)
+
+# Zapier + MCP event layer (public event endpoints — no auth needed for buyer events)
+app.include_router(buyer_events_router)
+app.include_router(call_events_router)
+app.include_router(proposal_events_router)
+app.include_router(email_events_router)
+
+
+@app.on_event("startup")
+async def _startup_zapier_mcp():
+    """Register Zapier webhook listeners and MCP orchestrator at startup."""
+    from utils.zapier_webhooks import register_zapier_listeners
+    from utils.mcp_orchestrator import register_orchestrator
+    register_zapier_listeners()
+    register_orchestrator()
+
+    # Schedule stale proposal detection every 6 hours using APScheduler
+    try:
+        from apscheduler.schedulers.asyncio import AsyncIOScheduler
+        from utils.stale_detector import detect_stale_proposals
+        _scheduler = AsyncIOScheduler()
+        _scheduler.add_job(detect_stale_proposals, "interval", hours=6, id="stale_detector")
+        _scheduler.start()
+    except Exception:
+        pass  # APScheduler optional — stale detection can also be triggered manually
 
 
 def _auth_cookie_settings(request: Request) -> dict:

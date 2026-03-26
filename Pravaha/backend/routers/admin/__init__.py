@@ -26,6 +26,7 @@ from .crm import router as crm_router
 from .intelligence import router as intelligence_router
 from .automations import router as automations_router
 from .coaching import router as coaching_router
+from .zapier import router as zapier_router
 
 router = APIRouter(
     prefix="/admin",
@@ -191,6 +192,9 @@ async def get_onboarding_status(current_user: dict = Depends(get_current_user), 
 
 router.include_router(intelligence_router)
 router.include_router(coaching_router)
+
+# ─── Zapier + MCP event layer ───────────────────────────────────────────────
+router.include_router(zapier_router)
 
 
 @router.get("/search")
