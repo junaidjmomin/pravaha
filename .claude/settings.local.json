@@ -3,5 +3,41 @@
     "allow": [
       "Bash(source d:/CODING/pravaha/Pravaha/backend/venv/Scripts/activate)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|Bash|Glob|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f '.git' ] && echo '{\"continue\":false,\"stopReason\":\"Worktree detected. All work must be done on main branch at /d/CODING/pravaha. Exit worktree first.\"}' || echo '{\"continue\":true}'",
+            "statusMessage": "Checking branch..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command // empty' | grep -q 'git commit' && (cd /d/CODING/pravaha/Pravaha/frontend && npm run lint 2>&1 | tail -5) || true",
+            "statusMessage": "Running frontend linter before commit...",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd /d/CODING/pravaha && (echo '=== Git Status ===' && git status && echo '' && echo '=== Recent Commits ===' && git log --oneline -5) 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
   }
 }
