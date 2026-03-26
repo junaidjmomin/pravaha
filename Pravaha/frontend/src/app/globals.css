@@ -210,15 +210,16 @@
 
   /* Input */
   .nb-input {
-    background: var(--nb-surface);
+    background: var(--nb-bg);
     color: var(--nb-fg);
     border: 2px solid var(--nb-border);
-    border-radius: 10px;
-    padding: 0.625rem 0.875rem;
-    font-size: 0.875rem;
+    border-radius: 12px;
+    padding: 0.875rem 1rem;
+    font-size: 1rem;
     outline: none;
     width: 100%;
-    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    box-shadow: 3px 3px 0px var(--nb-shadow);
+    transition: box-shadow 0.1s ease, transform 0.1s ease, border-color 0.1s ease;
   }
   .nb-input:focus {
     border-color: var(--nb-primary);
@@ -340,3 +341,9 @@
 ::-webkit-scrollbar-track { background: #F0F0E8; }
 ::-webkit-scrollbar-thumb { background: #1A1A1A; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #6366F1; }
+
+/* Ticker animation */
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}

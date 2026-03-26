@@ -26,102 +26,38 @@ export default function SignInForm({ nextPath }: { nextPath: string | null }) {
       const { role } = await signInWithCredentials(email, password);
       toast.success("Welcome back!");
       router.push(await getPostLoginRoute(role, nextPath));
-    } catch (err: any) {
-      toast.error(err.message || "Invalid credentials");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Invalid credentials";
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        backgroundColor: "#FAFAF5",
-        backgroundImage:
-          "linear-gradient(#E5E5DD 1px, transparent 1px), linear-gradient(90deg, #E5E5DD 1px, transparent 1px)",
-        backgroundSize: "24px 24px",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "20px",
-      }}
-    >
-      <div
-        style={{
-          backgroundColor: "#FFFFFF",
-          border: "3px solid #1A1A1A",
-          borderRadius: "20px",
-          boxShadow: "8px 8px 0px #1A1A1A",
-          width: "100%",
-          maxWidth: "460px",
-          padding: "40px",
-          position: "relative",
-        }}
-      >
-        <div
-          style={{
-            position: "absolute",
-            top: "-15px",
-            left: "-15px",
-            width: "40px",
-            height: "40px",
-            backgroundColor: "#FBBF24",
-            border: "2px solid #1A1A1A",
-            borderRadius: "10px",
-            transform: "rotate(-12deg)",
-            zIndex: 0,
-          }}
-        />
+    <div className="nb-grid-bg flex min-h-screen items-center justify-center p-5">
+      <div className="relative w-full max-w-[460px] rounded-[20px] border-3 border-nb-border bg-nb-surface p-10 shadow-nb-xl">
+        {/* Decorative shape */}
+        <div className="absolute -left-4 -top-4 h-10 w-10 -rotate-12 rounded-xl border-2 border-nb-border bg-nb-yellow" />
+        <div className="absolute -bottom-3 -right-3 h-8 w-8 rotate-12 rounded-lg border-2 border-nb-border bg-nb-pink" />
 
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            marginBottom: "30px",
-            position: "relative",
-            zIndex: 1,
-          }}
-        >
-          <Link href="/" style={{ textDecoration: "none", marginBottom: "24px" }}>
-            <PravahaLogo size="lg" showText={true} />
+        {/* Header */}
+        <div className="relative z-10 mb-8 flex flex-col items-center">
+          <Link href="/" className="mb-6">
+            <PravahaLogo size="lg" showText />
           </Link>
-          <h1 style={{ fontSize: "2rem", fontWeight: 800, color: "#1A1A1A", margin: "0 0 8px 0" }}>
-            Welcome Back
-          </h1>
-          <p style={{ color: "#6B7280", margin: 0, fontSize: "0.95rem" }}>
-            Sign in to continue to Pravaha
-          </p>
+          <h1 className="mb-2 text-3xl font-extrabold text-nb-fg">Welcome Back</h1>
+          <p className="text-nb-fg-muted">Sign in to continue to Pravaha</p>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          style={{ display: "flex", flexDirection: "column", gap: "20px", position: "relative", zIndex: 1 }}
-        >
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="relative z-10 flex flex-col gap-5">
           <div>
-            <label
-              style={{
-                display: "block",
-                fontWeight: 800,
-                color: "#1A1A1A",
-                marginBottom: "8px",
-                fontSize: "0.875rem",
-              }}
-            >
+            <label className="mb-2 block text-sm font-bold text-nb-fg">
               Username or Email
             </label>
-            <div style={{ position: "relative" }}>
-              <div
-                style={{
-                  position: "absolute",
-                  left: "14px",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  color: "#6B7280",
-                  display: "flex",
-                }}
-              >
+            <div className="relative">
+              <div className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-nb-fg-muted">
                 <LuMail size={18} />
               </div>
               <input
@@ -129,53 +65,17 @@ export default function SignInForm({ nextPath }: { nextPath: string | null }) {
                 placeholder="username or you@company.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "14px 14px 14px 42px",
-                  fontSize: "1rem",
-                  backgroundColor: "#FAFAF5",
-                  border: "2px solid #1A1A1A",
-                  borderRadius: "12px",
-                  boxShadow: "3px 3px 0px #1A1A1A",
-                  color: "#1A1A1A",
-                  outline: "none",
-                  transition: "all 0.1s",
-                }}
-                onFocus={(e) => {
-                  e.currentTarget.style.boxShadow = "5px 5px 0px #1A1A1A";
-                  e.currentTarget.style.transform = "translate(-2px, -2px)";
-                }}
-                onBlur={(e) => {
-                  e.currentTarget.style.boxShadow = "3px 3px 0px #1A1A1A";
-                  e.currentTarget.style.transform = "translate(0, 0)";
-                }}
+                className="nb-input pl-11 transition-all focus:-translate-x-0.5 focus:-translate-y-0.5 focus:shadow-[5px_5px_0px_#1A1A1A]"
               />
             </div>
           </div>
 
           <div>
-            <label
-              style={{
-                display: "block",
-                fontWeight: 800,
-                color: "#1A1A1A",
-                marginBottom: "8px",
-                fontSize: "0.875rem",
-              }}
-            >
+            <label className="mb-2 block text-sm font-bold text-nb-fg">
               Password
             </label>
-            <div style={{ position: "relative" }}>
-              <div
-                style={{
-                  position: "absolute",
-                  left: "14px",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  color: "#6B7280",
-                  display: "flex",
-                }}
-              >
+            <div className="relative">
+              <div className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-nb-fg-muted">
                 <LuLock size={18} />
               </div>
               <input
@@ -183,26 +83,7 @@ export default function SignInForm({ nextPath }: { nextPath: string | null }) {
                 placeholder="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "14px 14px 14px 42px",
-                  fontSize: "1rem",
-                  backgroundColor: "#FAFAF5",
-                  border: "2px solid #1A1A1A",
-                  borderRadius: "12px",
-                  boxShadow: "3px 3px 0px #1A1A1A",
-                  color: "#1A1A1A",
-                  outline: "none",
-                  transition: "all 0.1s",
-                }}
-                onFocus={(e) => {
-                  e.currentTarget.style.boxShadow = "5px 5px 0px #1A1A1A";
-                  e.currentTarget.style.transform = "translate(-2px, -2px)";
-                }}
-                onBlur={(e) => {
-                  e.currentTarget.style.boxShadow = "3px 3px 0px #1A1A1A";
-                  e.currentTarget.style.transform = "translate(0, 0)";
-                }}
+                className="nb-input pl-11 transition-all focus:-translate-x-0.5 focus:-translate-y-0.5 focus:shadow-[5px_5px_0px_#1A1A1A]"
               />
             </div>
           </div>
@@ -210,60 +91,20 @@ export default function SignInForm({ nextPath }: { nextPath: string | null }) {
           <button
             type="submit"
             disabled={isLoading}
-            style={{
-              marginTop: "10px",
-              padding: "14px 24px",
-              backgroundColor: "#6366F1",
-              color: "#FFFFFF",
-              border: "2px solid #1A1A1A",
-              borderRadius: "12px",
-              fontWeight: 800,
-              fontSize: "1.05rem",
-              boxShadow: "4px 4px 0px #1A1A1A",
-              cursor: isLoading ? "not-allowed" : "pointer",
-              transition: "all 0.1s",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "10px",
-              opacity: isLoading ? 0.8 : 1,
-            }}
-            onMouseEnter={(e) => {
-              if (!isLoading) {
-                e.currentTarget.style.transform = "translate(-2px, -2px)";
-                e.currentTarget.style.boxShadow = "6px 6px 0px #1A1A1A";
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (!isLoading) {
-                e.currentTarget.style.transform = "translate(0, 0)";
-                e.currentTarget.style.boxShadow = "4px 4px 0px #1A1A1A";
-              }
-            }}
-            onMouseDown={(e) => {
-              if (!isLoading) {
-                e.currentTarget.style.transform = "translate(2px, 2px)";
-                e.currentTarget.style.boxShadow = "0px 0px 0px #1A1A1A";
-              }
-            }}
-            onMouseUp={(e) => {
-              if (!isLoading) {
-                e.currentTarget.style.transform = "translate(-2px, -2px)";
-                e.currentTarget.style.boxShadow = "6px 6px 0px #1A1A1A";
-              }
-            }}
+            className="nb-btn nb-btn-primary mt-2 justify-center py-4 text-base disabled:cursor-not-allowed disabled:opacity-70"
           >
             {isLoading ? "Signing in..." : "Sign In"}
             {!isLoading && <LuArrowRight size={20} />}
           </button>
         </form>
 
-        <div style={{ marginTop: "32px", textAlign: "center", position: "relative", zIndex: 1 }}>
-          <p style={{ color: "#6B7280", fontSize: "0.95rem", margin: 0, fontWeight: 500 }}>
+        {/* Footer */}
+        <div className="relative z-10 mt-8 text-center">
+          <p className="text-nb-fg-muted">
             Don&apos;t have an account?{" "}
             <Link
               href="/sign-up"
-              style={{ color: "#6366F1", fontWeight: 800, textDecoration: "none", borderBottom: "2px solid #6366F1" }}
+              className="border-b-2 border-nb-primary font-bold text-nb-primary"
             >
               Sign up
             </Link>
