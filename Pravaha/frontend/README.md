@@ -21,7 +21,7 @@ copy .env.local.example .env.local
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements_fixed.txt
 uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 

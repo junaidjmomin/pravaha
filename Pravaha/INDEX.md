@@ -1,4 +1,6 @@
-# pravaha - AI-Powered Sales Assistant | Complete Codebase Index
+# Pravaha - AI-Powered Sales Assistant | Complete Codebase Index
+
+> **Status note**: This file is not authoritative. The live version is at the repo root: [`INDEX.md`](../INDEX.md).
 
 
 
@@ -48,7 +50,7 @@ Pravaha is an AI-powered sales automation platform that helps teams:
 ┌─────────────────────────────────────────────────────────────┐
 │                    FRONTEND (Next.js)                       │
 │  - Login/Auth → Chat Interface → Dashboard → Admin Tools   │
-│  - Port: 3000 | Framework: Next.js 14.2.3                  │
+│  - Port: 3000 | Framework: Next.js 16.2                    │
 └──────────────────────┬──────────────────────────────────────┘
                        │ REST API (Axios)
                        ↓
@@ -70,7 +72,7 @@ Pravaha is an AI-powered sales automation platform that helps teams:
        ↑                          ↑
        └──────────────┬───────────┘
             External Services
-            - Groq (LLM: Llama3-8b)
+            - Groq (LLM: llama-3.1-8b-instant)
             - OpenAI (GPT-3.5-turbo)
             - Cohere (Embeddings)
             - VAPI (Voice Calls)
@@ -115,7 +117,7 @@ Selected PDFs → LangChain Summarization →
 | **Server** | Uvicorn | Latest |
 | **Language** | Python | 3.9+ |
 | **LLM Orchestration** | LangChain | 0.1.13 |
-| **Primary LLM** | Groq (Llama3-8b) | - |
+| **Primary LLM** | Groq (llama-3.1-8b-instant) | - |
 | **Fallback LLM** | OpenAI GPT-3.5-turbo | - |
 | **Embeddings** | Cohere | - |
 | **Vector DB** | Pinecone | 3.2.2 |
@@ -131,7 +133,7 @@ Selected PDFs → LangChain Summarization →
 ### Frontend
 | Component | Technology | Version |
 |-----------|------------|---------|
-| **Framework** | Next.js | 14.2.3 |
+| **Framework** | Next.js | 16.2 |
 | **Language** | TypeScript/TSX | Latest |
 | **Styling** | Tailwind CSS | Latest |
 | **UI Components** | shadcn/ui (Radix) | Latest |
@@ -156,7 +158,7 @@ Pravaha/
 ├── backend/                              # Python FastAPI Backend
 │   ├── main.py                          # FastAPI application entry point
 │   ├── userbot.py                       # Alternative chatbot implementation
-│   ├── requirements.txt                 # Python dependencies
+│   ├── requirements_fixed.txt           # Python dependencies
 │   ├── .env.example                     # Environment variables template
 │   ├── Procfile                         # Deployment configuration (Render/Heroku)
 │   │
@@ -196,7 +198,7 @@ Pravaha/
 │   ├── package.json                    # Node.js dependencies & scripts
 │   ├── package-lock.json               # Locked dependency versions
 │   ├── tsconfig.json                   # TypeScript configuration
-│   ├── next.config.js                  # Next.js configuration
+│   ├── next.config.mjs                 # Next.js configuration
 │   ├── tailwind.config.ts              # Tailwind CSS configuration
 │   ├── .eslintrc.json                  # ESLint rules
 │   ├── components.json                 # shadcn/ui component registry
@@ -347,7 +349,7 @@ Class: ChatBot
 └── close_session(session_id) → None
 
 Features:
-- Uses Groq Llama3-8b-8192 as primary LLM
+- Uses Groq `llama-3.1-8b-instant` as the primary chat LLM
 - Memory: Conversation buffer from MongoDB
 - Prompt Template: Sales assistant role with context injection
 - Multi-turn context awareness
@@ -355,7 +357,7 @@ Features:
 ```
 
 **LLM Fallback Chain**:
-1. **Groq Llama3-8b-8192** (primary, fast, free)
+1. **Groq llama-3.1-8b-instant** (primary, fast, low-cost)
 2. **OpenAI GPT-3.5-turbo** (fallback, paid)
 
 #### 2. **`utils/database.py`** - MongoDB Operations
@@ -884,7 +886,7 @@ Document Structure:
   ],
   "metadata": {
     "document_context": ["doc1.pdf", "doc2.pdf"],
-    "model_used": "llama3-8b-8192",
+    "model_used": "llama-3.1-8b-instant",
     "tokens_used": 1543
   }
 }
@@ -986,7 +988,7 @@ Lifecycle:
 ```
 Index Configuration:
 ├── Index Name: [from environment INDEX_NAME]
-├── Dimension: 4096 (Cohere embeddings)
+├── Dimension: 1024 (Cohere embeddings)
 ├── Metric: cosine similarity
 ├── Storage: Managed by Pinecone
 
@@ -1369,7 +1371,7 @@ SESSION_STORAGE = "mongodb"
 
 ### Frontend Configuration
 
-#### **Next.js Config** (`next.config.js`)
+#### **Next.js Config** (`next.config.mjs`)
 ```javascript
 Configuration:
 ├── Image optimization enabled
@@ -1498,7 +1500,7 @@ Environment:
 ### Backend (Render)
 ```
 Framework: Python FastAPI
-Build Command: pip install -r requirements.txt
+Build Command: pip install -r requirements_fixed.txt
 Start Command: uvicorn backend.main:app --host 0.0.0.0
 URL: https://pravaha.onrender.com
 Port: 8000
@@ -1515,7 +1517,7 @@ Collections: chats, endpoints, proposal
 ### Vector Database (Pinecone)
 ```
 Service: Pinecone Vector DB
-Dimension: 4096
+Dimension: 1024
 Metric: Cosine Similarity
 Index: Defined in INDEX_NAME environment variable
 ```
@@ -1603,7 +1605,7 @@ Index: Defined in INDEX_NAME environment variable
 cd backend
 python -m venv venv
 source venv/bin/activate  # or venv\Scripts\activate on Windows
-pip install -r requirements.txt
+pip install -r requirements_fixed.txt
 # Configure .env file
 uvicorn main:app --reload
 ```
