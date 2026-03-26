@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, EmailStr, Field
 from utils.auth import is_admin, get_current_user
-from utils.database import Database
+from utils.database import APP_DB_NAME, Database
 from typing import List
 
 from .analytics import get_analytics
@@ -108,6 +108,12 @@ async def get_last_summary(call_id: str | None = None, _: str = Depends(is_admin
     return get_latest_summary(call_id)
 
 
+@router.get("/call_insights")
+async def call_insights(limit: int = 10, _: str = Depends(is_admin)):
+    db = Database(APP_DB_NAME)
+    return db.get_call_insight_summary(limit=limit)
+
+
 @router.get("/get_html_from_file", response_class=HTMLResponse)
 async def get_html_from_file(file_name: str, _: str = Depends(is_admin)):
     file_path = "all_documents/" + file_name
@@ -138,7 +144,7 @@ class OnboardingStepRequest(_BM):
 
 @router.post("/onboarding/step")
 async def save_onboarding_step(body: OnboardingStepRequest, current_user: dict = Depends(get_current_user)):
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     db.complete_onboarding_step(current_user["email"], body.step)
     if body.data:
         db.upsert_onboarding(current_user["email"], body.data)
@@ -147,7 +153,7 @@ async def save_onboarding_step(body: OnboardingStepRequest, current_user: dict =
 
 @router.get("/onboarding")
 async def get_onboarding_status(current_user: dict = Depends(get_current_user)):
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     state = db.get_onboarding(current_user["email"])
     return state or {"completed_steps": [], "current_step": None}
 

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import axios from "axios";
 import { useCallback, useEffect, useState } from "react";
@@ -36,11 +36,25 @@ type AutomationItem = {
   automation_id?: string;
   name?: string;
   type?: string;
+  trigger?: string;
   description?: string;
   enabled?: boolean;
   scope?: Record<string, unknown>;
   schedule?: Record<string, unknown>;
   config?: Record<string, unknown>;
+  next_run_at?: string;
+  next_run?: string;
+  runtime_status?: string;
+  review_required?: boolean;
+  review_required_reason?: string;
+  retry_count?: number;
+  max_retries?: number;
+  dead_lettered?: boolean;
+  dead_letter_reason?: string;
+  dead_lettered_at?: string;
+  last_run_at?: string;
+  last_run_status?: string;
+  last_error?: string;
   created_at?: string;
   updated_at?: string;
 };
@@ -51,6 +65,15 @@ type AutomationRun = {
   status?: string;
   error?: string;
   output?: Record<string, unknown>;
+  retry_count?: number;
+  max_retries?: number;
+  dead_lettered?: boolean;
+  dead_letter_reason?: string;
+  review_required?: boolean;
+  review_required_reason?: string;
+  started_at?: string;
+  completed_at?: string;
+  finished_at?: string;
   created_at?: string;
 };
 
@@ -77,6 +100,126 @@ function formatDate(value?: string) {
   if (!value) return "Pending";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function formatScheduleSummary(schedule?: Record<string, unknown>) {
+  if (!schedule || Object.keys(schedule).length === 0) {
+    return "No schedule configured";
+  }
+
+  const type = String(schedule.mode || schedule.type || schedule.trigger || schedule.frequency || "manual");
+  const intervalMinutes = schedule.interval_minutes ?? schedule.every_minutes;
+  const intervalHours = schedule.interval_hours ?? schedule.interval ?? schedule.every_hours;
+  const cron = String(schedule.cron || schedule.rrule || "");
+  const byDay = schedule.byday || schedule.days || schedule.weekdays;
+
+  if (type === "manual") {
+    return "Manual run only";
+  }
+
+  const parts = [type.replace(/_/g, " ")];
+  if (typeof intervalMinutes === "number" && intervalMinutes > 0) {
+    parts.push(intervalMinutes % 60 === 0 ? `every ${intervalMinutes / 60}h` : `every ${intervalMinutes}m`);
+  } else if (typeof intervalHours === "number" && intervalHours > 0) {
+    parts.push(`every ${intervalHours}h`);
+  }
+  if (cron) {
+    parts.push(cron);
+  }
+  if (Array.isArray(byDay) && byDay.length) {
+    parts.push(byDay.join(", "));
+  } else if (typeof byDay === "string" && byDay.trim()) {
+    parts.push(byDay);
+  }
+
+  return parts.join(" | ");
+}
+
+function getAutomationScheduleNextRun(automation: AutomationItem) {
+  return (
+    automation.next_run_at ||
+    automation.next_run ||
+    (automation.schedule?.next_run_at as string | undefined) ||
+    (automation.schedule?.nextRunAt as string | undefined) ||
+    (automation.config?.next_run_at as string | undefined) ||
+    (automation.config?.nextRunAt as string | undefined) ||
+    (automation.config?.next_run as string | undefined)
+  );
+}
+
+function getRetryState(automation: AutomationItem, run?: AutomationRun | null) {
+  const retryCount =
+    run?.retry_count ??
+    automation.retry_count ??
+    (typeof automation.config?.retry_count === "number" ? (automation.config.retry_count as number) : undefined) ??
+    (typeof automation.config?.retryCount === "number" ? (automation.config.retryCount as number) : undefined) ??
+    (typeof run?.output?.retry_count === "number" ? (run.output.retry_count as number) : undefined) ??
+    (typeof run?.output?.retryCount === "number" ? (run.output.retryCount as number) : undefined);
+  const maxRetries =
+    run?.max_retries ??
+    automation.max_retries ??
+    (typeof automation.config?.retry_limit === "number" ? (automation.config.retry_limit as number) : undefined) ??
+    (typeof automation.config?.max_retries === "number" ? (automation.config.max_retries as number) : undefined) ??
+    (typeof automation.config?.maxRetries === "number" ? (automation.config.maxRetries as number) : undefined) ??
+    (typeof run?.output?.max_retries === "number" ? (run.output.max_retries as number) : undefined) ??
+    (typeof run?.output?.maxRetries === "number" ? (run.output.maxRetries as number) : undefined);
+  const deadLettered = Boolean(
+    run?.dead_lettered ??
+      automation.dead_lettered ??
+      (automation.runtime_status === "dead_letter" ? true : undefined) ??
+      (automation.dead_lettered_at ? true : undefined) ??
+      (typeof automation.config?.dead_lettered === "boolean" ? automation.config.dead_lettered : undefined) ??
+      (typeof automation.config?.deadLettered === "boolean" ? automation.config.deadLettered : undefined) ??
+      (typeof run?.output?.dead_lettered === "boolean" ? run.output.dead_lettered : undefined) ??
+      (typeof run?.output?.deadLettered === "boolean" ? run.output.deadLettered : undefined)
+  );
+  const deadLetterReason =
+    run?.dead_letter_reason ||
+    automation.dead_letter_reason ||
+    String(
+      automation.config?.dead_letter_reason ||
+        automation.config?.deadLetterReason ||
+        run?.output?.dead_letter_reason ||
+        run?.output?.deadLetterReason ||
+        ""
+    );
+
+  return {
+    retryCount,
+    maxRetries,
+    deadLettered,
+    deadLetterReason,
+  };
+}
+
+function getReviewState(automation: AutomationItem, run?: AutomationRun | null) {
+  const reviewRequired = Boolean(
+    run?.review_required ??
+      automation.review_required ??
+      (typeof automation.config?.review_required === "boolean" ? automation.config.review_required : undefined) ??
+      (typeof automation.config?.reviewRequired === "boolean" ? automation.config.reviewRequired : undefined) ??
+      (typeof run?.output?.review_required === "boolean" ? run.output.review_required : undefined) ??
+      (typeof run?.output?.reviewRequired === "boolean" ? run.output.reviewRequired : undefined)
+  );
+  const reviewRequiredReason =
+    run?.review_required_reason ||
+    automation.review_required_reason ||
+    String(
+      automation.config?.review_required_reason ||
+        automation.config?.reviewRequiredReason ||
+        run?.output?.review_required_reason ||
+        run?.output?.reviewRequiredReason ||
+        ""
+    );
+
+  return {
+    reviewRequired,
+    reviewRequiredReason,
+  };
+}
+
+function findLatestRun(runs: AutomationRun[], automationId?: string, automationName?: string) {
+  return runs.find((run) => run.automation_id === automationId || run.automation_name === automationName) || null;
 }
 
 export default function SettingsPage() {
@@ -277,7 +420,7 @@ export default function SettingsPage() {
               <h2 className="mt-2 text-2xl font-black">Agent workflows</h2>
             </div>
             <div className="rounded-full border-2 border-black bg-[#DCFCE7] px-3 py-1 text-xs font-black uppercase tracking-[0.2em] text-emerald-900">
-              {automations.length} active definitions
+              {automations.length} definitions
             </div>
           </div>
 
@@ -286,6 +429,10 @@ export default function SettingsPage() {
               automations.map((automation) => {
                 const automationId = automation.automation_id || automation.name || "automation";
                 const enabled = Boolean(automation.enabled);
+                const latestRun = findLatestRun(runs, automation.automation_id, automation.name);
+                const retryState = getRetryState(automation, latestRun);
+                const reviewState = getReviewState(automation, latestRun);
+                const nextRunAt = getAutomationScheduleNextRun(automation);
 
                 return (
                   <div key={automationId} className="rounded-2xl border-2 border-black bg-[#FFFDF7] p-4 shadow-[4px_4px_0_#000]">
@@ -308,6 +455,64 @@ export default function SettingsPage() {
                           <span className="rounded-full border-2 border-black bg-white px-3 py-1">
                             Updated {formatDate(automation.updated_at)}
                           </span>
+                          <span className="rounded-full border-2 border-black bg-white px-3 py-1">
+                            {automation.schedule || automation.config?.schedule
+                              ? formatScheduleSummary((automation.schedule ||
+                                  automation.config?.schedule) as Record<string, unknown>)
+                              : "Manual run only"}
+                          </span>
+                          {nextRunAt ? (
+                            <span className="rounded-full border-2 border-black bg-white px-3 py-1">
+                              Next run {formatDate(nextRunAt)}
+                            </span>
+                          ) : null}
+                          {reviewState.reviewRequired ? (
+                            <span className="rounded-full border-2 border-black bg-amber-200 px-3 py-1 text-amber-950">
+                              Review required
+                            </span>
+                          ) : null}
+                          {retryState.retryCount !== undefined || retryState.maxRetries !== undefined ? (
+                            <span className="rounded-full border-2 border-black bg-white px-3 py-1">
+                              Retry {retryState.retryCount ?? 0}
+                              {retryState.maxRetries !== undefined ? `/${retryState.maxRetries}` : ""}
+                            </span>
+                          ) : null}
+                          {retryState.deadLettered ? (
+                            <span className="rounded-full border-2 border-black bg-rose-200 px-3 py-1 text-rose-950">
+                              Dead-lettered
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="mt-4 grid gap-3 md:grid-cols-2">
+                          <div className="rounded-2xl border-2 border-black bg-white px-3 py-3 shadow-[3px_3px_0_#000]">
+                            <div className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">Last run</div>
+                            <div className="mt-1 text-sm font-black">{automation.last_run_status || latestRun?.status || "Pending"}</div>
+                            <div className="mt-1 text-xs font-medium text-slate-600">
+                              {formatDate(
+                                automation.last_run_at || latestRun?.completed_at || latestRun?.finished_at || latestRun?.created_at
+                              )}
+                            </div>
+                            {(automation.last_error || latestRun?.error) ? (
+                              <div className="mt-2 rounded-xl border-2 border-black bg-[#FEE2E2] px-3 py-2 text-xs font-medium text-rose-900">
+                                {automation.last_error || latestRun?.error}
+                              </div>
+                            ) : null}
+                          </div>
+                          <div className="rounded-2xl border-2 border-black bg-white px-3 py-3 shadow-[3px_3px_0_#000]">
+                            <div className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">Runtime state</div>
+                            <div className="mt-1 text-sm font-black">{automation.runtime_status || (enabled ? "idle" : "paused")}</div>
+                            <div className="mt-1 text-xs font-medium text-slate-600">
+                              {automation.runtime_status === "unsupported_schedule"
+                                ? "Only manual and interval schedules are currently executable."
+                                : reviewState.reviewRequired
+                                ? reviewState.reviewRequiredReason || "Needs review before next action"
+                                : retryState.deadLettered
+                                  ? retryState.deadLetterReason || "In dead-letter state"
+                                  : enabled
+                                    ? "Enabled and ready for the next run"
+                                    : "Disabled until manually enabled"}
+                            </div>
+                          </div>
                         </div>
                       </div>
 
@@ -418,16 +623,44 @@ export default function SettingsPage() {
                     <div>
                       <div className="text-sm font-black">{run.automation_name || run.automation_id || "Automation run"}</div>
                       <div className="mt-1 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
-                        {formatDate(run.created_at)}
+                        {formatDate(run.started_at || run.created_at)}
                       </div>
                     </div>
                     <span className="rounded-full border-2 border-black bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.2em]">
                       {run.status || "unknown"}
                     </span>
                   </div>
+                  <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-slate-600">
+                    {run.review_required ? (
+                      <span className="rounded-full border-2 border-black bg-amber-200 px-3 py-1 text-amber-950">
+                        Review required
+                      </span>
+                    ) : null}
+                    {run.retry_count !== undefined || run.max_retries !== undefined ? (
+                      <span className="rounded-full border-2 border-black bg-white px-3 py-1">
+                        Retry {run.retry_count ?? 0}
+                        {run.max_retries !== undefined ? `/${run.max_retries}` : ""}
+                      </span>
+                    ) : null}
+                    {run.dead_lettered ? (
+                      <span className="rounded-full border-2 border-black bg-rose-200 px-3 py-1 text-rose-950">
+                        Dead-lettered
+                      </span>
+                    ) : null}
+                  </div>
+                  {run.review_required && run.review_required_reason ? (
+                    <div className="mt-3 rounded-xl border-2 border-black bg-[#FFF7ED] px-3 py-2 text-xs font-medium text-amber-950">
+                      {run.review_required_reason}
+                    </div>
+                  ) : null}
                   {run.error ? (
                     <div className="mt-3 rounded-xl border-2 border-black bg-[#FEE2E2] px-3 py-2 text-xs font-medium text-rose-900">
                       {run.error}
+                    </div>
+                  ) : null}
+                  {run.dead_letter_reason ? (
+                    <div className="mt-3 rounded-xl border-2 border-black bg-[#FEE2E2] px-3 py-2 text-xs font-medium text-rose-900">
+                      {run.dead_letter_reason}
                     </div>
                   ) : null}
                 </div>
@@ -449,3 +682,4 @@ export default function SettingsPage() {
     </main>
   );
 }
+

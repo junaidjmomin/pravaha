@@ -1,9 +1,10 @@
 import uuid
+from datetime import datetime
 
 from fastapi import Depends, Request
 from fastapi.routing import APIRouter
 from utils.chatbot import ChatBot
-from utils.database import Database
+from utils.database import APP_DB_NAME, Database
 from utils.auth import ACCESS_TOKEN_COOKIE_NAME, SECRET_KEY, ALGORITHM, get_current_user
 from jose import jwt, JWTError
 
@@ -16,6 +17,17 @@ router = APIRouter(
 )
 
 chatbots = {}
+
+
+def _chatbot_key(request: Request, current_user: dict, role: str | None = None) -> str:
+    session_id = request.session.get("session_id")
+    if not session_id:
+        session_id = str(uuid.uuid4())
+        request.session["session_id"] = session_id
+
+    resolved_role = role or current_user.get("role") or "user"
+    owner = current_user.get("email") or current_user.get("username") or "unknown"
+    return f"{session_id}:{owner}:{resolved_role}"
 
 
 def get_role_from_request(request: Request) -> str:
@@ -37,15 +49,8 @@ def get_role_from_request(request: Request) -> str:
 
 
 def get_chatbot(request: Request, current_user: dict = Depends(get_current_user)):
-    session_id = request.session.get("session_id")
-    if not session_id:
-        session_id = str(uuid.uuid4())
-        request.session["session_id"] = session_id
-    role = current_user.get("role") or get_role_from_request(request)
-    owner = current_user.get("email") or current_user.get("username") or "unknown"
-    # Key by session + user + role so a new sign-in in the same browser does not
-    # reuse another user's chat memory.
-    key = f"{session_id}:{owner}:{role}"
+    role = current_user.get("role") or "user"
+    key = _chatbot_key(request, current_user, role=role)
     if key not in chatbots:
         chatbots[key] = ChatBot(role=role)
     return chatbots[key]
@@ -58,27 +63,34 @@ async def check():
 
 @router.post("/response")
 async def response(query: str, request: Request, current_user: dict = Depends(get_current_user), chatbot=Depends(get_chatbot)):
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     await db.update_endpoint("/chat/response")
-    role = current_user.get("role") or get_role_from_request(request)
+    role = current_user.get("role") or "user"
     query = query.strip()
-    ai_response = await respond(chatbot, query, user_id=current_user.get("email"))
+    ai_response = await respond(
+        chatbot,
+        query,
+        user_id=current_user.get("email"),
+    )
     return {"response": ai_response, "role": role}
 
 
 @router.get("/close_session")
 async def close_session(request: Request, current_user: dict = Depends(get_current_user)):
-
-    current_chatbot = get_chatbot(request, current_user)
-    # Remove the ChatBot for the current session
-    session_id = request.session.get("session_id")
-    role = current_user.get("role") or get_role_from_request(request)
-    owner = current_user.get("email") or current_user.get("username") or "unknown"
-    key = f"{session_id}:{owner}:{role}"
-    if key in chatbots:
-        del chatbots[key]
-
+    role = current_user.get("role") or "user"
+    key = _chatbot_key(request, current_user, role=role)
+    current_chatbot = chatbots.pop(key, None)
     if current_chatbot is not None:
-        await current_chatbot.append_session(session_id)
+        current_chatbot.append_session(
+            {
+                "event": "close_session",
+                "session_id": request.session.get("session_id"),
+                "user_id": current_user.get("email") or current_user.get("username"),
+                "role": role,
+                "created_at": datetime.utcnow(),
+            },
+            user_id=current_user.get("email"),
+            session_id=request.session.get("session_id"),
+        )
 
     return {"message": "Session closed"}

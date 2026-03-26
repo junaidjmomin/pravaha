@@ -6,7 +6,7 @@ from typing import Any, Dict, Optional
 import dotenv
 import requests
 
-from .database import Database
+from .database import APP_DB_NAME, Database
 from .hubspot import build_call_crm_payload, sync_call_to_crm
 
 dotenv.load_dotenv()
@@ -339,7 +339,7 @@ def latest_summary(call_id: Optional[str] = None):
 
 def _persist_summary(summary: Dict[str, Any]) -> None:
     try:
-        db = Database("pravaha_app")
+        db = Database(APP_DB_NAME)
         db.save_call_summary(
             call_id=summary.get("call_id") or "",
             phone=summary.get("phone_number") or "",
@@ -396,7 +396,7 @@ async def user_messages_latest():
 
 
 async def insert_user_message_db():
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     user_msg = await user_messages_latest()
     arr = []
     for msg in user_msg:

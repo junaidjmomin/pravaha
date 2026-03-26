@@ -9,7 +9,7 @@ import uvicorn
 import bcrypt
 import os
 import asyncio
-from typing import Dict
+from typing import Dict, Optional
 from dotenv import load_dotenv
 
 load_dotenv()  # Load environment variables
@@ -379,6 +379,45 @@ async def root():
 
 # ─── WebSocket coaching connections (call_id → WebSocket) ────────────────
 active_coaching_sessions: Dict[str, WebSocket] = {}
+automation_scheduler_task: Optional[asyncio.Task] = None
+
+
+async def automation_scheduler_loop():
+    from utils.automations import ensure_default_automations, run_due_automations_once
+
+    poll_seconds = int(os.getenv("AUTOMATION_POLL_SECONDS", "60"))
+    ensure_default_automations()
+
+    while True:
+        try:
+            run_due_automations_once(triggered_by="scheduler")
+        except Exception:
+            # Keep the scheduler alive; operational failures are logged in run history.
+            pass
+        await asyncio.sleep(max(15, poll_seconds))
+
+
+@app.on_event("startup")
+async def startup_background_workers():
+    global automation_scheduler_task
+    if os.getenv("ENABLE_AUTOMATION_SCHEDULER", "1") == "0":
+        return
+    if automation_scheduler_task and not automation_scheduler_task.done():
+        return
+    automation_scheduler_task = asyncio.create_task(automation_scheduler_loop())
+
+
+@app.on_event("shutdown")
+async def shutdown_background_workers():
+    global automation_scheduler_task
+    if automation_scheduler_task is None:
+        return
+    automation_scheduler_task.cancel()
+    try:
+        await automation_scheduler_task
+    except asyncio.CancelledError:
+        pass
+    automation_scheduler_task = None
 
 
 @app.websocket("/ws/coaching/{call_id}")

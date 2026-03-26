@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { registerAndSignIn, getPostLoginRoute } from "@/lib/auth-client";
+import { registerAndSignIn } from "@/lib/auth-client";
 import toast from "react-hot-toast";
 import { LuArrowRight, LuLock, LuMail, LuUser } from "react-icons/lu";
 import { PravahaLogo } from "@/components/PravahaLogo";
