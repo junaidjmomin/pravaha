@@ -109,7 +109,8 @@ export default function OnboardingPage() {
 
   const completed = state.completed_steps || [];
   const stepIndex = Math.max(0, STEPS.findIndex((item) => item.id === activeStep));
-  const progress = ((stepIndex + 1) / STEPS.length) * 100;
+  const isComplete = Boolean(state.completed_at) || completed.length >= STEPS.length;
+  const progress = isComplete ? 100 : ((stepIndex + 1) / STEPS.length) * 100;
   const completedCount = completed.length;
   const isReturningUser = completedCount > 0 || Boolean(state.completed_at);
   const canSkip = isReturningUser && activeStep !== "share_proposal";
@@ -351,15 +352,49 @@ export default function OnboardingPage() {
               </div>
               <div className="mt-3 space-y-1 text-sm font-semibold text-slate-700">
                 <div>
-                  Step {stepIndex + 1} of {STEPS.length}: {STEPS[stepIndex]?.title || "Company Info"}
+                  {isComplete ? "Setup complete" : `Step ${stepIndex + 1} of ${STEPS.length}: ${STEPS[stepIndex]?.title || "Company Info"}`}
                 </div>
                 <div>
-                  {completedCount} of {STEPS.length} steps completed
+                  {isComplete ? "All onboarding steps are complete." : `${completedCount} of ${STEPS.length} steps completed`}
                 </div>
               </div>
             </div>
           </div>
         </section>
+
+        {isComplete ? (
+          <section className="rounded-[28px] border-2 border-black bg-[#DCFCE7] p-6 shadow-[8px_8px_0_#000] md:p-8">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div className="max-w-3xl">
+                <div className="inline-flex items-center gap-2 rounded-full border-2 border-black bg-black px-4 py-2 text-xs font-black uppercase tracking-[0.22em] text-white">
+                  <LuCheck size={14} />
+                  Onboarding complete
+                </div>
+                <h2 className="mt-4 text-3xl font-black md:text-4xl">Pravaha is ready for the next conversation.</h2>
+                <p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-slate-700">
+                  Your company profile, docs, test chat, and proposal link are in place. Use the dashboard to review engagement, calls, and CRM activity.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                {proposalId ? (
+                  <Link
+                    href={`/proposal/${proposalId}`}
+                    className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-black px-5 py-3 text-sm font-black text-white shadow-[4px_4px_0_#000]"
+                  >
+                    Open proposal
+                  </Link>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={skipSetup}
+                  className="rounded-2xl border-2 border-black bg-white px-5 py-3 text-sm font-black shadow-[4px_4px_0_#000]"
+                >
+                  Go to dashboard
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         <section className="grid gap-6 xl:grid-cols-[280px_1fr]">
           <aside className="rounded-[28px] border-2 border-black bg-white p-4 shadow-[8px_8px_0_#000]">
@@ -373,20 +408,27 @@ export default function OnboardingPage() {
                     type="button"
                     onClick={() => setActiveStep(item.id)}
                     className={`w-full rounded-2xl border-2 border-black px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px] ${
-                      isActive ? "bg-[#E0F2FE]" : "bg-white"
+                      isActive ? "bg-[#E0F2FE]" : isDone ? "bg-[#DCFCE7]" : "bg-white"
                     }`}
                   >
                     <div className="flex items-start gap-3">
-                        <div className={`mt-0.5 rounded-full border-2 border-black p-1 ${isDone ? "bg-[#DCFCE7]" : "bg-[#FFF7ED]"}`}>
-                          {isDone ? <LuCheck size={14} /> : <LuCircleDot size={14} />}
+                      <div className={`mt-0.5 rounded-full border-2 border-black p-1 ${isDone ? "bg-[#DCFCE7]" : "bg-[#FFF7ED]"}`}>
+                        {isDone ? <LuCheck size={14} /> : <LuCircleDot size={14} />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">
+                          Step {index + 1} of {STEPS.length}
                         </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">
-                            Step {index + 1} of {STEPS.length}
-                          </div>
-                          <div className="mt-1 text-sm font-black">{item.title}</div>
-                          <div className="mt-1 text-xs font-medium leading-5 text-slate-600">{item.description}</div>
+                        <div className="mt-1 flex items-center gap-2">
+                          <div className="text-sm font-black">{item.title}</div>
+                          {isDone ? (
+                            <span className="rounded-full border-2 border-black bg-white px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.16em]">
+                              Done
+                            </span>
+                          ) : null}
                         </div>
+                        <div className="mt-1 text-xs font-medium leading-5 text-slate-600">{item.description}</div>
+                      </div>
                     </div>
                   </button>
                 );
@@ -465,13 +507,13 @@ export default function OnboardingPage() {
                     type="button"
                     onClick={() =>
                       persistStep("company_info", {
-                      company_name: companyName,
-                      company_description: companyDescription,
-                      industry,
-                      website,
-                      target_personas: targetPersonas,
-                    })
-                  }
+                        company_name: companyName,
+                        company_description: companyDescription,
+                        industry,
+                        website,
+                        target_personas: targetPersonas,
+                      })
+                    }
                     disabled={saving}
                     className="rounded-2xl border-2 border-black bg-black px-5 py-3 text-sm font-black text-white shadow-[4px_4px_0_#000] disabled:opacity-70"
                   >
@@ -711,6 +753,23 @@ export default function OnboardingPage() {
                   <div className="mt-6 rounded-[24px] border-2 border-black bg-[#FFF7ED] p-5 shadow-[6px_6px_0_#000]">
                     <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Shareable link</div>
                     <div className="mt-2 break-all text-sm font-bold">{shareLink}</div>
+                    <div className="mt-4 flex flex-wrap gap-3">
+                      {proposalId ? (
+                        <Link
+                          href={`/proposal/${proposalId}`}
+                          className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-black px-4 py-2 text-sm font-black text-white shadow-[4px_4px_0_#000]"
+                        >
+                          Open public proposal
+                        </Link>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={skipSetup}
+                        className="rounded-2xl border-2 border-black bg-white px-4 py-2 text-sm font-black shadow-[4px_4px_0_#000]"
+                      >
+                        Finish setup
+                      </button>
+                    </div>
                   </div>
                 )}
 

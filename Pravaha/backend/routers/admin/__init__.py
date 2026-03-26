@@ -162,11 +162,12 @@ router.include_router(intelligence_router)
 
 
 @router.get("/search")
-async def search(q: str, types: str = "docs,proposals,calls", current_user: dict = Depends(get_current_user)):
-    """Semantic search across documents, proposals, and calls."""
-    from utils.database import db as _db
+async def search(q: str, types: str = "docs,proposals,calls,leads", current_user: dict = Depends(get_current_user)):
+    """Semantic search across documents, proposals, calls, and buyer leads."""
+    app_db = Database(APP_DB_NAME)
     results = []
-    type_list = [t.strip() for t in types.split(",")]
+    type_list = [t.strip().lower() for t in types.split(",") if t.strip()]
+    query_lower = q.strip().lower()
 
     # Search documents via Pinecone
     if "docs" in type_list:
@@ -189,8 +190,8 @@ async def search(q: str, types: str = "docs,proposals,calls", current_user: dict
     if "proposals" in type_list:
         try:
             # Ensure text index exists
-            _db.db["proposals"].create_index([("html_content", "text"), ("title", "text")], background=True)
-            proposal_results = _db.db["proposals"].find(
+            app_db.db["proposals"].create_index([("html_content", "text"), ("title", "text")], background=True)
+            proposal_results = app_db.db["proposals"].find(
                 {"$text": {"$search": q}},
                 {"score": {"$meta": "textScore"}},
             ).sort([("score", {"$meta": "textScore"})]).limit(5)
@@ -209,8 +210,8 @@ async def search(q: str, types: str = "docs,proposals,calls", current_user: dict
     # Search call summaries
     if "calls" in type_list:
         try:
-            _db.db["calls"].create_index([("summary", "text"), ("transcript", "text")], background=True)
-            call_results = _db.db["calls"].find(
+            app_db.db["calls"].create_index([("summary", "text"), ("transcript", "text")], background=True)
+            call_results = app_db.db["calls"].find(
                 {"$text": {"$search": q}},
                 {"score": {"$meta": "textScore"}},
             ).sort([("score", {"$meta": "textScore"})]).limit(5)
@@ -223,6 +224,47 @@ async def search(q: str, types: str = "docs,proposals,calls", current_user: dict
                     "score": c.get("score", 0),
                     "created_at": str(c.get("created_at", "")),
                 })
+        except Exception:
+            pass
+
+    if "leads" in type_list and query_lower:
+        try:
+            proposals = app_db.db["proposals"].find(
+                {"buyer_sessions": {"$exists": True, "$ne": []}},
+                {"proposal_id": 1, "title": 1, "buyer_sessions": 1, "created_at": 1},
+            )
+            for proposal in proposals:
+                proposal_title = proposal.get("title") or proposal.get("proposal_id") or "Untitled Proposal"
+                for session in proposal.get("buyer_sessions", []) or []:
+                    buyer_name = session.get("buyer_name") or "Unknown buyer"
+                    buyer_email = session.get("buyer_email") or ""
+                    messages = session.get("messages", []) or []
+                    last_question = next(
+                        (message.get("content", "") for message in reversed(messages) if message.get("role") == "user"),
+                        "",
+                    )
+                    haystack = " ".join(
+                        [
+                            buyer_name,
+                            buyer_email,
+                            proposal_title,
+                            last_question,
+                            " ".join(message.get("content", "") for message in messages[-3:]),
+                        ]
+                    ).lower()
+                    if query_lower not in haystack:
+                        continue
+                    question_count = sum(1 for message in messages if message.get("role") == "user")
+                    results.append(
+                        {
+                            "type": "lead",
+                            "id": f"{proposal.get('proposal_id', '')}:{session.get('session_id', '')}",
+                            "title": f"{buyer_name} - {proposal_title}",
+                            "snippet": buyer_email or last_question[:200] or "Buyer engagement found in proposal chat.",
+                            "score": 100 + question_count,
+                            "created_at": str(session.get("last_active") or session.get("started_at") or proposal.get("created_at", "")),
+                        }
+                    )
         except Exception:
             pass
 
