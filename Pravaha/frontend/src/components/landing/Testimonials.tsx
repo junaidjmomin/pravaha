@@ -37,14 +37,14 @@ export function Testimonials() {
           {TESTIMONIALS.map((t, i) => (
             <div
               key={i}
-              className={`rounded-2xl border-2 border-nb-border bg-nb-surface p-6 ${t.color}`}
+              className={`rounded-2xl border-2 border-nb-border bg-nb-surface p-6 ${t.color} transition-all duration-300 hover:-translate-y-2 hover:rotate-1`}
             >
-              <LuQuote className="mb-4 text-nb-primary" size={28} />
+              <LuQuote className="mb-4 text-nb-primary transition-transform group-hover:scale-110" size={28} />
               <p className="mb-6 text-sm leading-relaxed text-nb-fg">
                 &quot;{t.quote}&quot;
               </p>
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full border-2 border-nb-border bg-gradient-to-br from-nb-primary to-nb-pink" />
+                <div className="h-10 w-10 rounded-full border-2 border-nb-border bg-gradient-to-br from-nb-primary to-nb-pink transition-transform hover:scale-110" />
                 <div>
                   <div className="text-sm font-bold text-nb-fg">{t.name}</div>
                   <div className="text-xs text-nb-fg-muted">{t.role}</div>

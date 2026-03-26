@@ -74,18 +74,18 @@ export function Features() {
 
         {/* Features grid */}
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feature) => (
+          {FEATURES.map((feature, index) => (
             <div
               key={feature.title}
-              className={`group cursor-default rounded-2xl border-2 border-nb-border bg-nb-surface p-6 transition-all duration-150 hover:-translate-x-1 hover:-translate-y-1 hover:shadow-nb-lg ${feature.shadow.replace("4px_4px", "6px_6px")}`}
-              style={{ boxShadow: feature.shadow.includes("shadow-") ? undefined : feature.shadow }}
+              className={`group cursor-default rounded-2xl border-2 border-nb-border bg-nb-surface p-6 transition-all duration-200 hover:-translate-x-1 hover:-translate-y-2 ${feature.shadow}`}
+              style={{ animationDelay: `${index * 0.05}s` }}
             >
               <div
-                className={`mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl border-2 border-nb-border ${feature.color} ${feature.iconColor}`}
+                className={`mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl border-2 border-nb-border ${feature.color} ${feature.iconColor} transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6`}
               >
                 <feature.icon size={24} />
               </div>
-              <h3 className="mb-2 text-lg font-bold text-nb-fg">
+              <h3 className="mb-2 text-lg font-bold text-nb-fg transition-colors group-hover:text-nb-primary">
                 {feature.title}
               </h3>
               <p className="text-sm leading-relaxed text-nb-fg-muted">
