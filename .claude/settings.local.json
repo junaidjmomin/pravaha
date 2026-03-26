@@ -26,6 +26,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/c/Users/armaa/AppData/Local/Programs/Python/Python313/python -c \"import sys,json; cmd=json.load(sys.stdin).get('tool_input',{}).get('command',''); print('{\\\"continue\\\":false,\\\"stopReason\\\":\\\"Push blocked: you need explicit permission to push. Ask the user first.\\\"}') if 'git push' in cmd else print('{\\\"continue\\\":true}')\"",
+            "statusMessage": "Checking push permission..."
+          }
+        ]
       }
     ],
     "Stop": [
