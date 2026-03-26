@@ -343,7 +343,7 @@ def _build_next_best_action(rep_id: Optional[str] = None) -> Dict[str, Any]:
             "confidence": 0.83,
             "source": "call_objections",
             "cta_label": "Open sales coach",
-            "cta_href": "/salesteam_chatbot",
+        "cta_href": "/chat",
         }
     elif roi_signal:
         recommendation = {
