@@ -4,17 +4,41 @@ import {
   AUTH_ROLE_COOKIE_NAME,
   AUTH_ROLE_KEY,
   CHAT_HOME_ROUTE,
+  getDefaultHomeRoute,
+  isAdminOnlyPath,
+  isAuthPage,
+  isSalesTeamPath,
   type AuthRole,
 } from "@/lib/route-access";
-
-// localStorage key for the JWT access token (used to send Bearer auth header)
-export const AUTH_TOKEN_KEY = "accessToken";
 
 export const AUTH_API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-export const getPostLoginRoute = async (role?: string | null) => {
-  if (role !== "admin") return CHAT_HOME_ROUTE;
+const LEGACY_AUTH_TOKEN_KEY = "accessToken";
+
+const getSafeNextPath = (nextPath?: string | null) => {
+  if (!nextPath || !nextPath.startsWith("/") || nextPath.startsWith("//")) {
+    return undefined;
+  }
+  return nextPath;
+};
+
+export const getPostLoginRoute = async (role?: string | null, nextPath?: string | null) => {
+  const safeNextPath = getSafeNextPath(nextPath);
+
+  if (role !== "admin") {
+    const fallbackRoute = getDefaultHomeRoute(role);
+
+    if (!safeNextPath) return fallbackRoute;
+    if (isAuthPage(safeNextPath) || isAdminOnlyPath(safeNextPath)) {
+      return fallbackRoute;
+    }
+    if (role === "user" && isSalesTeamPath(safeNextPath)) {
+      return CHAT_HOME_ROUTE;
+    }
+
+    return safeNextPath;
+  }
 
   try {
     const response = await fetch(`${AUTH_API_BASE_URL}/admin/onboarding`, {
@@ -37,7 +61,11 @@ export const getPostLoginRoute = async (role?: string | null) => {
     return ADMIN_HOME_ROUTE;
   }
 
-  return ADMIN_HOME_ROUTE;
+  if (!safeNextPath || isAuthPage(safeNextPath)) {
+    return ADMIN_HOME_ROUTE;
+  }
+
+  return safeNextPath;
 };
 
 const cookieOptions = (maxAgeSeconds: number) => {
@@ -60,11 +88,11 @@ const clearCookie = (name: string) => {
   document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
 };
 
-export const setAuthSession = (role: AuthRole, token?: string, expiresInSeconds = 60 * 60 * 6) => {
+export const setAuthSession = (role: AuthRole, expiresInSeconds = 60 * 60 * 6) => {
   if (typeof window === "undefined") return;
 
   localStorage.setItem(AUTH_ROLE_KEY, role);
-  if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
+  localStorage.removeItem(LEGACY_AUTH_TOKEN_KEY);
   setCookie(AUTH_ROLE_COOKIE_NAME, role, expiresInSeconds);
 };
 
@@ -84,7 +112,7 @@ export const clearAuthSession = async () => {
   }
 
   localStorage.removeItem(AUTH_ROLE_KEY);
-  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem(LEGACY_AUTH_TOKEN_KEY);
   clearCookie(AUTH_ROLE_COOKIE_NAME);
 };
 
@@ -109,7 +137,7 @@ export const signInWithCredentials = async (identifier: string, password: string
   }
 
   const role = (data.role || "user") as AuthRole;
-  setAuthSession(role, data.access_token);
+  setAuthSession(role);
   return { role };
 };
 

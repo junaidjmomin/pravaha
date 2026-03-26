@@ -8,8 +8,9 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel
 
-from utils.auth import is_admin
+from utils.auth import get_current_user, is_admin
 from utils.database import APP_DB_NAME, Database
 
 router = APIRouter(prefix="/intelligence", tags=["admin-intelligence"])
@@ -80,6 +81,78 @@ def _proposal_title(proposal: Dict[str, Any]) -> str:
     return proposal.get("title") or proposal.get("proposal_id") or "Untitled proposal"
 
 
+def _count_proposal_signals_since(proposals: List[Dict[str, Any]], since: Optional[datetime]) -> Dict[str, int]:
+    if not since:
+        return {"views": 0, "buyer_questions": 0, "buyer_sessions": 0}
+
+    views = 0
+    buyer_questions = 0
+    buyer_sessions = 0
+    for proposal in proposals:
+        for view in proposal.get("view_log", []) or []:
+            viewed_at = view.get("viewed_at")
+            if isinstance(viewed_at, datetime) and viewed_at > since:
+                views += 1
+        for session in proposal.get("buyer_sessions", []) or []:
+            started_at = session.get("started_at")
+            if isinstance(started_at, datetime) and started_at > since:
+                buyer_sessions += 1
+            for message in session.get("messages", []) or []:
+                occurred_at = message.get("timestamp")
+                if message.get("role") == "user" and isinstance(occurred_at, datetime) and occurred_at > since:
+                    buyer_questions += 1
+    return {
+        "views": views,
+        "buyer_questions": buyer_questions,
+        "buyer_sessions": buyer_sessions,
+    }
+
+
+def _count_calls_since(calls: List[Dict[str, Any]], since: Optional[datetime]) -> int:
+    if not since:
+        return 0
+    return sum(1 for call in calls if isinstance(call.get("created_at"), datetime) and call.get("created_at") > since)
+
+
+def _count_sync_success_since(sync_log: List[Dict[str, Any]], since: Optional[datetime]) -> int:
+    if not since:
+        return 0
+    return sum(
+        1
+        for item in sync_log
+        if item.get("status") == "success" and isinstance(item.get("created_at"), datetime) and item.get("created_at") > since
+    )
+
+
+def _normalise_action_document(
+    action_doc: Dict[str, Any],
+    proposals: List[Dict[str, Any]],
+    calls: List[Dict[str, Any]],
+    sync_log: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    payload = dict(action_doc.get("action") or {})
+    events = action_doc.get("events", []) or []
+    last_event = events[-1] if events else None
+    tracking_anchor = None
+    if last_event and isinstance(last_event.get("created_at"), datetime):
+        tracking_anchor = last_event.get("created_at")
+    elif isinstance(action_doc.get("created_at"), datetime):
+        tracking_anchor = action_doc.get("created_at")
+
+    payload["action_id"] = action_doc.get("action_id")
+    payload["events"] = events
+    payload["tracking"] = {
+        "actions_taken": len(events),
+        "last_event": last_event,
+        "follow_on_signals": {
+            **_count_proposal_signals_since(proposals, tracking_anchor),
+            "calls": _count_calls_since(calls, tracking_anchor),
+            "sync_success": _count_sync_success_since(sync_log, tracking_anchor),
+        },
+    }
+    return payload
+
+
 def _extract_recent_leads(proposals: List[Dict[str, Any]], limit: int = 5) -> List[Dict[str, Any]]:
     leads: List[Dict[str, Any]] = []
     for proposal in proposals:
@@ -121,8 +194,14 @@ def _brief_item(title: str, detail: str, tone: str, count: Optional[int] = None)
     return payload
 
 
-def _build_daily_brief(manager_id: Optional[str] = None) -> Dict[str, Any]:
+def _build_daily_brief(manager_id: Optional[str] = None, refresh: bool = False) -> Dict[str, Any]:
     db = _db()
+    scope_key = manager_id or "manager"
+    if not refresh:
+        cached = db.get_daily_brief(scope_key, "manager_daily_brief")
+        if cached:
+            return cached.get("content", {})
+
     proposals = db.get_all_proposals_list()
     calls = db.get_recent_call_insights(limit=20)
     sync_log = db.get_sync_log(limit=20)
@@ -274,7 +353,7 @@ def _build_daily_brief(manager_id: Optional[str] = None) -> Dict[str, Any]:
         ]
     )
 
-    return {
+    brief = {
         "manager_id": manager_id,
         "summary": " ".join(summary_parts),
         "top_risks": top_risks,
@@ -289,12 +368,29 @@ def _build_daily_brief(manager_id: Optional[str] = None) -> Dict[str, Any]:
         "share_text": share_text,
         "export_filename": f"pravaha-daily-brief-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}.txt",
     }
+    db.save_daily_brief(scope_key, "manager_daily_brief", brief, metadata={"manager_id": manager_id})
+    db.save_agent_action(
+        agent="intelligence",
+        action="daily_brief_generated",
+        output_data={"scope_key": scope_key, "summary": brief["summary"]},
+        user_id=scope_key,
+        metadata={"risk_count": len(top_risks), "opportunity_count": len(top_opportunities)},
+    )
+    return brief
 
 
-def _build_next_best_action(rep_id: Optional[str] = None) -> Dict[str, Any]:
+def _build_next_best_action(rep_id: Optional[str] = None, refresh: bool = False) -> Dict[str, Any]:
     db = _db()
+    scope_key = rep_id or "manager"
     proposals = db.get_all_proposals_list()
     calls = db.get_recent_call_insights(limit=10)
+    sync_log = db.get_sync_log(limit=20)
+
+    if not refresh:
+        cached = db.get_next_best_action(scope_key)
+        if cached:
+            return _normalise_action_document(cached, proposals, calls, sync_log)
+
     signals = _summarise_calls(calls)
     recent_leads = _extract_recent_leads(proposals, limit=5)
 
@@ -375,8 +471,49 @@ def _build_next_best_action(rep_id: Optional[str] = None) -> Dict[str, Any]:
     recommendation["generated_at"] = datetime.utcnow()
     recommendation["copy_text"] = f"{recommendation['action']}\n\nWhy: {recommendation['why']}"
 
-    db.save_next_best_action(rep_id or "manager", recommendation, source="intelligence")
+    db.save_next_best_action(scope_key, recommendation, source="intelligence")
+    db.save_agent_action(
+        agent="intelligence",
+        action="next_best_action_generated",
+        input_data={"rep_id": rep_id},
+        output_data={"action": recommendation.get("action"), "why": recommendation.get("why")},
+        user_id=scope_key,
+        metadata={"source": recommendation.get("source"), "urgency": recommendation.get("urgency")},
+    )
+    stored = db.get_next_best_action(scope_key)
+    if stored:
+        return _normalise_action_document(stored, proposals, calls, sync_log)
     return recommendation
+
+
+def track_next_best_action(rep_id: Optional[str], event: str, notes: str = "", metadata: Optional[Dict[str, Any]] = None):
+    db = _db()
+    scope_key = rep_id or "manager"
+    proposals = db.get_all_proposals_list()
+    calls = db.get_recent_call_insights(limit=10)
+    sync_log = db.get_sync_log(limit=20)
+    tracked = db.track_next_best_action_event(scope_key, event, notes=notes, metadata=metadata or {})
+    if not tracked:
+        _build_next_best_action(scope_key, refresh=True)
+        tracked = db.track_next_best_action_event(scope_key, event, notes=notes, metadata=metadata or {})
+    if not tracked:
+        return None
+    db.save_agent_action(
+        agent="intelligence",
+        action=f"next_best_action_{event}",
+        input_data=metadata or {},
+        output_data={"notes": notes},
+        user_id=scope_key,
+        metadata={"rep_id": rep_id},
+    )
+    return _normalise_action_document(tracked, proposals, calls, sync_log)
+
+
+class NextBestActionTrackRequest(BaseModel):
+    rep_id: Optional[str] = None
+    event: str
+    notes: str = ""
+    metadata: Dict[str, Any] = {}
 
 
 @router.get("/email_insights")
@@ -386,19 +523,30 @@ async def email_insights(_: str = Depends(is_admin)):
 
 
 @router.get("/next_best_action")
-async def next_best_action(rep_id: Optional[str] = None, _: str = Depends(is_admin)):
-    return _build_next_best_action(rep_id)
+async def next_best_action(rep_id: Optional[str] = None, refresh: bool = False, _: str = Depends(is_admin)):
+    return _build_next_best_action(rep_id, refresh=refresh)
+
+
+@router.post("/next_best_action/track")
+async def track_next_best_action_route(body: NextBestActionTrackRequest, _: str = Depends(is_admin)):
+    tracked = track_next_best_action(body.rep_id, body.event, body.notes, body.metadata)
+    return tracked or {"status": "missing"}
 
 
 @router.get("/daily_brief")
-async def daily_brief(manager_id: Optional[str] = None, _: str = Depends(is_admin)):
-    return _build_daily_brief(manager_id)
+async def daily_brief(manager_id: Optional[str] = None, refresh: bool = False, _: str = Depends(is_admin)):
+    return _build_daily_brief(manager_id, refresh=refresh)
 
 
 @router.get("/daily_brief/export")
-async def export_daily_brief(manager_id: Optional[str] = None, _: str = Depends(is_admin)):
-    brief = _build_daily_brief(manager_id)
+async def export_daily_brief(manager_id: Optional[str] = None, refresh: bool = False, _: str = Depends(is_admin)):
+    brief = _build_daily_brief(manager_id, refresh=refresh)
     return PlainTextResponse(
         brief["share_text"],
         headers={"Content-Disposition": f'attachment; filename="{brief["export_filename"]}"'},
     )
+
+
+@router.get("/agent_actions")
+async def agent_actions(limit: int = 20, _: str = Depends(is_admin)):
+    return _db().get_agent_actions(limit=limit, agent="intelligence")
