@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 
 import dotenv
 import requests
+from fastapi import HTTPException
 
 from .database import APP_DB_NAME, Database
 from .hubspot import build_call_crm_payload, sync_call_to_crm
@@ -245,27 +246,72 @@ def _normalise_summary(call: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def handle_call(phone_number: str, name: str, system_prompt: str, context: str = "") -> Dict[str, Any]:
+    # ── Validate Twilio credentials ──────────────────────────────────────────
+    twilio_sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
+    twilio_token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
+    twilio_number = os.getenv("TWILIO_PHONE_NUMBER", "").strip()
+
+    if not twilio_sid or not twilio_token:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Twilio credentials are not configured. "
+                "Add TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN to your .env file, "
+                "then restart the backend."
+            ),
+        )
+    if not twilio_number:
+        raise HTTPException(
+            status_code=400,
+            detail="TWILIO_PHONE_NUMBER is not set in your .env file.",
+        )
+
+    # ── Validate phone number format (E.164: +<country><number>) ─────────────
+    normalized = phone_number.strip()
+    if not normalized.startswith("+"):
+        normalized = "+" + normalized
+    if not re.fullmatch(r"\+[1-9]\d{6,14}", normalized):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Invalid phone number '{phone_number}'. "
+                "Use E.164 format, e.g. +918269336982 for India or +12125551234 for US."
+            ),
+        )
+
     api_base_url = os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/")
     webhook_url = f"{api_base_url}/webhook/vapi"
     webhook_secret = os.getenv("VAPI_WEBHOOK_SECRET")
 
     payload = {
         "assistant": _assistant_payload(system_prompt, context, webhook_url, webhook_secret),
-        "customer": {"number": phone_number, "name": name},
+        "customer": {"number": normalized, "name": name},
         "phoneNumber": {
-            "twilioAuthToken": os.getenv("TWILIO_AUTH_TOKEN"),
-            "twilioAccountSid": os.getenv("TWILIO_ACCOUNT_SID"),
-            "twilioPhoneNumber": os.getenv("TWILIO_PHONE_NUMBER"),
+            "twilioAuthToken": twilio_token,
+            "twilioAccountSid": twilio_sid,
+            "twilioPhoneNumber": twilio_number,
         },
     }
 
-    response = requests.post(f"{VAPI_BASE_URL}/call/phone", json=payload, headers=_headers(), timeout=30)
-    response.raise_for_status()
+    try:
+        response = requests.post(f"{VAPI_BASE_URL}/call/phone", json=payload, headers=_headers(), timeout=30)
+        response.raise_for_status()
+    except requests.exceptions.HTTPError as exc:
+        # Surface VAPI's error message instead of a raw 500
+        try:
+            vapi_detail = exc.response.json()
+            msg = vapi_detail.get("message") or vapi_detail.get("error") or str(vapi_detail)
+        except Exception:
+            msg = str(exc)
+        raise HTTPException(status_code=502, detail=f"VAPI error: {msg}") from exc
+    except requests.exceptions.RequestException as exc:
+        raise HTTPException(status_code=503, detail=f"Could not reach VAPI: {exc}") from exc
+
     data = response.json()
 
     return {
         "call_id": data.get("id") or data.get("call_id"),
-        "phone_number": phone_number,
+        "phone_number": normalized,
         "status": data.get("status", "initiated"),
         "started_at": data.get("createdAt"),
         "raw": data,
