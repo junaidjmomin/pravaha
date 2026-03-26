@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Abril_Fatface } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
 
 const inter = Inter({ subsets: ["latin"] });
+const abrilFatface = Abril_Fatface({ 
+  weight: "400", 
+  subsets: ["latin"],
+  variable: "--font-abril-fatface",
+});
 
 export const metadata: Metadata = {
   title: "Pravaha — AI Sales Platform",
@@ -17,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={inter.className} style={{ backgroundColor: "#FAFAF5", color: "#1A1A1A" }}>
+      <body className={`${inter.className} ${abrilFatface.variable}`} style={{ backgroundColor: "#FAFAF5", color: "#1A1A1A" }}>
         {children}
         <Toaster
             gutter={8}

@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { LuPhone, LuFileText, LuUsers } from "react-icons/lu";
 
-
 const SHOWCASES = [
   {
     title: "Real-Time Call Coaching",
@@ -35,7 +34,6 @@ export function Showcase() {
   return (
     <section className="px-4 py-20 md:px-6 md:py-28">
       <div className="mx-auto max-w-6xl">
-        {/* Section header */}
         <div className="mb-16 text-center">
           <div className="nb-badge nb-badge-pink mx-auto mb-4">
             Product Showcase
@@ -48,7 +46,6 @@ export function Showcase() {
           </p>
         </div>
 
-        {/* Bento grid */}
         <div className="grid gap-6 lg:grid-cols-3">
           {SHOWCASES.map((item, index) => (
             <div
@@ -56,7 +53,6 @@ export function Showcase() {
               className={`group overflow-hidden rounded-2xl border-3 border-nb-border ${item.color} shadow-nb-lg transition-all duration-300 hover:-translate-y-2 hover:shadow-nb-xl ${item.span}`}
               style={{ animationDelay: `${index * 0.1}s` }}
             >
-              {/* Image */}
               <div className="relative h-48 overflow-hidden border-b-3 border-nb-border">
                 <Image
                   src={item.image}
@@ -68,7 +64,6 @@ export function Showcase() {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
               </div>
               
-              {/* Content */}
               <div className="p-6">
                 <div className="mb-3 flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-nb-border bg-nb-surface text-nb-primary shadow-nb-sm transition-transform group-hover:scale-110 group-hover:rotate-3">
