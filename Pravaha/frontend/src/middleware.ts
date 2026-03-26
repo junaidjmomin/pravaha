@@ -7,7 +7,6 @@ import {
   getDefaultHomeRoute,
   isAdminOnlyPath,
   isAuthPage,
-  isLegacySalesCoachPath,
   isProtectedPath,
   normalizeRole,
 } from "@/lib/route-access";
@@ -23,12 +22,6 @@ export function middleware(request: NextRequest) {
       signInUrl.searchParams.set("next", `${pathname}${search}`);
     }
     return NextResponse.redirect(signInUrl);
-  }
-
-  if (isLegacySalesCoachPath(pathname)) {
-    const chatUrl = new URL(CHAT_HOME_ROUTE, request.url);
-    chatUrl.search = search;
-    return NextResponse.redirect(chatUrl);
   }
 
   if (accessToken && role && isAdminOnlyPath(pathname) && role !== "admin") {
