@@ -1,6 +1,7 @@
 "use client";
 
-import { LuPhone, LuFileText, LuUsers, LuMic, LuMessageCircle, LuTrendingUp, LuCheckCircle, LuAlertCircle } from "react-icons/lu";
+// Showcase component for landing page
+import { LuPhone, LuFileText, LuUsers, LuMic, LuTrendingUp, LuCheck, LuTriangleAlert } from "react-icons/lu";
 
 const SHOWCASES = [
   {
@@ -51,7 +52,7 @@ function CoachingIllustration() {
       {/* Coaching tip */}
       <div className="w-36 rounded-xl border-2 border-nb-border bg-nb-yellow p-3 shadow-nb-sm">
         <div className="mb-1 flex items-center gap-1">
-          <LuAlertCircle size={12} className="text-nb-fg" />
+          <LuTriangleAlert size={12} className="text-nb-fg" />
           <span className="text-[10px] font-bold text-nb-fg">Objection Detected</span>
         </div>
         <p className="text-[10px] text-nb-fg">&quot;Too expensive&quot;</p>
@@ -102,7 +103,7 @@ function ProposalsIllustration() {
           <div className="h-2 w-5/6 rounded bg-nb-border" />
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <LuCheckCircle size={12} className="text-nb-green" />
+          <LuCheck size={12} className="text-nb-green" />
           <span className="text-[10px] text-nb-green">Generated</span>
         </div>
       </div>
