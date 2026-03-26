@@ -5,7 +5,6 @@ import toast from "react-hot-toast";
 import { LuSend, LuBrain, LuLightbulb, LuChevronRight } from "react-icons/lu";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import Markdown from "react-markdown";
-import { motion, AnimatePresence } from "framer-motion";
 
 interface Msg { isUser: boolean; text: string; }
 
@@ -43,16 +42,21 @@ function SalesTeamChatbot() {
     setLoading(true);
     try {
       const response = await axios.post(
-        `${API_BASE_URL}/chat/response?query=${encodeURIComponent(trimmed)}`,
+        `${API_BASE_URL}/chat/coach?query=${encodeURIComponent(trimmed)}`,
         {},
-        { headers: getAuthHeaders() }
+        { headers: getAuthHeaders(), withCredentials: true }
       );
       const reply = response.data.response || response.data;
       setMessages((p) => [...p, { isUser: false, text: reply }]);
     } catch (err: any) {
       const status = err?.response?.status;
+      const detail = err?.response?.data?.detail;
       if (status === 401 || status === 403) {
-        toast.error("Not signed in — please log in first");
+        toast.error("Not signed in — please log in at /sign-in first");
+      } else if (!err?.response) {
+        toast.error("Network error — is the backend running on port 8000?");
+      } else if (detail) {
+        toast.error(`Coach error: ${detail}`);
       } else {
         toast.error("Failed to get coach response");
       }
@@ -64,7 +68,7 @@ function SalesTeamChatbot() {
   };
 
   return (
-    <div style={{ display: "flex", height: "100vh", backgroundColor: "#FAFAF5", backgroundImage: "linear-gradient(#E5E5DD 1px, transparent 1px), linear-gradient(90deg, #E5E5DD 1px, transparent 1px)", backgroundSize: "24px 24px", overflow: "hidden" }}>
+    <div style={{ display: "flex", height: "calc(100vh - 72px)", backgroundColor: "#FAFAF5", backgroundImage: "linear-gradient(#E5E5DD 1px, transparent 1px), linear-gradient(90deg, #E5E5DD 1px, transparent 1px)", backgroundSize: "24px 24px", overflow: "hidden" }}>
 
       {/* Left sidebar */}
       <div style={{ width: "260px", minWidth: "260px", borderRight: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", display: "flex", flexDirection: "column", overflowY: "auto" }}>
@@ -129,28 +133,23 @@ function SalesTeamChatbot() {
             </div>
           )}
 
-          <AnimatePresence>
-            {messages.map((msg, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2 }}
-                style={{ display: "flex", alignItems: "flex-start", gap: "10px", flexDirection: msg.isUser ? "row-reverse" : "row" }}
-              >
-                <div style={{ width: "32px", height: "32px", backgroundColor: msg.isUser ? "#6366F1" : "#22C55E", border: "2px solid #1A1A1A", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "2px 2px 0px #1A1A1A" }}>
-                  {msg.isUser ? "U" : <LuBrain size={14} color="white" />}
-                </div>
-                <div style={msg.isUser ? {
-                  backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "14px 14px 4px 14px", boxShadow: "3px 3px 0px #1A1A1A", padding: "10px 14px", fontSize: "0.875rem", maxWidth: "70%",
-                } : {
-                  backgroundColor: "#FFFFFF", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "14px 14px 14px 4px", boxShadow: "3px 3px 0px #1A1A1A", padding: "10px 14px", fontSize: "0.875rem", maxWidth: "70%",
-                }}>
-                  {msg.isUser ? msg.text : <Markdown>{msg.text}</Markdown>}
-                </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
+          {messages.map((msg, i) => (
+            <div
+              key={i}
+              style={{ display: "flex", alignItems: "flex-start", gap: "10px", flexDirection: msg.isUser ? "row-reverse" : "row" }}
+            >
+              <div style={{ width: "32px", height: "32px", backgroundColor: msg.isUser ? "#6366F1" : "#22C55E", border: "2px solid #1A1A1A", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "2px 2px 0px #1A1A1A" }}>
+                {msg.isUser ? "U" : <LuBrain size={14} color="white" />}
+              </div>
+              <div style={msg.isUser ? {
+                backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "14px 14px 4px 14px", boxShadow: "3px 3px 0px #1A1A1A", padding: "10px 14px", fontSize: "0.875rem", maxWidth: "70%",
+              } : {
+                backgroundColor: "#FFFFFF", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "14px 14px 14px 4px", boxShadow: "3px 3px 0px #1A1A1A", padding: "10px 14px", fontSize: "0.875rem", maxWidth: "70%",
+              }}>
+                {msg.isUser ? msg.text : <Markdown>{String(msg.text)}</Markdown>}
+              </div>
+            </div>
+          ))}
 
           {loading && (
             <div style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>

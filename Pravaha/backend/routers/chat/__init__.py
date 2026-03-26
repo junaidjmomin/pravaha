@@ -75,6 +75,28 @@ async def response(query: str, request: Request, current_user: dict = Depends(ge
     return {"response": ai_response, "role": role}
 
 
+# Dedicated coaching endpoint — always uses "team" role for tactical objection handling
+_coach_bots = {}
+
+
+@router.post("/coach")
+async def coach_response(query: str, request: Request, current_user: dict = Depends(get_current_user)):
+    """Sales Coach endpoint — forces 'team' role for tactical coaching responses."""
+    db = Database(APP_DB_NAME)
+    await db.update_endpoint("/chat/coach")
+    key = _chatbot_key(request, current_user, role="team")
+    if key not in _coach_bots:
+        _coach_bots[key] = ChatBot(role="team")
+    bot = _coach_bots[key]
+    query = query.strip()
+    ai_response = await respond(
+        bot,
+        query,
+        user_id=current_user.get("email"),
+    )
+    return {"response": ai_response, "role": "team"}
+
+
 @router.get("/close_session")
 async def close_session(request: Request, current_user: dict = Depends(get_current_user)):
     role = current_user.get("role") or "user"
