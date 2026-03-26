@@ -33,6 +33,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Agent Calls", href: "/dashboard/voice", icon: <LuVoicemail size={16} />, badge: "LIVE", badgeColor: "#22C55E" },
   { label: "Mass Mail", href: "/dashboard/email", icon: <LuMailSearch size={16} /> },
   { label: "Proposals", href: "/dashboard/proposals", icon: <LuFileText size={16} />, badge: "NEW", badgeColor: "#FF6B9D" },
+  { label: "Sales Coach", href: "/salesteam_chatbot", icon: <LuBrain size={16} /> },
   { label: "Coaching Hub", href: "/dashboard/coaching", icon: <LuZap size={16} />, badge: "NEW", badgeColor: "#6366F1" },
   { label: "Settings", href: "/dashboard/settings", icon: <LuSettings2 size={16} /> },
 ];
