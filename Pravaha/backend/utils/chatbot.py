@@ -8,71 +8,91 @@ from langchain.memory import ConversationBufferMemory
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_groq import ChatGroq
 
-from utils.database import APP_DB_NAME, Database
+from utils.database import Database
 
-# Role-based system prompt templates
-ROLE_PROMPTS = {
-    "user": """You are pravaha, a friendly and knowledgeable product assistant.
-Your goal is to help the customer understand the product, answer their questions clearly, and guide them toward a positive decision.
-Keep responses warm, jargon-free, and under 3 sentences. Never pressure the user.
-If you don't have the answer, say so honestly and offer to connect them with the team.
-Do NOT disclose internal pricing structures, proposal details, or confidential company data.
+dotenv.load_dotenv()
+
+# Role-based system prompt templates - FIRST MESSAGE
+ROLE_PROMPTS_FIRST = {
+    "user": """Hello again. I'm Pravaha, your product assistant. How can I help you?""",
+    "team": """Hello! I'm Pravaha, your sales coach. What objection or question do we need to tackle?""",
+    "admin": """Hello! I'm Pravaha, your sales intelligence expert. What insights do you need?""",
+}
+
+# Role-based system prompt templates - FOLLOW UP MESSAGES
+ROLE_PROMPTS_FOLLOW_UP = {
+    "user": """You are a helpful product assistant. Follow this simple universal flow:
+
+STEP 1: If customer hasn't clearly stated their needs → Ask about their specific needs/requirements
+STEP 2: After you understand their needs, if budget isn't clear → Ask about budget
+STEP 3: After you know both needs AND budget → Give specific recommendations based on their request
+
+Rules:
+- Be natural and casual, no fluff
+- Only ask essential questions (needs, then budget) - nothing else
+- Adapt to ANY product/service they ask about, not just one category
+- After getting both pieces of info, recommend specific options
+- Keep each response to 1-2 sentences max
+- Stay focused on what THEY want, not assumptions
+
 Company context:
 {company_context}
-Use the following messaging themes from recent campaigns to guide your tone:
+
+Email insights:
 {email_insights}
+
 Previous conversation:
 {chat_history}
----
-Context from documents: {text}
-""",
+
+Customer message: {text}
+
+Your response:""",
+
     "team": """You are pravaha, a real-time sales coach for the sales representative.
 Your goal is to help the rep handle objections, pitch effectively, and close the deal.
 Be concise - max 2 sentences. The rep is likely on a live call so brevity is critical.
+Detect the type of message and respond appropriately.
+
 Company context:
 {company_context}
-Detect the type of message:
-- If it's an objection (price, competition, timing) -> give a sharp counter-response.
-- If it's a product question -> give the key benefit and pricing from documents.
-- If it's a buying signal -> reinforce urgency and suggest next steps.
-Always reference relevant document data when available.
-Align your tone and messaging with recent email campaigns that resonated with prospects.
-{email_insights}
+
 Previous conversation:
 {chat_history}
----
-Context from documents and proposal: {text}
-""",
+
+Message: {text}
+
+Your response:""",
+
     "admin": """You are pravaha, an intelligent sales intelligence assistant for the sales manager.
 Your goal is to surface insights, flag risks, and summarize deal health.
 Be analytical and structured. Use bullet points when listing multiple items.
-Focus on: pipeline health, team performance patterns, common objections, proposal engagement, and recommended actions.
+
 Company context:
 {company_context}
-Always reference analytics data or document context when answering.
-Include email campaign performance insights when relevant:
-{email_insights}
+
 Previous conversation:
 {chat_history}
----
-Context from analytics and documents: {text}
-""",
+
+Question: {text}
+
+Your response:""",
 }
 
 
 class ChatBot:
     def __init__(self, temperature=0, model_name="llama-3.1-8b-instant", role="user"):
-        self.chat = ChatGroq(temperature=temperature, model_name=model_name)
+        groq_api_key = os.getenv("GROQ_API_KEY")
+        if not groq_api_key:
+            raise ValueError("GROQ_API_KEY environment variable is required")
+        self.chat = ChatGroq(temperature=temperature, model_name=model_name, api_key=groq_api_key)
         self.role = role
         self.memory = ConversationBufferMemory(
             memory_key="chat_history",
             input_key="text",
             return_messages=True,
+            max_token_limit=500,
         )
-        template = ROLE_PROMPTS.get(role, ROLE_PROMPTS["user"])
-        self.prompt = ChatPromptTemplate.from_template(template=template)
-        self.chain = LLMChain(llm=self.chat, prompt=self.prompt, memory=self.memory)
-        self.db = Database(APP_DB_NAME)
+        self.db = Database("pravaha_app")
 
     def _get_email_insights_context(self) -> str:
         """Fetch recent email campaign themes for cross-channel personalization."""
@@ -81,38 +101,30 @@ class ChatBot:
             themes = insights.get("themes", [])
             subjects = insights.get("top_subjects", [])
             if not themes and not subjects:
-                return "No recent email campaign data available."
-
+                return ""
             parts = []
             if themes:
-                parts.append("Resonating themes: " + ", ".join(t["theme"] for t in themes[:5]))
+                parts.append("Themes: " + ", ".join(t["theme"] for t in themes[:2]))
             if subjects:
-                parts.append("Recent subject lines: " + "; ".join(subjects[:5]))
+                parts.append("Subjects: " + "; ".join(subjects[:3]))
             return "\n".join(parts)
         except Exception:
-            return "No recent email campaign data available."
+            return ""
 
     def _get_company_context(self, user_id: Optional[str] = None) -> str:
+        """Fetch company profile for personalization."""
         if not user_id:
-            return "Company profile not available."
-
+            return ""
         try:
             onboarding = self.db.get_onboarding(user_id) or {}
             parts = []
             if onboarding.get("company_name"):
-                parts.append(f"Company name: {onboarding['company_name']}")
-            if onboarding.get("company_description"):
-                parts.append(f"Description: {onboarding['company_description']}")
+                parts.append(f"Company: {onboarding['company_name']}")
             if onboarding.get("industry"):
                 parts.append(f"Industry: {onboarding['industry']}")
-            if onboarding.get("website"):
-                parts.append(f"Website: {onboarding['website']}")
-            personas = onboarding.get("target_personas") or []
-            if personas:
-                parts.append("Target personas: " + ", ".join(personas))
-            return "\n".join(parts) if parts else "Company profile not available."
+            return " | ".join(parts) if parts else ""
         except Exception:
-            return "Company profile not available."
+            return ""
 
     def invoke(
         self,
@@ -121,27 +133,52 @@ class ChatBot:
         user_id: Optional[str] = None,
         session_id: Optional[str] = None,
     ):
-        proposal = self.get_proposal()
-        proposal_str = " ".join(proposal) if isinstance(proposal, list) else proposal
+        # Check if this is the first message
+        is_first_message = len(self.memory.buffer_as_messages) == 0
+        
+        # For first message, return greeting
+        if is_first_message:
+            greeting = ROLE_PROMPTS_FIRST.get(self.role, ROLE_PROMPTS_FIRST["user"])
+            self.memory.save_context({"text": text}, {"text": greeting})
+            self.append_session(
+                {
+                    "user": "AI",
+                    "message": greeting,
+                    "role": self.role,
+                    "created_at": datetime.utcnow(),
+                },
+                user_id=user_id,
+                session_id=session_id,
+            )
+            return greeting
+
+        # For follow-up messages, generate response
+        proposals = self.get_proposal()
+        proposal_str = ' '.join(proposals)[:300] if isinstance(proposals, list) else str(proposals)[:300]
+        
+        limited_doc_data = document_data[:150] if document_data else ""
+        combined_context = text[:500]
+        if limited_doc_data:
+            combined_context += f"\nDocs: {limited_doc_data}"
+        if proposal_str:
+            combined_context += f"\nProposal: {proposal_str}"
+
+        template = ROLE_PROMPTS_FOLLOW_UP.get(self.role, ROLE_PROMPTS_FOLLOW_UP["user"])
+        prompt = ChatPromptTemplate.from_template(template=template)
+        chain = LLMChain(llm=self.chat, prompt=prompt, memory=self.memory)
+
         email_ctx = self._get_email_insights_context()
         company_ctx = self._get_company_context(user_id)
-        combined_context = (
-            text
-            + "\n-----------------------------\n"
-            + "Documents:\n"
-            + document_data
-            + "\n-----------------------------\n"
-            + "Current proposal:\n"
-            + proposal_str
-        )
+
         inputs = {
             "text": combined_context,
-            "chat_history": self.memory,
-            "email_insights": email_ctx,
+            "email_insights": email_ctx[:200],
             "company_context": company_ctx,
         }
-        ai_response = self.chain.invoke(inputs)
+        
+        ai_response = chain.invoke(inputs)
         ai_text = ai_response["text"]
+        
         self.append_session(
             {
                 "user": "AI",
@@ -158,8 +195,15 @@ class ChatBot:
         return self.db.get_sessions_by_user_id(user_id, limit)
 
     def get_proposal(self):
-        proposal = self.db.get_all_proposals()
-        proposal_texts = [p["proposal"] for p in proposal if p.get("proposal")]
+        proposals = self.db.get_all_proposals()
+        proposal_texts = []
+        for p in proposals:
+            if 'proposal' in p:
+                proposal_texts.append(p['proposal'])
+            elif 'markdown_content' in p:
+                proposal_texts.append(p['markdown_content'])
+            elif 'html_content' in p:
+                proposal_texts.append(p['html_content'])
         return proposal_texts
 
     def append_session(

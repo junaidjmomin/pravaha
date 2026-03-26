@@ -125,7 +125,7 @@ async def ingest_dir():
     return INDEX_NAME
 
 
-async def query_index(question: str) -> str:
+def query_index(question: str) -> str:
     """Semantic search — returns relevant document chunks as a single string."""
     processor = PDFProcessor()
     chunks = processor.retrieve(question)
