@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import uuid4
 
 from backend.tests.support import (
@@ -81,3 +82,62 @@ class ChatAndBuyerFlowTestCase(IntegrationTestCase):
         self.assertEqual(len(proposal_doc["buyer_sessions"][0]["messages"]), 2)
         self.assertTrue(proposal_doc.get("latest_buyer_activity"))
         self.assertTrue(buyer_chat_module.buyer_bots)
+
+    def test_team_next_best_action_and_tracking(self):
+        self.create_user("team-user", "team-pass", role="team", email="team-user@example.com")
+        self.create_user("basic-user", "basic-pass", role="user", email="basic-user@example.com")
+
+        proposal_id = f"proposal-{uuid4().hex[:8]}"
+        seed_proposal(proposal_id=proposal_id, created_by="admin@example.com", title="Team Follow-up Proposal")
+        TEST_APP_DB.proposals_col.update_one(
+            {"proposal_id": proposal_id},
+            {
+                "$set": {
+                    "views": 2,
+                    "buyer_sessions": [
+                        {
+                            "session_id": "team-buyer",
+                            "buyer_name": "Buyer Team",
+                            "buyer_email": "buyer.team@example.com",
+                            "started_at": datetime.utcnow(),
+                            "last_active": datetime.utcnow(),
+                            "messages": [
+                                {"role": "user", "content": "Need rollout timing and ROI proof.", "timestamp": datetime.utcnow()}
+                            ],
+                        }
+                    ],
+                }
+            },
+        )
+        TEST_APP_DB.save_call_summary(
+            call_id="team-call-1",
+            phone="+15550003333",
+            summary="Prospect raised rollout timing and pricing concerns.",
+            transcript="Timeline and ROI proof were discussed.",
+            duration=180,
+            key_points=["Timeline", "ROI"],
+            next_steps=["Send recap"],
+            objection_summary={"risk_level": "medium"},
+            crm_note="Send a rollout plan.",
+        )
+
+        with client_context() as client:
+            self.login(client, "team-user", "team-pass")
+
+            recommendation = client.get("/chat/next_best_action")
+            self.assertEqual(recommendation.status_code, 200, recommendation.text)
+            recommendation_payload = recommendation.json()
+            self.assertTrue(recommendation_payload["action"])
+            self.assertEqual(recommendation_payload["tracking"]["actions_taken"], 0)
+
+            tracked = client.post(
+                "/chat/next_best_action/track",
+                json={"event": "opened_workflow", "notes": "Opened from team chat", "metadata": {"surface": "chat"}},
+            )
+            self.assertEqual(tracked.status_code, 200, tracked.text)
+            self.assertGreaterEqual(tracked.json()["tracking"]["actions_taken"], 1)
+
+        with client_context() as client:
+            self.login(client, "basic-user", "basic-pass")
+            forbidden = client.get("/chat/next_best_action")
+            self.assertEqual(forbidden.status_code, 403, forbidden.text)

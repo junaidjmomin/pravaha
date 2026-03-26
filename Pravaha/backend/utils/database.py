@@ -218,6 +218,59 @@ class Database:
         )
         return events[:50]
 
+    def _events_after(self, events: List[Dict[str, Any]], after: Any) -> List[Dict[str, Any]]:
+        after_dt = self._parse_dt(after)
+        if not after_dt:
+            return []
+        return [
+            event
+            for event in events
+            if isinstance(event.get("occurred_at"), datetime) and event.get("occurred_at") > after_dt
+        ]
+
+    def _followup_outcome(self, proposal: Dict[str, Any], events: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        sent_at = self._parse_dt(proposal.get("followup_sent_at"))
+        if not sent_at:
+            return None
+        follow_on_events = self._events_after(events, sent_at)
+        if not follow_on_events:
+            return {
+                "status": "pending",
+                "sent_at": sent_at,
+                "event_count": 0,
+            }
+        first_event = follow_on_events[-1]
+        last_event = follow_on_events[0]
+        return {
+            "status": "buyer_reengaged",
+            "sent_at": sent_at,
+            "first_reengaged_at": first_event.get("occurred_at"),
+            "last_reengaged_at": last_event.get("occurred_at"),
+            "event_count": len(follow_on_events),
+            "latest_event_type": last_event.get("event_type"),
+        }
+
+    def _revision_outcomes(self, proposal: Dict[str, Any], events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        outcomes: List[Dict[str, Any]] = []
+        for suggestion in proposal.get("revision_suggestions", []) or []:
+            applied_at = self._parse_dt(suggestion.get("applied_at"))
+            if suggestion.get("status") != "applied" or not applied_at:
+                continue
+            follow_on_events = self._events_after(events, applied_at)
+            outcome = {
+                "suggestion_id": suggestion.get("suggestion_id"),
+                "section_name": suggestion.get("section_name"),
+                "applied_at": applied_at,
+                "status": "engagement_after_revision" if follow_on_events else "pending",
+                "event_count": len(follow_on_events),
+            }
+            if follow_on_events:
+                outcome["first_event_at"] = follow_on_events[-1].get("occurred_at")
+                outcome["last_event_at"] = follow_on_events[0].get("occurred_at")
+                outcome["latest_event_type"] = follow_on_events[0].get("event_type")
+            outcomes.append(outcome)
+        return outcomes
+
     def _proposal_metrics(self, proposal: Dict[str, Any]) -> Dict[str, Any]:
         sessions = proposal.get("buyer_sessions", [])
         buyer_messages = sum(len(session.get("messages", [])) for session in sessions)
@@ -402,6 +455,7 @@ class Database:
         view_log = doc.get("view_log", [])
         question_summary = self._question_summary(sessions)
         flattened_questions = [item["question"] for item in question_summary for _ in range(item.get("count", 0))]
+        engagement_timeline = self._engagement_timeline(sessions, view_log)
 
         return {
             "proposal_id": proposal_id,
@@ -416,7 +470,9 @@ class Database:
             "buyer_question_count": len(flattened_questions),
             "most_asked_questions": [item["question"] for item in question_summary[:10]],
             "question_summary": question_summary[:10],
-            "engagement_timeline": self._engagement_timeline(sessions, view_log),
+            "engagement_timeline": engagement_timeline,
+            "followup_outcome": self._followup_outcome(doc, engagement_timeline),
+            "revision_outcomes": self._revision_outcomes(doc, engagement_timeline),
             "buyer_sessions": [self._buyer_session_summary(session) for session in sessions],
         }
 
@@ -896,6 +952,7 @@ class Database:
     ) -> str:
         action_id = str(uuid.uuid4())
         now = self._now()
+        existing = self.next_best_actions.find_one({"rep_id": rep_id}, {"_id": 0}) or {}
         document = {
             "action_id": action_id,
             "rep_id": rep_id,
@@ -904,6 +961,7 @@ class Database:
             "created_at": now,
             "updated_at": now,
             "expires_at": now + timedelta(seconds=expires_in_seconds),
+            "events": existing.get("events", []),
         }
         self.next_best_actions.update_one({"rep_id": rep_id}, {"$set": document}, upsert=True)
         return action_id
@@ -917,6 +975,31 @@ class Database:
             self.next_best_actions.delete_one({"rep_id": rep_id})
             return None
         return action
+
+    def track_next_best_action_event(
+        self,
+        rep_id: str,
+        event: str,
+        notes: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        existing = self.get_next_best_action(rep_id)
+        if not existing:
+            return None
+        event_payload = {
+            "event": event,
+            "notes": notes,
+            "metadata": metadata or {},
+            "created_at": self._now(),
+        }
+        self.next_best_actions.update_one(
+            {"rep_id": rep_id},
+            {
+                "$push": {"events": event_payload},
+                "$set": {"updated_at": self._now(), "last_event_at": event_payload["created_at"]},
+            },
+        )
+        return self.get_next_best_action(rep_id)
 
     # Metrics helpers for manager briefs / rep dashboards
     def get_manager_daily_metrics(self, manager_id: str, lookback_days: int = 7):
@@ -1084,10 +1167,29 @@ class Database:
                 stale.append(p)
         return stale
 
-    def mark_followup_sent(self, proposal_id: str):
+    def mark_followup_sent(
+        self,
+        proposal_id: str,
+        recipients: Optional[List[str]] = None,
+        subject: Optional[str] = None,
+        top_topic: Optional[str] = None,
+    ):
+        event = {
+            "sent_at": self._now(),
+            "recipients": recipients or [],
+            "subject": subject,
+            "top_topic": top_topic,
+        }
         self.proposals_col.update_one(
             {"proposal_id": proposal_id},
-            {"$set": {"followup_sent": True, "followup_sent_at": self._now()}},
+            {
+                "$set": {
+                    "followup_sent": True,
+                    "followup_sent_at": event["sent_at"],
+                    "last_followup": event,
+                },
+                "$push": {"followup_history": event},
+            },
         )
 
     def get_cross_channel_insights(self, lookback_days: int = 7):

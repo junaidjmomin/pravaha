@@ -26,6 +26,12 @@ type ProposalRecord = {
   views?: number;
   followup_sent?: boolean;
   followup_sent_at?: string;
+  last_followup?: {
+    sent_at?: string;
+    recipients?: string[];
+    subject?: string;
+    top_topic?: string;
+  };
   latest_buyer_activity?: string;
   buyer_sessions?: Array<{
     buyer_name?: string;
@@ -43,6 +49,24 @@ type Engagement = {
   unique_buyers: number;
   latest_buyer_activity?: string;
   last_view_at?: string;
+  followup_outcome?: {
+    status?: string;
+    sent_at?: string;
+    first_reengaged_at?: string;
+    last_reengaged_at?: string;
+    event_count?: number;
+    latest_event_type?: string;
+  } | null;
+  revision_outcomes?: Array<{
+    suggestion_id?: string;
+    section_name?: string;
+    applied_at?: string;
+    status?: string;
+    event_count?: number;
+    first_event_at?: string;
+    last_event_at?: string;
+    latest_event_type?: string;
+  }>;
   question_summary?: Array<{
     question: string;
     count: number;
@@ -636,6 +660,42 @@ export default function ProposalsPage() {
                     <div className="mt-1">{formatDateTime(selectedProposal.followup_sent_at)}</div>
                   </div>
                 ) : null}
+                {selectedProposal.last_followup?.subject ? (
+                  <div className="mt-3 text-sm font-medium text-slate-700">
+                    <span className="font-black uppercase tracking-[0.2em] text-slate-500">Last follow-up subject</span>
+                    <div className="mt-1">{selectedProposal.last_followup.subject}</div>
+                  </div>
+                ) : null}
+                {selectedProposal.last_followup?.top_topic ? (
+                  <div className="mt-3 text-sm font-medium text-slate-700">
+                    <span className="font-black uppercase tracking-[0.2em] text-slate-500">Follow-up focus</span>
+                    <div className="mt-1">{selectedProposal.last_followup.top_topic}</div>
+                  </div>
+                ) : null}
+                {engagement.followup_outcome ? (
+                  <div className="mt-4 rounded-xl border-2 border-black bg-white px-3 py-3 shadow-[3px_3px_0px_#000]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Follow-up outcome</span>
+                      <span
+                        className={`rounded-full border-2 border-black px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${
+                          engagement.followup_outcome.status === "buyer_reengaged" ? "bg-emerald-200" : "bg-amber-200"
+                        }`}
+                      >
+                        {engagement.followup_outcome.status === "buyer_reengaged" ? "Buyer re-engaged" : "Waiting"}
+                      </span>
+                    </div>
+                    <div className="mt-2 text-sm font-medium text-slate-700">
+                      {engagement.followup_outcome.status === "buyer_reengaged"
+                        ? `${engagement.followup_outcome.event_count ?? 0} follow-on event(s) after the follow-up.`
+                        : "No tracked buyer activity after the latest follow-up yet."}
+                    </div>
+                    {engagement.followup_outcome.last_reengaged_at ? (
+                      <div className="mt-2 text-xs font-semibold text-slate-500">
+                        Latest follow-on activity: {formatDateTime(engagement.followup_outcome.last_reengaged_at)}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -801,6 +861,44 @@ export default function ProposalsPage() {
               </div>
 
               <div className="mt-4 space-y-3">
+                {engagement.revision_outcomes?.length ? (
+                  <div className="rounded-2xl border-2 border-black bg-[#EEF2FF] p-4 shadow-[4px_4px_0px_#000]">
+                    <div className="text-sm font-black uppercase tracking-[0.2em] text-slate-500">Revision impact</div>
+                    <div className="mt-3 space-y-3">
+                      {engagement.revision_outcomes.map((outcome) => (
+                        <div
+                          key={`${outcome.suggestion_id || outcome.section_name || "outcome"}`}
+                          className="rounded-xl border-2 border-black bg-white p-3 shadow-[3px_3px_0px_#000]"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-sm font-black text-slate-950">
+                              {outcome.section_name || "general"}
+                            </div>
+                            <span
+                              className={`rounded-full border-2 border-black px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${
+                                outcome.status === "engagement_after_revision" ? "bg-emerald-200" : "bg-amber-200"
+                              }`}
+                            >
+                              {outcome.status === "engagement_after_revision" ? "Buyer activity after apply" : "No follow-on activity yet"}
+                            </span>
+                          </div>
+                          <div className="mt-2 text-xs font-semibold text-slate-500">
+                            Applied: {formatDateTime(outcome.applied_at)}
+                          </div>
+                          <div className="mt-2 text-sm font-medium text-slate-700">
+                            {outcome.event_count ?? 0} tracked engagement event(s) after this revision.
+                          </div>
+                          {outcome.last_event_at ? (
+                            <div className="mt-2 text-xs font-semibold text-slate-500">
+                              Latest event: {formatDateTime(outcome.last_event_at)}{outcome.latest_event_type ? ` • ${outcome.latest_event_type}` : ""}
+                            </div>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
                 {suggestionsLoading && !suggestions.length ? (
                   <div className="rounded-xl border-2 border-dashed border-black bg-white p-4 text-sm font-medium text-slate-500">
                     Loading suggestions...

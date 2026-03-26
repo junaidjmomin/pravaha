@@ -21,6 +21,7 @@ import {
 } from "react-icons/lu";
 
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
+import NextBestActionPanel from "@/components/intelligence/next-best-action";
 
 type Role = "user" | "team" | "admin";
 
@@ -397,6 +398,7 @@ function ChatPage() {
                         </button>
                       ))}
                     </div>
+                    <NextBestActionPanel scope="chat" />
                   </section>
                 )}
 
@@ -441,6 +443,8 @@ function ChatPage() {
                         </button>
                       ))}
                     </div>
+
+                    <NextBestActionPanel scope="admin" />
 
                     <div className="rounded-[22px] border-2 border-black bg-[#FFFDF7] p-4 shadow-[4px_4px_0_#000]">
                       <div className="inline-flex items-center gap-2 text-sm font-black uppercase tracking-[0.2em] text-slate-500">

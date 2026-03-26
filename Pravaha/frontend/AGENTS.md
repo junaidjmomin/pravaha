@@ -17,7 +17,7 @@
 - Landing page: `src/app/page.tsx`
 - Pricing: `src/app/pricing/page.tsx`
 - Auth pages: `src/app/(auth)/login/page.tsx`, `src/app/(auth)/sign-in/page.tsx`, `src/app/(auth)/sign-up/page.tsx`, `src/app/(auth)/signup/page.tsx`
-- Role-based chat: `src/app/chat/page.tsx`
+- Role-based chat (canonical internal surface): `src/app/chat/page.tsx`
 - Dashboard home: `src/app/dashboard/page.tsx`
 - PDF ingestion: `src/app/dashboard/pdf/page.tsx`
 - Proposals admin: `src/app/dashboard/proposals/page.tsx`
@@ -49,7 +49,7 @@
 ## Integration Notes
 
 - `NEXT_PUBLIC_API_URL` is the authoritative backend base URL.
-- Frontend auth stores the JWT and role in both local storage and cookies through `src/lib/auth-client.ts`.
+- Frontend auth relies on the backend httpOnly cookie for protected requests; `src/lib/auth-client.ts` only keeps lightweight UI/session hints in local storage.
 - Public proposal pages sanitize backend HTML with DOMPurify and keep lead/session state in local storage.
 - Chat, onboarding, proposals, calls, CRM, and automation pages are tightly coupled to backend response shapes. If you change a payload, update the matching backend route in the same task.
 
@@ -58,4 +58,5 @@
 - Preferred checks:
   - `npm run lint`
   - `npm run build`
+- For larger app changes, cross-check `../TESTING.md` so frontend verification lines up with the maintained regression harness.
 - If a full build is too heavy for the task, at least smoke-test the edited route and any linked navigation path.

@@ -3,15 +3,15 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   ACCESS_TOKEN_COOKIE_NAME,
   AUTH_ROLE_COOKIE_NAME,
-  CHAT_HOME_ROUTE,
   getDefaultHomeRoute,
   isAdminOnlyPath,
   isAuthPage,
   isProtectedPath,
+  isSalesTeamPath,
   normalizeRole,
 } from "@/lib/route-access";
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE_NAME)?.value;
   const role = normalizeRole(request.cookies.get(AUTH_ROLE_COOKIE_NAME)?.value);
@@ -25,10 +25,14 @@ export function middleware(request: NextRequest) {
   }
 
   if (accessToken && role && isAdminOnlyPath(pathname) && role !== "admin") {
-    return NextResponse.redirect(new URL(CHAT_HOME_ROUTE, request.url));
+    return NextResponse.redirect(new URL(getDefaultHomeRoute(role), request.url));
   }
 
-  if (accessToken && role && isAuthPage(pathname)) {
+  if (accessToken && role === "user" && isSalesTeamPath(pathname)) {
+    return NextResponse.redirect(new URL(getDefaultHomeRoute(role), request.url));
+  }
+
+  if (accessToken && isAuthPage(pathname)) {
     return NextResponse.redirect(new URL(getDefaultHomeRoute(role), request.url));
   }
 
@@ -36,5 +40,14 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/chat/:path*", "/dashboard/:path*", "/onboarding", "/salesteam_chatbot/:path*", "/sign-in", "/sign-up", "/login", "/signup"],
+  matcher: [
+    "/chat/:path*",
+    "/dashboard/:path*",
+    "/onboarding",
+    "/salesteam_chatbot/:path*",
+    "/sign-in",
+    "/sign-up",
+    "/login",
+    "/signup",
+  ],
 };

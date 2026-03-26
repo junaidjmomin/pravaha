@@ -240,7 +240,7 @@ export default function ProposalPage() {
               <p className="text-xs font-black uppercase tracking-[0.35em] text-slate-500">Buyer Proposal Room</p>
               <h1 className="mt-2 max-w-4xl text-3xl font-black md:text-5xl">{title}</h1>
               <p className="mt-2 max-w-3xl text-sm font-medium text-slate-600">
-                Public proposal access, session-linked buyer chat, and view tracking stay attached to this shared deal room.
+                Public proposal access, browser-local buyer chat history, and view tracking stay attached to this shared deal room.
               </p>
               <div className="mt-4 flex flex-wrap gap-2 text-xs font-black">
                 <span className="rounded-full border-2 border-black bg-white px-3 py-2">{brand?.company_name || "Pravaha"}</span>
@@ -321,7 +321,7 @@ export default function ProposalPage() {
               <ul className="mt-4 space-y-3 text-sm font-medium text-slate-700">
                 <li className="flex items-start gap-2"><LuSparkles size={16} className="mt-0.5 shrink-0" /> Proposal HTML is sanitized before rendering.</li>
                 <li className="flex items-start gap-2"><LuEye size={16} className="mt-0.5 shrink-0" /> Views are recorded with session-aware metadata.</li>
-                <li className="flex items-start gap-2"><LuMessageSquare size={16} className="mt-0.5 shrink-0" /> Buyer identity and the local transcript are restored in this browser session.</li>
+                <li className="flex items-start gap-2"><LuMessageSquare size={16} className="mt-0.5 shrink-0" /> Buyer identity and the local transcript are restored only on this browser session.</li>
               </ul>
             </div>
           </aside>
@@ -395,7 +395,7 @@ export default function ProposalPage() {
             <p className="text-xs font-black uppercase tracking-[0.35em] text-slate-500">Lead capture</p>
             <h2 className="mt-2 text-2xl font-black text-slate-950">Unlock the buyer chat</h2>
             <p className="mt-2 text-sm font-medium text-slate-600">
-              Save a name and email so the shared proposal room can restore your transcript on this browser.
+              Save a name and email so the shared proposal room can restore your local transcript on this browser.
             </p>
             <div className="mt-5 space-y-3">
               <input

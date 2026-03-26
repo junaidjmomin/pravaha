@@ -133,7 +133,48 @@ const Page = () => {
 
   const activeLeadCount =
     analytics?.analytics?.details?.find((detail: { title?: string; count?: number }) => detail.title === "Active Leads")
-      ?.count ?? "—";
+      ?.count ?? 0;
+  const highRiskCalls = Number(callInsights?.risk_breakdown?.high || callInsights?.risk_breakdown?.critical || 0);
+  const proposalViews = Number(analytics?.visitors?.total || 0);
+  const recentCallCount = Array.isArray(callInsights?.recent_calls) ? callInsights.recent_calls.length : 0;
+  const liveTasks = [
+    {
+      id: "high-risk-calls",
+      title: highRiskCalls ? `Review ${highRiskCalls} high-risk call${highRiskCalls === 1 ? "" : "s"}` : "High-risk call queue is clear",
+      detail: highRiskCalls
+        ? "Open the call intelligence surface and tighten the next steps for the riskiest conversations."
+        : "No call summaries are currently flagged as high risk.",
+      href: "/dashboard/voice",
+      status: highRiskCalls ? "action" : "clear",
+    },
+    {
+      id: "proposal-engagement",
+      title: proposalViews ? `Follow up on ${proposalViews} tracked proposal view${proposalViews === 1 ? "" : "s"}` : "Proposal engagement is quiet",
+      detail: proposalViews
+        ? "Review proposal engagement and buyer questions to decide which buyers need the next touch."
+        : "No recent proposal-view activity is available from the dashboard feed.",
+      href: "/dashboard/proposals",
+      status: proposalViews ? "monitor" : "clear",
+    },
+    {
+      id: "active-leads",
+      title: activeLeadCount ? `Work ${activeLeadCount} active lead${activeLeadCount === 1 ? "" : "s"}` : "Lead queue is empty",
+      detail: activeLeadCount
+        ? "Open proposal or chat workflows and convert the active lead queue into concrete next steps."
+        : "No active leads are currently flagged in analytics.",
+      href: "/dashboard/proposals",
+      status: activeLeadCount ? "action" : "clear",
+    },
+    {
+      id: "recent-calls",
+      title: recentCallCount ? `Turn ${recentCallCount} recent call${recentCallCount === 1 ? "" : "s"} into follow-up` : "No recent call backlog",
+      detail: recentCallCount
+        ? "Use the call summaries and next-best-action guidance to send the right follow-up while the signal is fresh."
+        : "There are no stored recent calls waiting for a follow-up review.",
+      href: "/dashboard/voice",
+      status: recentCallCount ? "monitor" : "clear",
+    },
+  ] as const;
 
   return (
     <div style={{ minHeight: "100vh", paddingBottom: "40px" }}>
@@ -219,9 +260,9 @@ const Page = () => {
           <div>
             <SectionHeader title="Key Performance Indicators" subtitle="Your sales metrics at a glance" />
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <KPICard label="Total Proposals" value={analytics?.averagePos?.avgCount ?? "—"} color="#6366F1" icon={LuFileText} />
-              <KPICard label="Proposal Views" value={analytics?.visitors?.total ?? "—"} color="#FF6B9D" icon={LuTarget} />
-              <KPICard label="Conversion Rate" value={analytics?.sales?.rate ?? "—"} color="#22C55E" icon={LuTrendingUp} />
+              <KPICard label="Total Proposals" value={analytics?.averagePos?.avgCount ?? 0} color="#6366F1" icon={LuFileText} />
+              <KPICard label="Proposal Views" value={analytics?.visitors?.total ?? 0} color="#FF6B9D" icon={LuTarget} />
+              <KPICard label="Conversion Rate" value={analytics?.sales?.rate ?? 0} color="#22C55E" icon={LuTrendingUp} />
               <KPICard label="Active Leads" value={activeLeadCount} color="#FF6633" icon={LuUsers} />
             </div>
           </div>
@@ -373,7 +414,7 @@ const Page = () => {
               </div>
               <div className="col-span-12 lg:col-span-4" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
                 <ProposalEngagement analytics={analytics.proposalEngagement} />
-                <ToDoList />
+                <ToDoList tasks={[...liveTasks]} />
               </div>
             </div>
           </div>

@@ -335,6 +335,7 @@ async def register_user(user: UserRegister):
 
     # Store the new user in the database
     try:
+        # Self-serve registration intentionally provisions the base assistant role only.
         db.create_user(user.username, user.email, hashed_password, role="user")
     except ValueError as e:
         raise HTTPException(
