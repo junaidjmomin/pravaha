@@ -174,7 +174,7 @@ class OnboardingStepRequest(_BM):
 
 
 @router.post("/onboarding/step")
-async def save_onboarding_step(body: OnboardingStepRequest, current_user: dict = Depends(get_current_user)):
+async def save_onboarding_step(body: OnboardingStepRequest, current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
     db = Database(APP_DB_NAME)
     db.complete_onboarding_step(current_user["email"], body.step)
     if body.data:
@@ -183,7 +183,7 @@ async def save_onboarding_step(body: OnboardingStepRequest, current_user: dict =
 
 
 @router.get("/onboarding")
-async def get_onboarding_status(current_user: dict = Depends(get_current_user)):
+async def get_onboarding_status(current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
     db = Database(APP_DB_NAME)
     state = db.get_onboarding(current_user["email"])
     return state or {"completed_steps": [], "current_step": None}
@@ -194,7 +194,12 @@ router.include_router(coaching_router)
 
 
 @router.get("/search")
-async def search(q: str, types: str = "docs,proposals,calls,leads", current_user: dict = Depends(get_current_user)):
+async def search(
+    q: str,
+    types: str = "docs,proposals,calls,leads",
+    current_user: dict = Depends(get_current_user),
+    _: str = Depends(is_admin),
+):
     """Semantic search across documents, proposals, calls, and buyer leads."""
     app_db = Database(APP_DB_NAME)
     results = []

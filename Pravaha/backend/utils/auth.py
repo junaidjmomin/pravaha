@@ -102,13 +102,22 @@ def get_current_user(token: str = Depends(get_auth_token)):
     return user
 
 
+def require_roles(*roles: str):
+    allowed_roles = set(roles)
+
+    def dependency(current_user: dict = Depends(get_current_user)):
+        if current_user and current_user.get("role") in allowed_roles:
+            return current_user
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized for this role",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return dependency
+
+
 def is_admin(current_user: dict = Depends(get_current_user)):
     """Check if current user is admin."""
-    if current_user and current_user.get("role") == USER_TYPE_ADMIN:
-        return current_user
-
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Unauthorized, Required Admin Permissions",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    return require_roles(USER_TYPE_ADMIN)(current_user)

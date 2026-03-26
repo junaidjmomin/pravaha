@@ -53,7 +53,7 @@ async def hubspot_callback(code: str, request: Request, state: str = ""):
 
 
 @router.delete("/disconnect")
-async def hubspot_disconnect(current_user: dict = Depends(get_current_user)):
+async def hubspot_disconnect(current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
     """Remove stored HubSpot tokens for the current user."""
     db = Database("pravaha_app")
     db.delete_crm_tokens(current_user["email"], "hubspot")
@@ -61,7 +61,7 @@ async def hubspot_disconnect(current_user: dict = Depends(get_current_user)):
 
 
 @router.get("/status")
-async def crm_status(current_user: dict = Depends(get_current_user)):
+async def crm_status(current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
     """Check if HubSpot is connected for the current user."""
     db = Database("pravaha_app")
     tokens = db.get_crm_tokens(current_user["email"], "hubspot")

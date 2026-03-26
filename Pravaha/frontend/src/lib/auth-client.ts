@@ -1,12 +1,17 @@
-export type AuthRole = "user" | "team" | "admin";
+import {
+  ADMIN_HOME_ROUTE,
+  ADMIN_ONBOARDING_ROUTE,
+  AUTH_ROLE_COOKIE_NAME,
+  AUTH_ROLE_KEY,
+  CHAT_HOME_ROUTE,
+  type AuthRole,
+} from "@/lib/route-access";
 
-export const AUTH_ROLE_KEY = "userRole";
-export const AUTH_ROLE_COOKIE_NAME = "userRole";
 export const AUTH_API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export const getPostLoginRoute = async (role?: string | null) => {
-  if (role !== "admin") return "/chat";
+  if (role !== "admin") return CHAT_HOME_ROUTE;
 
   try {
     const response = await fetch(`${AUTH_API_BASE_URL}/admin/onboarding`, {
@@ -23,13 +28,13 @@ export const getPostLoginRoute = async (role?: string | null) => {
 
     const data = await response.json();
     if (!data?.completed_at) {
-      return "/onboarding";
+      return ADMIN_ONBOARDING_ROUTE;
     }
   } catch {
-    return "/dashboard";
+    return ADMIN_HOME_ROUTE;
   }
 
-  return "/dashboard";
+  return ADMIN_HOME_ROUTE;
 };
 
 const cookieOptions = (maxAgeSeconds: number) => {
