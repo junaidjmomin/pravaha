@@ -24,7 +24,7 @@ const CompletedRates = ({ className, analytics, ...props }: any) => {
           height={110}
           colors={["#6366F1"]}
           chartCategories={["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]}
-          chartSeries={[{ name: "Tasks", data: analytics?.perday }]}
+          chartSeries={[{ name: "Tasks", data: analytics?.perday ?? [] }]}
         />
       </div>
     </div>

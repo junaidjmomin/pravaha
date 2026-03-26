@@ -3,6 +3,11 @@ import { cn } from "@/lib/utils";
 import LineChart from "@/components/charts/line-chart";
 
 const Analytics = ({ className, analytics, ...props }: any) => {
+  const safeSeries = (analytics?.chartSeries ?? []).map((s: any) => ({
+    ...s,
+    data: Array.isArray(s?.data) ? s.data : [],
+  }));
+
   return (
     <div
       className={cn(className)}
@@ -31,8 +36,8 @@ const Analytics = ({ className, analytics, ...props }: any) => {
         <LineChart
           height={300}
           colors={["#6366F1"]}
-          chartSeries={analytics?.chartSeries}
-          chartCategories={analytics?.chartCategories}
+          chartSeries={safeSeries}
+          chartCategories={analytics?.chartCategories ?? []}
         />
       </div>
     </div>

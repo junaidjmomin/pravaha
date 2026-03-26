@@ -55,6 +55,8 @@ const ActionLineChart = (props: Props) => {
     },
   } as ApexOptions;
 
+  if (!chartSeries?.length) return <div style={{ height }} />;
+
   return (
     <div className="actionLessLineChart">
       <Chart
