@@ -83,6 +83,10 @@ const DonutChart = (props: Props) => {
     legend: { show: legend, position: "bottom", fontSize: "14px" },
   } as ApexOptions);
 
+  if (!chartSeries?.length || chartSeries.every((v) => v === 0)) {
+    return <div style={{ height }} />;
+  }
+
   return (
     <div>
       <Chart

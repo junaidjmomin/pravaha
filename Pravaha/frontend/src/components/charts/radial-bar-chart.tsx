@@ -36,6 +36,10 @@ const RadialBarChart = (props: Props) => {
     tooltip: { enabled: true, y: { formatter: (val) => `${val}` }, style: {} },
   } as ApexOptions);
 
+  if (!chartSeries?.length || chartSeries.every((v) => v === 0)) {
+    return <div style={{ height }} />;
+  }
+
   return (
     <Chart
       type="radialBar"
