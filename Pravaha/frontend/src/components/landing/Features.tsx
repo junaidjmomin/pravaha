@@ -6,7 +6,7 @@ import {
   LuFileText,
   LuPhone,
   LuMail,
-  LuChartBar,
+  LuBarChart4,
 } from "react-icons/lu";
 
 const FEATURES = [
@@ -51,7 +51,7 @@ const FEATURES = [
     shadow: "shadow-[4px_4px_0px_#A855F7]",
   },
   {
-    icon: LuChartBar,
+    icon: LuBarChart4,
     title: "Sales Analytics",
     desc: "Pipeline health, conversion trends, and deal risks in one unified dashboard.",
     color: "bg-[#FFFBEB]",

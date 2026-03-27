@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import ZapierCard from "@/components/settings/ZapierCard";
 import axios from "axios";
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -477,6 +478,9 @@ export default function SettingsPage() {
             </div>
           </div>
         </div>
+
+        {/* Zapier + MCP Integration */}
+        <ZapierCard />
 
         <div className="rounded-[28px] border-2 border-black bg-white p-6 shadow-[10px_10px_0_#000]">
           <div className="flex items-center justify-between gap-4">

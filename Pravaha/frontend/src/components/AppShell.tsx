@@ -134,6 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={openPalette}
+            suppressHydrationWarning
             className="flex w-full max-w-xl items-center gap-3 rounded-2xl border-2 border-black bg-[#FFFDF7] px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
           >
             <LuSearch className="text-slate-500" size={18} />
