@@ -6,7 +6,7 @@ import { LuSend, LuBrain, LuLightbulb, LuChevronRight } from "react-icons/lu";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import Markdown from "react-markdown";
 
-interface Msg { isUser: boolean; text: string; }
+interface Msg { isUser: boolean; text: string; sources?: string[]; }
 
 const OBJECTION_TEMPLATES = [
   ["💸 Too Expensive", "The prospect says the price is too high. How should I respond?"],
@@ -47,7 +47,8 @@ function SalesTeamChatbot() {
         { headers: getAuthHeaders(), withCredentials: true }
       );
       const reply = response.data.response || response.data;
-      setMessages((p) => [...p, { isUser: false, text: reply }]);
+      const sources: string[] = response.data.sources || [];
+      setMessages((p) => [...p, { isUser: false, text: reply, sources }]);
     } catch (err: any) {
       const status = err?.response?.status;
       const detail = err?.response?.data?.detail;
@@ -90,7 +91,7 @@ function SalesTeamChatbot() {
             {OBJECTION_TEMPLATES.map(([label, prompt]) => (
               <button
                 key={label}
-                onClick={() => sendMessage(prompt)}
+                onClick={() => setInput(prompt)}
                 style={{ textAlign: "left", padding: "9px 12px", backgroundColor: "#F0FFF4", border: "2px solid #1A1A1A", borderRadius: "10px", boxShadow: "3px 3px 0px #1A1A1A", fontSize: "0.78rem", fontWeight: 600, color: "#1A1A1A", cursor: "pointer", transition: "all 0.1s", display: "flex", alignItems: "center", gap: "6px" }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "1px 1px 0px #1A1A1A"; }}
                 onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "3px 3px 0px #1A1A1A"; }}

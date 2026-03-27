@@ -523,7 +523,7 @@ async def vapi_webhook(request: Request):
                 active_coaching_sessions.pop(call_id, None)
 
     # Only analyze when the customer (not assistant) speaks
-    if speaker not in ("customer", "user", "human"):
+    if (speaker or "").strip().lower() not in ("customer", "user", "human", "client"):
         return {"status": "ignored"}
 
     tip = analyze_utterance(transcript_chunk)
@@ -532,7 +532,6 @@ async def vapi_webhook(request: Request):
         # Persist tip to MongoDB
         import uuid as _uuid
         from datetime import datetime as _dt
-        from utils.database import db as _db
         tip_doc = {
             "tip_id": str(_uuid.uuid4()),
             "call_id": call_id,
@@ -547,9 +546,9 @@ async def vapi_webhook(request: Request):
             "feedback": None,
         }
         try:
-            _db.save_coaching_tip(tip_doc)
-        except Exception:
-            pass
+            app_db.save_coaching_tip(tip_doc)
+        except Exception as e:
+            print(f"[Coaching] Failed to save tip: {e}")
 
         # Push to WebSocket if rep is connected
         if call_id in active_coaching_sessions:

@@ -4,10 +4,14 @@ Receives live call transcript chunks via VAPI webhook,
 detects objections/signals with LLM, and pushes coaching tips via WebSocket.
 """
 import json
+import logging
 import os
+import re
 from langchain_groq.chat_models import ChatGroq
 from langchain.prompts import ChatPromptTemplate
 from langchain.chains import LLMChain
+
+logger = logging.getLogger(__name__)
 
 llm = ChatGroq(temperature=0, model_name="llama-3.1-8b-instant")
 
@@ -51,13 +55,12 @@ def analyze_utterance(utterance: str) -> dict:
     try:
         result = coaching_chain.run({"utterance": utterance})
         result = result.strip()
-        # Strip markdown code fences if present
-        if result.startswith("```"):
-            result = result.split("```")[1]
-            if result.startswith("json"):
-                result = result[4:]
-        tip = json.loads(result)
+        # Extract JSON object regardless of surrounding markdown or text
+        match = re.search(r'\{.*\}', result, re.DOTALL)
+        if not match:
+            return {"type": "none"}
+        tip = json.loads(match.group())
         return tip
     except Exception as e:
-        print(f"[Coaching] LLM parse error: {e}")
+        logger.exception("coaching: LLM parse error for utterance '%.80s'", utterance)
         return {"type": "none"}

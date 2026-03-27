@@ -100,11 +100,12 @@ async def coach_response(query: str, request: Request, current_user: dict = Depe
         _coach_bots[key] = ChatBot(role="team")
     bot = _coach_bots[key]
     query = query.strip()
-    ai_response = await respond(
+    ai_response, sources = await respond(
         bot,
         query,
+        return_sources=True,
     )
-    return {"response": ai_response, "role": "team"}
+    return {"response": ai_response, "role": "team", "sources": sources}
 
 
 @router.get("/next_best_action")

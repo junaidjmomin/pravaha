@@ -74,12 +74,12 @@ type CallInsights = {
 };
 
 interface CoachingTip {
-  type: "objection" | "opportunity" | "question" | "signal" | "none";
-  detected: string;
-  suggested_response: string;
-  relevant_document: string;
-  urgency: "high" | "medium" | "low";
-  timestamp: string;
+  type: "objection" | "question" | "signal" | "info_request" | "none";
+  detected?: string;
+  suggested_response?: string;
+  relevant_document?: string;
+  urgency?: "high" | "medium" | "low";
+  timestamp?: string;
 }
 
 type CoachingSocketPayload =
@@ -779,15 +779,15 @@ export function VoiceCall() {
                         : tip.urgency === "medium"
                         ? "bg-yellow-200 text-yellow-800"
                         : "bg-gray-200 text-gray-800"
-                    }`}>{tip.urgency}</span>
+                    }`}>{tip.urgency ?? "low"}</span>
                   </div>
-                  <p className="text-sm font-medium">{tip.detected}</p>
-                  <p className="text-sm text-slate-600 mt-1">{tip.suggested_response}</p>
+                  <p className="text-sm font-medium">{tip.detected ?? "Detection pending"}</p>
+                  <p className="text-sm text-slate-600 mt-1">{tip.suggested_response ?? ""}</p>
                   {tip.relevant_document && (
                     <p className="text-xs text-slate-500 mt-1">Ref: {tip.relevant_document}</p>
                   )}
                   <button
-                    onClick={() => navigator.clipboard.writeText(tip.suggested_response)}
+                    onClick={() => navigator.clipboard.writeText(tip.suggested_response ?? "")}
                     className="text-xs text-indigo-600 mt-1 hover:underline"
                   >
                     Copy tip
