@@ -59,6 +59,6 @@ Pravaha is an AI-powered sales platform with:
 ## Compatibility Notes
 
 - Auth and some legacy helpers use the global singleton `db = Database("pravaha")` in `backend/utils/database.py`.
-- Most newer admin, proposal, onboarding, CRM, intelligence, and automation flows instantiate `Database("pravaha_app")`.
+- Most newer admin, proposal, onboarding, CRM, intelligence, and automation flows use `APP_DB_NAME` / `Database(APP_DB_NAME)` for `pravaha_app`.
 - Treat the dual database naming as a compatibility boundary. Do not "clean it up" without tracing every caller.
-- There is no maintained automated test suite in this repo. Prefer targeted smoke checks around the files you touch.
+- There is a maintained regression and integration test suite in this repo. Start with `TESTING.md`, `scripts/run_regression.py`, and `backend/tests/` when verifying changes.

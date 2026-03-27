@@ -1,48 +1,77 @@
 "use client";
+
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
-import toast from "react-hot-toast";
-import { FaVolumeMute } from "react-icons/fa";
-import { FaVolumeHigh } from "react-icons/fa6";
-import { LuBrain, LuUsers, LuBarChart4, LuSend, LuMic, LuChevronRight, LuLightbulb, LuZap } from "react-icons/lu";
 import Markdown from "react-markdown";
-import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
+import toast from "react-hot-toast";
+import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { FaVolumeHigh, FaVolumeOff } from "react-icons/fa6";
+import {
+  LuArrowRight,
+  LuBarChart4,
+  LuBrain,
+  LuChevronRight,
+  LuLightbulb,
+  LuMic,
+  LuSend,
+  LuSparkles,
+  LuUsers,
+  LuZap,
+} from "react-icons/lu";
+
+import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
+import NextBestActionPanel from "@/components/intelligence/next-best-action";
 
 type Role = "user" | "team" | "admin";
 
-const ROLE_CONFIG: Record<Role, { label: string; placeholder: string; color: string; badgeColor: string; icon: React.ReactNode }> = {
+type ChatMessage = {
+  isUser: boolean;
+  text: string;
+};
+
+type AdminSnapshot = {
+  totalInteractions: number;
+  activeLeads: number;
+  totalViews: number;
+  staleDeals: number;
+  topQuestions: string[];
+};
+
+const ROLE_CONFIG: Record<
+  Role,
+  { label: string; placeholder: string; color: string; badgeColor: string; icon: React.ReactNode }
+> = {
   user: {
     label: "Product Assistant",
-    placeholder: "Ask me anything about our product…",
-    color: "#6366F1",
-    badgeColor: "#EEF2FF",
+    placeholder: "Ask me anything about Pravaha.",
+    color: "#2563EB",
+    badgeColor: "#DBEAFE",
     icon: <LuBrain size={14} />,
   },
   team: {
     label: "Sales Coach",
-    placeholder: "Describe the objection you're facing…",
-    color: "#22C55E",
-    badgeColor: "#F0FFF4",
+    placeholder: "Describe the objection you are facing.",
+    color: "#16A34A",
+    badgeColor: "#DCFCE7",
     icon: <LuUsers size={14} />,
   },
   admin: {
     label: "Sales Intelligence",
-    placeholder: "Ask about pipeline health, deal risks, team performance…",
+    placeholder: "Ask about deal health, team performance, or risk.",
     color: "#A855F7",
-    badgeColor: "#F9F0FF",
+    badgeColor: "#F3E8FF",
     icon: <LuBarChart4 size={14} />,
   },
 };
 
 const OBJECTION_TEMPLATES: [string, string][] = [
-  ["💸 Too Expensive", "The prospect says the price is too high. How should I respond?"],
-  ["🏢 Using Competitor", "The prospect says they already use a competitor. What should I say?"],
-  ["⏰ Not Right Time", "The prospect says now is not a good time. How do I handle this?"],
-  ["🤔 Need to Think", "The prospect says they need to think about it. How do I keep momentum?"],
-  ["👔 Need Approval", "The prospect needs approval from leadership. What are the next steps?"],
-  ["📊 No ROI Proof", "The prospect wants proof of ROI before committing. How do I respond?"],
+  ["Too expensive", "The prospect says the price is too high. How should I respond?"],
+  ["Using competitor", "The prospect says they already use a competitor. What should I say?"],
+  ["Not right now", "The prospect says now is not a good time. How do I handle this?"],
+  ["Need to think", "The prospect says they need to think about it. How do I keep momentum?"],
+  ["Need approval", "The prospect needs approval from leadership. What are the next steps?"],
+  ["No ROI proof", "The prospect wants proof of ROI before committing. How do I respond?"],
 ];
 
 const ADMIN_QUERIES: string[] = [
@@ -53,43 +82,114 @@ const ADMIN_QUERIES: string[] = [
   "Recommend top actions for this week",
 ];
 
-interface ChatMessage { isUser: boolean; message: string; }
-
 function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [role, setRole] = useState<Role>("user");
   const [showPanel, setShowPanel] = useState(false);
+  const [adminSnapshot, setAdminSnapshot] = useState<AdminSnapshot | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
   useEffect(() => {
-    const storedRole = (localStorage.getItem("userRole") || "user") as Role;
-    setRole(storedRole);
-    if (storedRole === "team") setShowPanel(true);
-  }, []);
+    let active = true;
+
+    const loadProfile = async () => {
+      try {
+        const response = await axios.get(`${API_BASE_URL}/me`, { headers: getAuthHeaders() });
+        const nextRole = (response.data?.role || "user") as Role;
+        if (!active) return;
+
+        setRole(nextRole);
+        setShowPanel(nextRole !== "user");
+
+        if (nextRole === "admin") {
+          const analyticsResponse = await axios.get(`${API_BASE_URL}/admin/analytics`, {
+            headers: getAuthHeaders(),
+          });
+
+          if (!active) return;
+
+          const analytics = analyticsResponse.data || {};
+          const details = Array.isArray(analytics.analytics?.details) ? analytics.analytics.details : [];
+          const findCount = (title: string) =>
+            Number(details.find((item: { title?: string; count?: number }) => item.title === title)?.count || 0);
+
+          setAdminSnapshot({
+            totalInteractions: findCount("Total Interactions"),
+            activeLeads: findCount("Active Leads"),
+            totalViews: Number(analytics.analytics?.details?.find((item: { title?: string }) => item.title === "Proposal Views")?.count || 0),
+            staleDeals: Number(analytics.dealStatus?.stale || 0),
+            topQuestions: Array.isArray(analytics.topQueries)
+              ? analytics.topQueries
+                  .map((entry: { query?: string }) => entry.query || "")
+                  .filter(Boolean)
+                  .slice(0, 4)
+              : [],
+          });
+        } else {
+          setAdminSnapshot(null);
+        }
+      } catch (error: any) {
+        if (error?.response?.status === 401) {
+          toast.error("Session expired. Sign in again.");
+          router.push("/sign-in");
+          return;
+        }
+        toast.error("Unable to load chat session.");
+      } finally {
+        if (active) {
+          setProfileLoading(false);
+        }
+      }
+    };
+
+    void loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
+  const config = ROLE_CONFIG[role] || ROLE_CONFIG.user;
+
   const speak = (text: string) => {
     try {
       const synth = window.speechSynthesis;
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1;
-      utterance.pitch = 1;
-      synth.speak(utterance);
-    } catch { /* ignore */ }
+      synth.cancel();
+      setTimeout(() => {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 1;
+        utterance.pitch = 1;
+        utterance.onerror = (event) => {
+          if (event.error !== "interrupted") console.error("Speech error:", event.error);
+        };
+        synth.speak(utterance);
+      }, 100);
+    } catch {
+      // Ignore speech failures.
+    }
   };
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed) { toast.error("Message cannot be empty"); return; }
+    if (!trimmed) {
+      toast.error("Message cannot be empty");
+      return;
+    }
 
-    setMessages((p) => [...p, { isUser: true, message: trimmed }]);
+    // Cancel any playing audio when sending new message
+    window.speechSynthesis.cancel();
+
+    setMessages((current) => [...current, { isUser: true, text: trimmed }]);
     setInput("");
     setLoading(true);
 
@@ -100,26 +200,14 @@ function ChatPage() {
         { headers: getAuthHeaders() }
       );
       const reply = response.data.response || response.data;
-      console.log('=== API Response ===', response.data);
-      console.log('=== Extracted reply ===', reply);
-      console.log('=== Current messages before ===', messages);
-      
-      if (reply && typeof reply === 'string' && reply.trim()) {
-        console.log('✅ Valid reply, adding to messages...');
-        setMessages((p) => {
-          const updated = [...p, { isUser: false, message: reply }];
-          console.log('=== Messages after setMessages ===', updated);
-          return updated;
-        });
-        if (ttsEnabled) speak(reply);
-      } else {
-        console.error('❌ Empty or invalid reply received:', reply, 'Type:', typeof reply);
-        setMessages((p) => [...p, { isUser: false, message: "Sorry, I couldn't generate a response. Please try again." }]);
+      setMessages((current) => [...current, { isUser: false, text: reply }]);
+      if (ttsEnabled) {
+        speak(reply);
       }
     } catch (error: any) {
-      setMessages((p) => p.slice(0, -1));
-      if (error.response?.status === 401) {
-        toast.error("Session expired. Signing in…");
+      setMessages((current) => current.slice(0, -1));
+      if (error?.response?.status === 401) {
+        toast.error("Session expired. Sign in again.");
         router.push("/sign-in");
       } else {
         toast.error("Failed to get response. Try again.");
@@ -129,65 +217,117 @@ function ChatPage() {
     }
   };
 
-  const config = ROLE_CONFIG[role] || ROLE_CONFIG.user;
+  const bookDemo = () => {
+    window.location.href = "mailto:sales@pravaha.ai?subject=Book%20a%20demo";
+  };
+
+  const insertTemplate = (prompt: string) => {
+    setInput(prompt);
+    inputRef.current?.focus();
+  };
+
+  if (profileLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAF5] px-4 text-slate-950">
+        <div className="rounded-[28px] border-2 border-black bg-white px-6 py-5 shadow-[8px_8px_0_#000]">
+          <div className="text-sm font-black uppercase tracking-[0.3em] text-slate-500">Loading chat session</div>
+          <div className="mt-2 text-lg font-black">Resolving your role and context...</div>
+        </div>
+      </div>
+    );
+  }
+
+
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100vh", backgroundColor: "#FAFAF5", backgroundImage: "linear-gradient(#E5E5DD 1px, transparent 1px), linear-gradient(90deg, #E5E5DD 1px, transparent 1px)", backgroundSize: "24px 24px" }}>
-
-      {/* Header */}
-      <div style={{ padding: "14px 20px", borderBottom: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <h1 style={{ fontWeight: 800, fontSize: "1.375rem", color: "#1A1A1A", margin: 0 }}>AI Chat</h1>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "3px 10px", backgroundColor: config.badgeColor, border: "2px solid #1A1A1A", borderRadius: "9999px", fontSize: "0.7rem", fontWeight: 700, color: config.color }}>
-            {config.icon} {config.label}
+    <div className="flex min-h-screen flex-col bg-[linear-gradient(#E5E5DD_1px,transparent_1px),linear-gradient(90deg,#E5E5DD_1px,transparent_1px)] bg-[size:24px_24px] bg-[#FAFAF5] text-slate-950">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-black bg-white px-4 py-3 shadow-[0_4px_0_#000] md:px-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-xl font-black md:text-2xl">AI Chat</h1>
+          <span
+            className="inline-flex items-center gap-2 rounded-full border-2 border-black px-3 py-1 text-xs font-black uppercase tracking-[0.2em]"
+            style={{ backgroundColor: config.badgeColor, color: config.color }}
+          >
+            {config.icon}
+            {config.label}
           </span>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+
+        <div className="flex items-center gap-2">
           {(role === "team" || role === "admin") && (
             <button
-              onClick={() => setShowPanel((p) => !p)}
-              style={{ padding: "6px 12px", backgroundColor: showPanel ? config.color : "#FFFFFF", color: showPanel ? "#FFFFFF" : config.color, border: `2px solid ${config.color}`, borderRadius: "10px", fontWeight: 700, fontSize: "0.8rem", cursor: "pointer", boxShadow: "3px 3px 0px #1A1A1A", transition: "all 0.1s" }}
+              type="button"
+              onClick={() => setShowPanel((current) => !current)}
+              className="rounded-2xl border-2 border-black px-3 py-2 text-xs font-black shadow-[3px_3px_0_#000]"
+              style={{ backgroundColor: showPanel ? config.color : "#FFFDF7", color: showPanel ? "#fff" : config.color }}
             >
-              {showPanel ? "Hide Panel" : "Show Panel"}
+              {showPanel ? "Hide panel" : "Show panel"}
             </button>
           )}
           <button
-            onClick={() => setTtsEnabled((p) => !p)}
-            title="Toggle text-to-speech"
-            style={{ padding: "8px 10px", backgroundColor: ttsEnabled ? "#6366F1" : "#FFFFFF", color: ttsEnabled ? "#FFFFFF" : "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "10px", cursor: "pointer", boxShadow: "3px 3px 0px #1A1A1A", display: "flex", alignItems: "center" }}
+            type="button"
+            onClick={() => {
+              setTtsEnabled((current) => {
+                const newState = !current;
+                if (!newState) {
+                  window.speechSynthesis.cancel();
+                }
+                return newState;
+              });
+            }}
+            className="flex items-center justify-center rounded-2xl border-2 border-black bg-white px-3 py-2 shadow-[3px_3px_0_#000]"
+            aria-label="Toggle text to speech"
           >
-            {ttsEnabled ? <FaVolumeHigh size={15} /> : <FaVolumeMute size={15} />}
+            {ttsEnabled ? <FaVolumeHigh size={16} /> : <FaVolumeOff size={16} />}
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Body */}
-      <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
-
-        {/* Chat area */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-
-          {/* Messages */}
-          <div style={{ flex: 1, overflowY: "auto", padding: "20px", display: "flex", flexDirection: "column", gap: "16px" }}>
-            {messages.length === 0 ? (
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flex: 1, gap: "16px", opacity: 0.6 }}>
-                <div style={{ width: "64px", height: "64px", backgroundColor: "#6366F1", border: "2px solid #1A1A1A", borderRadius: "18px", boxShadow: "4px 4px 0px #1A1A1A", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <LuBrain size={32} color="white" />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto px-4 py-5 md:px-6">
+            {messages.length === 0 && (
+              <section className="mx-auto flex max-w-3xl flex-col items-center gap-4 rounded-[28px] border-2 border-black bg-white px-6 py-10 text-center shadow-[8px_8px_0_#000]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-[18px] border-2 border-black bg-[#2563EB] shadow-[4px_4px_0_#000]">
+                  {role === "admin" ? <LuBarChart4 size={30} color="white" /> : role === "team" ? <LuUsers size={30} color="white" /> : <LuBrain size={30} color="white" />}
                 </div>
-                <div style={{ textAlign: "center" }}>
-                  <div style={{ fontWeight: 800, fontSize: "1.2rem", color: "#1A1A1A", marginBottom: "4px" }}>Pravaha AI</div>
-                  <div style={{ fontSize: "0.875rem", color: "#6B7280" }}>{config.placeholder}</div>
+                <div>
+                  <div className="text-2xl font-black md:text-3xl">Pravaha AI</div>
+                  <div className="mt-2 max-w-2xl text-sm font-medium text-slate-600">{config.placeholder}</div>
                 </div>
-              </div>
-            ) : (
-              <>
-                {messages.map((msg, i) => (
+
+                {role === "user" && (
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={bookDemo}
+                      className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-[#DCFCE7] px-4 py-3 text-sm font-black shadow-[4px_4px_0_#000]"
+                    >
+                      <LuMic size={16} />
+                      Book a demo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => router.push("/pricing")}
+                      className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-white px-4 py-3 text-sm font-black shadow-[4px_4px_0_#000]"
+                    >
+                      <LuArrowRight size={16} />
+                      View pricing
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+
+            <div className="mx-auto flex max-w-4xl flex-col gap-4">
+              {messages.map((message, index) => (
+                <div
+                  key={`msg-${index}`}
+                  style={{ display: "flex", flexDirection: "column", alignItems: message.isUser ? "flex-end" : "flex-start", maxWidth: "80%", alignSelf: message.isUser ? "flex-end" : "flex-start" }}
+                >
                   <div
-                    key={`msg-${i}`}
-                    style={{ display: "flex", flexDirection: "column", alignItems: msg.isUser ? "flex-end" : "flex-start", maxWidth: "80%", alignSelf: msg.isUser ? "flex-end" : "flex-start" }}
-                  >
-                    <div style={msg.isUser ? {
-                      backgroundColor: "#6366F1",
+                    style={message.isUser ? {
+                      backgroundColor: config.color,
                       color: "#FFFFFF",
                       border: "2px solid #1A1A1A",
                       borderRadius: "14px 14px 4px 14px",
@@ -204,130 +344,167 @@ function ChatPage() {
                       padding: "10px 16px",
                       fontSize: "0.9rem",
                       lineHeight: "1.5",
-                    }}>
-                      {msg.isUser ? msg.message : <Markdown>{msg.message}</Markdown>}
-                    </div>
-                  </div>
-                ))}
-              </>
-            )}
-
-            {loading && (
-              <div style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
-                <div style={{ backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "14px 14px 14px 4px", boxShadow: "3px 3px 0px #1A1A1A", padding: "12px 16px" }}>
-                  <div style={{ display: "flex", gap: "6px" }}>
-                    {[0, 1, 2].map((i) => (
-                      <div key={i} style={{ width: "8px", height: "8px", backgroundColor: "#6366F1", borderRadius: "50%", animation: `bounce 1s ${i * 0.2}s infinite` }} />
-                    ))}
+                    }}
+                  >
+                    {message.isUser ? message.text : <Markdown>{message.text}</Markdown>}
                   </div>
                 </div>
-              </div>
-            )}
-            <div ref={bottomRef} />
+              ))}
+
+              {loading && (
+                <div className="flex max-w-[75%] items-center gap-2 rounded-[22px] border-2 border-black bg-white px-4 py-3 shadow-[4px_4px_0_#000]">
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-700" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-700 [animation-delay:120ms]" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-700 [animation-delay:240ms]" />
+                </div>
+              )}
+              <div ref={bottomRef} />
+            </div>
           </div>
 
-          {/* Input area */}
-          <div className="pb-16 md:pb-0" style={{ padding: "16px 20px", borderTop: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", flexShrink: 0 }}>
-            <div style={{ display: "flex", gap: "10px", maxWidth: "800px", margin: "0 auto" }}>
+          <div className="border-t-2 border-black bg-white px-4 py-4 shadow-[0_-4px_0_#000] md:px-6">
+            <div className="mx-auto flex max-w-4xl gap-3">
               <input
+                ref={inputRef}
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(input); } }}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void sendMessage(input);
+                  }
+                }}
                 placeholder={config.placeholder}
-                style={{ flex: 1, padding: "12px 16px", backgroundColor: "#FAFAF5", border: "2px solid #1A1A1A", borderRadius: "10px", fontSize: "0.9rem", color: "#1A1A1A", outline: "none", transition: "box-shadow 0.15s" }}
-                onFocus={(e) => { e.target.style.borderColor = "#6366F1"; e.target.style.boxShadow = "4px 4px 0px #6366F1"; }}
-                onBlur={(e) => { e.target.style.borderColor = "#1A1A1A"; e.target.style.boxShadow = "none"; }}
+                className="min-w-0 flex-1 rounded-2xl border-2 border-black bg-[#FAFAF5] px-4 py-3 text-sm font-medium outline-none shadow-[3px_3px_0_#000] placeholder:text-slate-500 focus:border-black"
               />
               <button
-                onClick={() => sendMessage(input)}
+                type="button"
+                onClick={() => void sendMessage(input)}
                 disabled={loading}
-                style={{ padding: "12px 18px", backgroundColor: loading ? "#9CA3AF" : "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "10px", cursor: loading ? "not-allowed" : "pointer", boxShadow: loading ? "none" : "4px 4px 0px #1A1A1A", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px", transition: "all 0.1s" }}
-                onMouseEnter={(e) => { if (!loading) { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "2px 2px 0px #1A1A1A"; } }}
-                onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = loading ? "none" : "4px 4px 0px #1A1A1A"; }}
+                className="inline-flex items-center gap-2 rounded-2xl border-2 border-black px-4 py-3 text-sm font-black shadow-[4px_4px_0_#000] disabled:cursor-not-allowed disabled:opacity-60"
+                style={{ backgroundColor: loading ? "#9CA3AF" : config.color, color: "#fff" }}
               >
-                <LuSend size={16} /> Send
+                <LuSend size={16} />
+                Send
               </button>
             </div>
-            <div style={{ textAlign: "center", marginTop: "8px", fontSize: "0.7rem", color: "#9CA3AF" }}>
-              Press Enter to send · Shift+Enter for new line
+            <div className="mx-auto mt-2 max-w-4xl text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+              Press Enter to send. Shift+Enter for a new line.
             </div>
           </div>
-        </div>
+        </main>
 
-        {/* Side panel — team coach or admin insights */}
         <AnimatePresence>
           {showPanel && (role === "team" || role === "admin") && (
-            <motion.div
+            <motion.aside
               initial={{ width: 0, opacity: 0 }}
-              animate={{ width: 280, opacity: 1 }}
+              animate={{ width: 320, opacity: 1 }}
               exit={{ width: 0, opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-y-0 right-0 z-40 md:relative md:inset-auto md:z-auto"
-              style={{ borderLeft: "2px solid #1A1A1A", backgroundColor: "#FFFFFF", overflow: "hidden", flexShrink: 0 }}
+              className="fixed inset-y-0 right-0 z-40 w-[min(88vw,320px)] border-l-2 border-black bg-white shadow-[-4px_0_0_#000] md:relative md:inset-auto md:z-auto md:block"
             >
-              <div style={{ width: 280, height: "100%", overflowY: "auto", padding: "16px" }}>
+              <div className="h-full overflow-y-auto p-4">
                 {role === "team" && (
-                  <>
-                    <div style={{ fontWeight: 800, fontSize: "0.875rem", color: "#22C55E", marginBottom: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
-                      <LuLightbulb size={14} /> OBJECTION TEMPLATES
+                  <section className="space-y-4">
+                    <div className="inline-flex items-center gap-2 rounded-full border-2 border-black bg-[#DCFCE7] px-3 py-1 text-xs font-black uppercase tracking-[0.2em]">
+                      <LuLightbulb size={14} />
+                      Coaching tips
                     </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "20px" }}>
+                    <div className="rounded-[22px] border-2 border-black bg-[#FFFDF7] p-4 shadow-[4px_4px_0_#000]">
+                      <div className="text-sm font-black uppercase tracking-[0.2em] text-slate-500">Document aware</div>
+                      <p className="mt-2 text-sm font-medium text-slate-700">
+                        These prompts use the current proposal and uploaded docs as context, so the responses stay specific to the deal.
+                      </p>
+                    </div>
+                    <div className="space-y-2">
                       {OBJECTION_TEMPLATES.map(([label, prompt]) => (
                         <button
                           key={label}
-                          onClick={() => sendMessage(prompt)}
-                          style={{ textAlign: "left", padding: "10px 12px", backgroundColor: "#F0FFF4", border: "2px solid #1A1A1A", borderRadius: "10px", boxShadow: "3px 3px 0px #1A1A1A", fontSize: "0.8rem", fontWeight: 600, color: "#1A1A1A", cursor: "pointer", transition: "all 0.1s" }}
-                          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "1px 1px 0px #1A1A1A"; }}
-                          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "3px 3px 0px #1A1A1A"; }}
+                          type="button"
+                          onClick={() => insertTemplate(prompt)}
+                          className="flex w-full items-center justify-between rounded-2xl border-2 border-black bg-white px-3 py-3 text-left text-sm font-black shadow-[3px_3px_0_#000]"
                         >
-                          {label}
+                          <span>{label}</span>
+                          <LuChevronRight size={14} />
                         </button>
                       ))}
                     </div>
-                    <div style={{ fontWeight: 800, fontSize: "0.875rem", color: "#22C55E", marginBottom: "10px" }}>📌 PRO TIPS</div>
-                    <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
-                      {["Always acknowledge before rebutting", 'Use "feel, felt, found" framework', "Ask discovery questions first", "Reference case studies", "Mirror the prospect's language"].map((tip) => (
-                        <li key={tip} style={{ fontSize: "0.78rem", color: "#374151", padding: "8px 10px", backgroundColor: "#FAFAF5", border: "1.5px solid #E5E5DD", borderRadius: "8px", display: "flex", alignItems: "flex-start", gap: "6px" }}>
-                          <span style={{ color: "#22C55E", marginTop: "1px", flexShrink: 0 }}>✓</span> {tip}
-                        </li>
-                      ))}
-                    </ul>
-                  </>
+                    <NextBestActionPanel scope="chat" />
+                  </section>
                 )}
+
                 {role === "admin" && (
-                  <>
-                    <div style={{ fontWeight: 800, fontSize: "0.875rem", color: "#A855F7", marginBottom: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
-                      <LuZap size={14} /> QUICK INSIGHTS
+                  <section className="space-y-4">
+                    <div className="inline-flex items-center gap-2 rounded-full border-2 border-black bg-[#F3E8FF] px-3 py-1 text-xs font-black uppercase tracking-[0.2em]">
+                      <LuZap size={14} />
+                      Quick insights
                     </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                      {ADMIN_QUERIES.map((q) => (
+
+                    {adminSnapshot ? (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="rounded-[20px] border-2 border-black bg-[#FFF7ED] p-3 shadow-[3px_3px_0_#000]">
+                          <div className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-500">Interactions</div>
+                          <div className="mt-1 text-xl font-black">{adminSnapshot.totalInteractions}</div>
+                        </div>
+                        <div className="rounded-[20px] border-2 border-black bg-[#DCFCE7] p-3 shadow-[3px_3px_0_#000]">
+                          <div className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-500">Active leads</div>
+                          <div className="mt-1 text-xl font-black">{adminSnapshot.activeLeads}</div>
+                        </div>
+                        <div className="rounded-[20px] border-2 border-black bg-[#DBEAFE] p-3 shadow-[3px_3px_0_#000]">
+                          <div className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-500">Views</div>
+                          <div className="mt-1 text-xl font-black">{adminSnapshot.totalViews}</div>
+                        </div>
+                        <div className="rounded-[20px] border-2 border-black bg-[#FEE2E2] p-3 shadow-[3px_3px_0_#000]">
+                          <div className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-500">Stale deals</div>
+                          <div className="mt-1 text-xl font-black">{adminSnapshot.staleDeals}</div>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <div className="space-y-2">
+                      {ADMIN_QUERIES.map((query) => (
                         <button
-                          key={q}
-                          onClick={() => sendMessage(q)}
-                          style={{ textAlign: "left", padding: "10px 12px", backgroundColor: "#F9F0FF", border: "2px solid #1A1A1A", borderRadius: "10px", boxShadow: "3px 3px 0px #1A1A1A", fontSize: "0.8rem", fontWeight: 600, color: "#1A1A1A", cursor: "pointer", transition: "all 0.1s", display: "flex", alignItems: "center", gap: "6px" }}
-                          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(2px,2px)"; (e.currentTarget as HTMLElement).style.boxShadow = "1px 1px 0px #1A1A1A"; }}
-                          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = "translate(0,0)"; (e.currentTarget as HTMLElement).style.boxShadow = "3px 3px 0px #1A1A1A"; }}
+                          key={query}
+                          type="button"
+                          onClick={() => void sendMessage(query)}
+                          className="flex w-full items-center justify-between rounded-2xl border-2 border-black bg-[#FFFDF7] px-3 py-3 text-left text-sm font-black shadow-[3px_3px_0_#000]"
                         >
-                          <LuChevronRight size={13} style={{ color: "#A855F7", flexShrink: 0 }} /> {q}
+                          <span>{query}</span>
+                          <LuChevronRight size={14} />
                         </button>
                       ))}
                     </div>
-                  </>
+
+                    <NextBestActionPanel scope="admin" />
+
+                    <div className="rounded-[22px] border-2 border-black bg-[#FFFDF7] p-4 shadow-[4px_4px_0_#000]">
+                      <div className="inline-flex items-center gap-2 text-sm font-black uppercase tracking-[0.2em] text-slate-500">
+                        <LuSparkles size={14} />
+                        Top buyer questions
+                      </div>
+                      <div className="mt-3 space-y-2">
+                        {adminSnapshot?.topQuestions?.length ? (
+                          adminSnapshot.topQuestions.map((question) => (
+                            <div key={question} className="rounded-2xl border-2 border-black bg-white px-3 py-2 text-sm font-medium shadow-[3px_3px_0_#000]">
+                              {question}
+                            </div>
+                          ))
+                        ) : (
+                          <div className="rounded-2xl border-2 border-dashed border-black bg-white px-3 py-2 text-sm font-medium text-slate-500">
+                            No question summary available yet.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </section>
                 )}
               </div>
-            </motion.div>
+            </motion.aside>
           )}
         </AnimatePresence>
       </div>
-
-      <style>{`
-        @keyframes bounce {
-          0%, 80%, 100% { transform: translateY(0); }
-          40% { transform: translateY(-6px); }
-        }
-      `}</style>
     </div>
   );
 }
 
-export default ChatPage;
+export default ChatPage; 

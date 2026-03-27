@@ -327,7 +327,7 @@ export default function OnboardingPage() {
               </div>
               <h1 className="mt-4 text-4xl font-black leading-tight md:text-6xl">Get Pravaha ready in one pass.</h1>
               <p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-slate-700">
-                Fill the company profile, stage your docs, train the assistant, test a live answer, and publish the first proposal link.
+                Fill the company profile, upload your docs, train the assistant, test a live answer, and publish the first proposal link.
               </p>
               {canSkip && (
                 <div className="mt-4 inline-flex flex-wrap items-center gap-3 rounded-[20px] border-2 border-black bg-[#DCFCE7] px-4 py-3 shadow-[6px_6px_0_#000]">
@@ -536,18 +536,18 @@ export default function OnboardingPage() {
                   <div>
                     <h2 className="text-2xl font-black">Upload docs</h2>
                     <p className="mt-1 text-sm font-medium text-slate-600">
-                      This step is a staging placeholder. Select your PDFs now, then ingest them in the next step.
+                      Upload the PDFs Pravaha should learn from now, then run ingestion in the next step.
                     </p>
                   </div>
                   <div className="rounded-2xl border-2 border-black bg-[#DCFCE7] px-4 py-3 text-sm font-black shadow-[4px_4px_0_#000]">
-                    {selectedDocs.length ? `${selectedDocs.length} file(s) staged` : "No docs staged yet"}
+                    {selectedDocs.length ? `${selectedDocs.length} file(s) uploaded` : "No docs uploaded yet"}
                   </div>
                 </div>
 
                 <label className="mt-6 flex cursor-pointer flex-col items-center justify-center rounded-[28px] border-2 border-dashed border-black bg-[#FFFDF7] px-6 py-10 text-center shadow-[6px_6px_0_#000]">
                   <LuFileUp size={34} />
-                  <span className="mt-4 text-lg font-black">Drop PDFs here or click to browse</span>
-                  <span className="mt-2 text-sm font-medium text-slate-600">Placeholder upload area for the prototype. Selected file names are saved locally.</span>
+                  <span className="mt-4 text-lg font-black">Click to browse PDF documents</span>
+                  <span className="mt-2 text-sm font-medium text-slate-600">Upload decks, pricing sheets, and proposal source material. Uploaded file names are carried into ingestion next.</span>
                   <input
                     type="file"
                     accept=".pdf"
@@ -577,7 +577,7 @@ export default function OnboardingPage() {
                     }
                     className="rounded-2xl border-2 border-black bg-black px-5 py-3 text-sm font-black text-white shadow-[4px_4px_0_#000]"
                   >
-                    Save doc list
+                    Save uploaded docs
                   </button>
                   <button
                     type="button"
@@ -708,7 +708,7 @@ export default function OnboardingPage() {
                 </p>
 
                 <label className="mt-6 block space-y-2">
-                  <span className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Invite team</span>
+                  <span className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Team share list</span>
                   <textarea
                     value={inviteTeamEmails}
                     onChange={(event) => setInviteTeamEmails(event.target.value)}
@@ -717,7 +717,7 @@ export default function OnboardingPage() {
                     placeholder="anna@company.com, sam@company.com"
                   />
                   <p className="text-xs font-medium text-slate-600">
-                    Optional. Add comma-separated email addresses so the team can be invited after the proposal is shared.
+                    Optional. Save comma-separated teammate emails with this setup so you have a ready share list after the proposal is created.
                   </p>
                 </label>
 

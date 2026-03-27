@@ -13,6 +13,7 @@ const QUICK_NAV = [
   { label: "Agent Calls", href: "/dashboard/voice", keywords: "voice calls coaching transcript objections" },
   { label: "Mass Mail", href: "/dashboard/email", keywords: "email campaigns outreach bulk" },
   { label: "Proposals", href: "/dashboard/proposals", keywords: "proposal buyer engagement revisions" },
+  { label: "Sales Coach", href: "/salesteam_chatbot", keywords: "sales coach objection templates chatbot AI team" },
   { label: "Coaching Hub", href: "/dashboard/coaching", keywords: "coaching tips history leaderboard playbook analytics" },
   { label: "Settings", href: "/dashboard/settings", keywords: "hubspot crm automations integration" },
   { label: "Onboarding", href: "/onboarding", keywords: "setup wizard company docs" },
@@ -133,6 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={openPalette}
+            suppressHydrationWarning
             className="flex w-full max-w-xl items-center gap-3 rounded-2xl border-2 border-black bg-[#FFFDF7] px-4 py-3 text-left shadow-[4px_4px_0_#000] transition-transform hover:translate-x-[1px] hover:translate-y-[1px]"
           >
             <LuSearch className="text-slate-500" size={18} />

@@ -5,12 +5,13 @@ Handles contact/deal creation and activity logging.
 import os
 import re
 import requests
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
-from utils.database import APP_DB_NAME, Database
+from utils.database import APP_DB_NAME, Database, normalize_crm_sync_preferences
 
 HUBSPOT_API_BASE = "https://api.hubapi.com"
+TOKEN_REFRESH_BUFFER = timedelta(minutes=5)
 
 
 def _headers(access_token: str) -> dict:
@@ -43,6 +44,73 @@ def _resolve_hubspot_integration(user_id: Optional[str] = None) -> tuple[Optiona
     return None, user_id
 
 
+def _parse_datetime(value: Any) -> Optional[datetime]:
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    return None
+
+
+def _current_sync_preferences(tokens: Optional[Dict[str, Any]]) -> Dict[str, bool]:
+    return normalize_crm_sync_preferences((tokens or {}).get("sync_preferences"))
+
+
+def _log_skip(
+    db: Database,
+    event: str,
+    entity_id: str,
+    reason: str,
+    data: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    payload = {"reason": reason, **(data or {})}
+    db.log_sync_event(event, "hubspot", entity_id, "skipped", payload)
+    return {"status": "skipped", "reason": reason}
+
+
+def _resolve_access_token(
+    db: Database,
+    tokens: Dict[str, Any],
+    user_id: Optional[str],
+) -> str:
+    access_token = tokens.get("access_token", "")
+    if not access_token:
+        raise RuntimeError("No HubSpot access token")
+
+    expires_at = _parse_datetime(tokens.get("expires_at"))
+    refresh_token_value = tokens.get("refresh_token", "")
+    if not expires_at or expires_at > datetime.utcnow() + TOKEN_REFRESH_BUFFER:
+        return access_token
+    if not refresh_token_value:
+        return access_token
+
+    refreshed = refresh_access_token(refresh_token_value)
+    refreshed_access_token = refreshed.get("access_token", access_token)
+    refreshed_refresh_token = refreshed.get("refresh_token", refresh_token_value)
+    expires_in = int(refreshed.get("expires_in") or 1800)
+    refreshed_expires_at = datetime.utcnow() + timedelta(seconds=expires_in)
+    if user_id:
+        db.save_crm_tokens(
+            user_id=user_id,
+            provider="hubspot",
+            access_token=refreshed_access_token,
+            refresh_token=refreshed_refresh_token,
+            expires_at=refreshed_expires_at,
+            portal_id=str(tokens.get("portal_id", "")),
+        )
+    db.log_sync_event(
+        "hubspot_token_refresh",
+        "hubspot",
+        user_id or str(tokens.get("portal_id", "hubspot")),
+        "success",
+        {"expires_at": refreshed_expires_at.isoformat()},
+    )
+    return refreshed_access_token
+
+
 def _split_name(value: str) -> tuple[str, str]:
     cleaned = (value or "").strip()
     if "@" in cleaned:
@@ -59,6 +127,37 @@ def _synthetic_email(prefix: str, seed: str) -> str:
     token = re.sub(r"[^a-z0-9]+", "-", (seed or "unknown").lower()).strip("-")
     token = token[:48] or "unknown"
     return f"{prefix}-{token}@pravaha.ai"
+
+
+def _resolve_sync_context(
+    user_id: Optional[str],
+    preference_key: str,
+    sync_event: str,
+    entity_id: str,
+    log_body: Optional[Dict[str, Any]] = None,
+) -> tuple[Optional[Database], Optional[str], Optional[Dict[str, Any]], Dict[str, bool], Optional[Dict[str, Any]]]:
+    db = Database(APP_DB_NAME)
+    tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
+    if not tokens:
+        return db, resolved_user_id or user_id, None, normalize_crm_sync_preferences(), _log_skip(
+            db,
+            sync_event,
+            entity_id,
+            "No HubSpot integration",
+            log_body,
+        )
+
+    preferences = _current_sync_preferences(tokens)
+    if not preferences.get(preference_key, True):
+        return db, resolved_user_id or user_id, tokens, preferences, _log_skip(
+            db,
+            sync_event,
+            entity_id,
+            f"{preference_key} sync disabled",
+            log_body,
+        )
+
+    return db, resolved_user_id or user_id, tokens, preferences, None
 
 
 # ─── OAuth helpers ──────────────────────────────────────────────────────────
@@ -349,13 +448,23 @@ def sync_buyer_to_crm(user_id: str, proposal_id: str, buyer_name: str, buyer_ema
     Called when a buyer completes a chat session on a proposal.
     Creates/updates a HubSpot contact and logs a deal + activity.
     """
-    db = Database(APP_DB_NAME)
-    tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
-    if not tokens:
-        return {"status": "skipped", "reason": "No HubSpot integration"}
+    db, resolved_user_id, tokens, _, skip_result = _resolve_sync_context(
+        user_id=user_id,
+        preference_key="buyer_engagement",
+        sync_event="buyer_synced",
+        entity_id=buyer_email,
+        log_body={
+            "proposal_id": proposal_id,
+            "buyer_name": buyer_name,
+            "buyer_email": buyer_email,
+            "questions_asked": questions_asked,
+        },
+    )
+    if skip_result:
+        return skip_result
 
-    access_token = tokens.get("access_token", "")
     try:
+        access_token = _resolve_access_token(db, tokens or {}, resolved_user_id or user_id)
         parts = buyer_name.strip().split(" ", 1)
         first = parts[0]
         last = parts[1] if len(parts) > 1 else ""
@@ -421,13 +530,22 @@ def sync_proposal_generation_to_crm(
     Creates/updates a contact for the proposal owner and logs a CRM activity
     so the connected HubSpot workspace can see the generation event.
     """
-    db = Database(APP_DB_NAME)
-    tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
-    if not tokens:
-        return {"status": "skipped", "reason": "No HubSpot integration"}
+    document_list = documents_used or []
+    db, resolved_user_id, tokens, _, skip_result = _resolve_sync_context(
+        user_id=user_id,
+        preference_key="proposal_generated",
+        sync_event="proposal_generated",
+        entity_id=proposal_id,
+        log_body={
+            "created_by": created_by,
+            "documents_used": document_list,
+        },
+    )
+    if skip_result:
+        return skip_result
 
-    access_token = tokens.get("access_token", "")
     try:
+        access_token = _resolve_access_token(db, tokens or {}, resolved_user_id or user_id)
         first, last = _split_name(created_by)
         contact_email = created_by if "@" in (created_by or "") else _synthetic_email("proposal", proposal_id)
         contact = upsert_contact(access_token, contact_email, first, last)
@@ -437,8 +555,6 @@ def sync_proposal_generation_to_crm(
             deal_name=f"Proposal {proposal_id[:8]} - Generated",
             contact_id=contact_id,
         )
-
-        document_list = documents_used or []
         log_activity(
             access_token,
             contact_id=contact_id,
@@ -502,12 +618,18 @@ def sync_bulk_email_to_crm(
     Logs each successful recipient as a contact note when a HubSpot
     integration is available.
     """
-    db = Database(APP_DB_NAME)
-    tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
-    if not tokens:
-        return {"status": "skipped", "reason": "No HubSpot integration"}
+    db, resolved_user_id, tokens, _, skip_result = _resolve_sync_context(
+        user_id=user_id,
+        preference_key="bulk_email",
+        sync_event="bulk_email_logged",
+        entity_id=subject,
+        log_body={
+            "recipient_count": len(recipients),
+        },
+    )
+    if skip_result:
+        return skip_result
 
-    access_token = tokens.get("access_token", "")
     successful_results = results or []
     sent_recipients = [
         entry.get("recipient")
@@ -518,6 +640,7 @@ def sync_bulk_email_to_crm(
         sent_recipients = [recipient for recipient in recipients if recipient]
 
     try:
+        access_token = _resolve_access_token(db, tokens or {}, resolved_user_id or user_id)
         logged = 0
         for recipient in sent_recipients:
             first, last = _split_name(recipient)
@@ -572,12 +695,18 @@ def sync_call_to_crm(user_id: Optional[str], phone: str, call_summary: str, cont
         if existing_call and existing_call.get("hubspot_sync_status") == "synced":
             return {"status": "skipped", "reason": "Already synced", "call_id": call_id}
 
-    tokens, resolved_user_id = _resolve_hubspot_integration(user_id)
-    if not tokens:
-        return {"status": "skipped", "reason": "No HubSpot integration"}
+    db, resolved_user_id, tokens, _, skip_result = _resolve_sync_context(
+        user_id=user_id,
+        preference_key="call_summary",
+        sync_event="call_synced",
+        entity_id=phone,
+        log_body={"call_id": call_id},
+    )
+    if skip_result:
+        return skip_result
 
-    access_token = tokens.get("access_token", "")
     try:
+        access_token = _resolve_access_token(db, tokens or {}, resolved_user_id or user_id)
         email = f"{phone.strip('+').replace(' ', '')}@call.pravaha.ai"
         parts = contact_name.strip().split(" ", 1) if contact_name else ["Unknown", ""]
         contact = upsert_contact(access_token, email, parts[0], parts[1] if len(parts) > 1 else "", phone=phone)

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from typing import Optional
 from utils.auth import is_admin, get_current_user, oauth2_scheme
-from utils.database import Database
+from utils.database import APP_DB_NAME, Database
 
 router = APIRouter(prefix="/proposals")
 
@@ -227,7 +227,7 @@ def _set_revision_suggestion_status(db: Database, proposal_id: str, suggestion_i
 @router.get("")
 async def list_proposals(_: str = Depends(is_admin)):
     """List all generated proposals with engagement stats (no HTML content)."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     proposals = db.get_all_proposals_list()
     return proposals
 
@@ -235,7 +235,7 @@ async def list_proposals(_: str = Depends(is_admin)):
 @router.get("/{proposal_id}/engagement")
 async def proposal_engagement(proposal_id: str, _: str = Depends(is_admin)):
     """Get detailed engagement data for a specific proposal."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     data = db.get_proposal_engagement(proposal_id)
     if not data:
         raise HTTPException(status_code=404, detail="Proposal not found")
@@ -245,7 +245,7 @@ async def proposal_engagement(proposal_id: str, _: str = Depends(is_admin)):
 @router.delete("/{proposal_id}")
 async def archive_proposal(proposal_id: str, _: str = Depends(is_admin)):
     """Archive (soft-delete) a proposal."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     db.proposals_col.update_one(
         {"proposal_id": proposal_id},
         {"$set": {"status": "archived"}}
@@ -256,7 +256,7 @@ async def archive_proposal(proposal_id: str, _: str = Depends(is_admin)):
 @router.get("/{proposal_id}/revision-suggestions")
 async def list_revision_suggestions(proposal_id: str, _: str = Depends(is_admin)):
     """Return stored proposal revision suggestions, if any."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     proposal = _proposal_doc(db, proposal_id)
     return {
         "proposal_id": proposal_id,
@@ -272,7 +272,7 @@ async def generate_revision_suggestions(
     _: str = Depends(is_admin),
 ):
     """Generate buyer-question-driven revision suggestions for a proposal."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     proposal = _proposal_doc(db, proposal_id)
 
     existing = proposal.get("revision_suggestions", [])
@@ -298,10 +298,11 @@ async def generate_revision_suggestions(
 async def apply_revision_suggestion(
     proposal_id: str,
     suggestion_id: str,
+    current_user: dict = Depends(get_current_user),
     _: str = Depends(is_admin),
 ):
     """Mark a revision suggestion as applied and persist the change."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     proposal = _proposal_doc(db, proposal_id)
     suggestion = _find_revision_suggestion(proposal, suggestion_id)
     if not suggestion:
@@ -319,6 +320,21 @@ async def apply_revision_suggestion(
             }
         }},
     )
+    db.save_agent_action(
+        agent="proposal_ops",
+        action="revision_suggestion_applied",
+        input_data={"proposal_id": proposal_id, "suggestion_id": suggestion_id},
+        output_data={
+            "section_name": updated_suggestion.get("section_name"),
+            "status": updated_suggestion.get("status"),
+        },
+        user_id=current_user.get("email"),
+        metadata={
+            "proposal_id": proposal_id,
+            "section_name": updated_suggestion.get("section_name"),
+            "suggestion_id": suggestion_id,
+        },
+    )
     return {
         "message": "Suggestion applied",
         "proposal_id": proposal_id,
@@ -330,12 +346,28 @@ async def apply_revision_suggestion(
 async def dismiss_revision_suggestion(
     proposal_id: str,
     suggestion_id: str,
+    current_user: dict = Depends(get_current_user),
     _: str = Depends(is_admin),
 ):
     """Mark a revision suggestion as dismissed."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     _proposal_doc(db, proposal_id)
     updated_suggestion = _set_revision_suggestion_status(db, proposal_id, suggestion_id, "dismissed")
+    db.save_agent_action(
+        agent="proposal_ops",
+        action="revision_suggestion_dismissed",
+        input_data={"proposal_id": proposal_id, "suggestion_id": suggestion_id},
+        output_data={
+            "section_name": updated_suggestion.get("section_name"),
+            "status": updated_suggestion.get("status"),
+        },
+        user_id=current_user.get("email"),
+        metadata={
+            "proposal_id": proposal_id,
+            "section_name": updated_suggestion.get("section_name"),
+            "suggestion_id": suggestion_id,
+        },
+    )
     return {
         "message": "Suggestion dismissed",
         "proposal_id": proposal_id,
@@ -350,7 +382,7 @@ async def regenerate_section_from_questions(
     _: str = Depends(is_admin),
 ):
     """Heuristically regenerate a named proposal section using buyer questions."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     proposal = _proposal_doc(db, proposal_id)
     section_name = _normalize_section_name(body.section_name)
     questions = _question_texts(proposal)
@@ -400,7 +432,7 @@ class FollowupConfigRequest(BaseModel):
 @router.get("/followup-config")
 async def get_followup_config(current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
     """Return the current auto-follow-up configuration."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     return db.get_followup_config(current_user["email"])
 
 
@@ -411,7 +443,7 @@ async def save_followup_config(
     _: str = Depends(is_admin),
 ):
     """Enable/disable auto-follow-up and set the stale-hours threshold."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     return db.save_followup_config(current_user["email"], body.enabled, body.delay_hours)
 
 
@@ -421,7 +453,7 @@ async def list_stale_proposals(
     _: str = Depends(is_admin),
 ):
     """Return proposals with buyer activity older than `hours` that have not received a follow-up."""
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     stale = db.get_stale_proposals(stale_hours=hours)
     return {"stale_proposals": stale, "count": len(stale), "threshold_hours": hours}
 
@@ -476,7 +508,7 @@ async def trigger_followups(
     """
     from .sendbulk import send_mails
 
-    db = Database("pravaha_app")
+    db = Database(APP_DB_NAME)
     config = db.get_followup_config(current_user["email"])
     delay_hours = config.get("delay_hours", 48)
     stale = db.get_stale_proposals(stale_hours=delay_hours)
@@ -494,7 +526,24 @@ async def trigger_followups(
                 mail_list=recipients,
                 sent_by=current_user.get("email"),
             )
-            db.mark_followup_sent(proposal["proposal_id"])
+            db.mark_followup_sent(
+                proposal["proposal_id"],
+                recipients=recipients,
+                subject=email_data["subject"],
+                top_topic=email_data["top_topic"],
+            )
+            db.save_agent_action(
+                agent="proposal_ops",
+                action="followup_sent",
+                input_data={
+                    "proposal_id": proposal["proposal_id"],
+                    "recipients": recipients,
+                    "subject": email_data["subject"],
+                },
+                output_data={"top_topic": email_data["top_topic"]},
+                user_id=current_user.get("email"),
+                metadata={"proposal_id": proposal["proposal_id"], "recipient_count": len(recipients)},
+            )
             sent.append({
                 "proposal_id": proposal["proposal_id"],
                 "recipients": recipients,
@@ -502,6 +551,15 @@ async def trigger_followups(
                 "top_topic": email_data["top_topic"],
             })
         except Exception as exc:
+            db.save_agent_action(
+                agent="proposal_ops",
+                action="followup_send_failed",
+                input_data={"proposal_id": proposal["proposal_id"]},
+                output_data={"error": str(exc)},
+                status="error",
+                user_id=current_user.get("email"),
+                metadata={"proposal_id": proposal["proposal_id"]},
+            )
             sent.append({
                 "proposal_id": proposal["proposal_id"],
                 "error": str(exc),

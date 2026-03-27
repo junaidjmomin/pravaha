@@ -26,6 +26,12 @@ type ProposalRecord = {
   views?: number;
   followup_sent?: boolean;
   followup_sent_at?: string;
+  last_followup?: {
+    sent_at?: string;
+    recipients?: string[];
+    subject?: string;
+    top_topic?: string;
+  };
   latest_buyer_activity?: string;
   buyer_sessions?: Array<{
     buyer_name?: string;
@@ -41,10 +47,54 @@ type Engagement = {
   proposal_id: string;
   views: number;
   unique_buyers: number;
+  latest_buyer_activity?: string;
+  last_view_at?: string;
+  followup_outcome?: {
+    status?: string;
+    sent_at?: string;
+    first_reengaged_at?: string;
+    last_reengaged_at?: string;
+    event_count?: number;
+    latest_event_type?: string;
+  } | null;
+  revision_outcomes?: Array<{
+    suggestion_id?: string;
+    section_name?: string;
+    applied_at?: string;
+    status?: string;
+    event_count?: number;
+    first_event_at?: string;
+    last_event_at?: string;
+    latest_event_type?: string;
+  }>;
+  question_summary?: Array<{
+    question: string;
+    count: number;
+    session_count?: number;
+    buyer_names?: string[];
+    buyer_emails?: string[];
+    last_asked_at?: string;
+  }>;
+  engagement_timeline?: Array<{
+    event_type?: string;
+    occurred_at?: string;
+    label?: string;
+    content?: string;
+    buyer_name?: string;
+    buyer_email?: string;
+    viewer_session?: string;
+    referrer?: string;
+  }>;
   buyer_sessions: Array<{
+    session_id?: string;
     buyer_name?: string;
     buyer_email?: string;
     questions_asked?: number;
+    message_count?: number;
+    first_question?: string;
+    last_question?: string;
+    last_assistant_response?: string;
+    last_active?: string;
     messages?: Array<{ role?: string; content?: string; timestamp?: string }>;
   }>;
 };
@@ -598,7 +648,11 @@ export default function ProposalsPage() {
                 </div>
                 <div className="mt-3 text-sm font-medium text-slate-700">
                   <span className="font-black uppercase tracking-[0.2em] text-slate-500">Last buyer activity</span>
-                  <div className="mt-1">{formatDateTime(selectedProposal.latest_buyer_activity || selectedProposal.buyer_sessions?.[0]?.last_active || selectedProposal.created_at)}</div>
+                  <div className="mt-1">{formatDateTime(engagement.latest_buyer_activity || selectedProposal.latest_buyer_activity || selectedProposal.buyer_sessions?.[0]?.last_active || selectedProposal.created_at)}</div>
+                </div>
+                <div className="mt-3 text-sm font-medium text-slate-700">
+                  <span className="font-black uppercase tracking-[0.2em] text-slate-500">Last view</span>
+                  <div className="mt-1">{formatDateTime(engagement.last_view_at)}</div>
                 </div>
                 {selectedProposal.followup_sent_at ? (
                   <div className="mt-3 text-sm font-medium text-slate-700">
@@ -606,16 +660,143 @@ export default function ProposalsPage() {
                     <div className="mt-1">{formatDateTime(selectedProposal.followup_sent_at)}</div>
                   </div>
                 ) : null}
+                {selectedProposal.last_followup?.subject ? (
+                  <div className="mt-3 text-sm font-medium text-slate-700">
+                    <span className="font-black uppercase tracking-[0.2em] text-slate-500">Last follow-up subject</span>
+                    <div className="mt-1">{selectedProposal.last_followup.subject}</div>
+                  </div>
+                ) : null}
+                {selectedProposal.last_followup?.top_topic ? (
+                  <div className="mt-3 text-sm font-medium text-slate-700">
+                    <span className="font-black uppercase tracking-[0.2em] text-slate-500">Follow-up focus</span>
+                    <div className="mt-1">{selectedProposal.last_followup.top_topic}</div>
+                  </div>
+                ) : null}
+                {engagement.followup_outcome ? (
+                  <div className="mt-4 rounded-xl border-2 border-black bg-white px-3 py-3 shadow-[3px_3px_0px_#000]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Follow-up outcome</span>
+                      <span
+                        className={`rounded-full border-2 border-black px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${
+                          engagement.followup_outcome.status === "buyer_reengaged" ? "bg-emerald-200" : "bg-amber-200"
+                        }`}
+                      >
+                        {engagement.followup_outcome.status === "buyer_reengaged" ? "Buyer re-engaged" : "Waiting"}
+                      </span>
+                    </div>
+                    <div className="mt-2 text-sm font-medium text-slate-700">
+                      {engagement.followup_outcome.status === "buyer_reengaged"
+                        ? `${engagement.followup_outcome.event_count ?? 0} follow-on event(s) after the follow-up.`
+                        : "No tracked buyer activity after the latest follow-up yet."}
+                    </div>
+                    {engagement.followup_outcome.last_reengaged_at ? (
+                      <div className="mt-2 text-xs font-semibold text-slate-500">
+                        Latest follow-on activity: {formatDateTime(engagement.followup_outcome.last_reengaged_at)}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             ) : null}
+
+            <div className="grid gap-4 xl:grid-cols-2">
+              <div className="rounded-2xl border-2 border-black bg-[#EEF2FF] p-4 shadow-[4px_4px_0px_#000]">
+                <div className="text-sm font-black uppercase tracking-[0.2em] text-slate-500">Repeated buyer questions</div>
+                <div className="mt-3 space-y-3">
+                  {engagement.question_summary?.length ? (
+                    engagement.question_summary.slice(0, 5).map((question) => (
+                      <div key={`${question.question}-${question.last_asked_at || ""}`} className="rounded-xl border-2 border-black bg-white p-3 shadow-[3px_3px_0px_#000]">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="text-sm font-black text-slate-950">{question.question}</div>
+                          <span className="rounded-full border-2 border-black bg-amber-200 px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em]">
+                            {question.count}x
+                          </span>
+                        </div>
+                        <div className="mt-2 text-xs font-semibold text-slate-600">
+                          Seen across {question.session_count ?? 1} session{(question.session_count ?? 1) === 1 ? "" : "s"} • Last asked {formatDateTime(question.last_asked_at)}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="rounded-xl border-2 border-dashed border-black bg-white p-4 text-sm font-medium text-slate-500">
+                      No repeated buyer-question themes yet.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border-2 border-black bg-[#ECFDF5] p-4 shadow-[4px_4px_0px_#000]">
+                <div className="text-sm font-black uppercase tracking-[0.2em] text-slate-500">Engagement timeline</div>
+                <div className="mt-3 space-y-3">
+                  {engagement.engagement_timeline?.length ? (
+                    engagement.engagement_timeline.slice(0, 8).map((event, index) => (
+                      <div key={`${event.event_type || "event"}-${event.occurred_at || index}-${index}`} className="rounded-xl border-2 border-black bg-white p-3 shadow-[3px_3px_0px_#000]">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="text-sm font-black text-slate-950">{event.label || "Proposal activity"}</div>
+                          <span className={`rounded-full border-2 border-black px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${
+                            event.event_type === "view"
+                              ? "bg-cyan-200"
+                              : event.event_type === "user_message"
+                                ? "bg-amber-200"
+                                : "bg-emerald-200"
+                          }`}>
+                            {event.event_type === "view" ? "View" : event.event_type === "user_message" ? "Buyer" : "Pravaha"}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-xs font-semibold text-slate-500">{formatDateTime(event.occurred_at)}</div>
+                        {event.content ? (
+                          <div className="mt-2 text-sm font-medium text-slate-700">{event.content}</div>
+                        ) : (
+                          <div className="mt-2 text-xs font-semibold text-slate-600">
+                            {event.buyer_name || event.viewer_session || "Anonymous activity"}
+                            {event.referrer ? ` • ${event.referrer}` : ""}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="rounded-xl border-2 border-dashed border-black bg-white p-4 text-sm font-medium text-slate-500">
+                      No engagement events yet.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
 
             <div className="space-y-3">
               {engagement.buyer_sessions.length ? (
                 engagement.buyer_sessions.map((session, index) => (
                   <div key={`${session.buyer_email || session.buyer_name || index}`} className="rounded-2xl border-2 border-black bg-slate-50 p-4 shadow-[4px_4px_0px_#000]">
-                    <div className="text-sm font-black text-slate-950">{session.buyer_name || "Anonymous buyer"}</div>
-                    <div className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">{session.buyer_email || "No email"}</div>
-                    <div className="mt-2 text-sm font-medium text-slate-700">{session.questions_asked ?? 0} questions asked</div>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="text-sm font-black text-slate-950">{session.buyer_name || "Anonymous buyer"}</div>
+                        <div className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">{session.buyer_email || "No email"}</div>
+                      </div>
+                      <div className="flex flex-wrap gap-2 text-[10px] font-black uppercase tracking-[0.2em]">
+                        <span className="rounded-full border-2 border-black bg-cyan-200 px-2 py-1">{session.questions_asked ?? 0} questions</span>
+                        <span className="rounded-full border-2 border-black bg-emerald-200 px-2 py-1">{session.message_count ?? session.messages?.length ?? 0} messages</span>
+                      </div>
+                    </div>
+                    <div className="mt-3 grid gap-3 md:grid-cols-2">
+                      <div className="rounded-xl border-2 border-black bg-white px-3 py-2 text-xs font-semibold text-slate-600">
+                        <div className="font-black uppercase tracking-[0.2em] text-slate-500">First question</div>
+                        <div className="mt-1 text-sm font-medium text-slate-800">{session.first_question || "Not available"}</div>
+                      </div>
+                      <div className="rounded-xl border-2 border-black bg-white px-3 py-2 text-xs font-semibold text-slate-600">
+                        <div className="font-black uppercase tracking-[0.2em] text-slate-500">Last question</div>
+                        <div className="mt-1 text-sm font-medium text-slate-800">{session.last_question || "Not available"}</div>
+                      </div>
+                    </div>
+                    <div className="mt-3 rounded-xl border-2 border-black bg-white px-3 py-2 text-xs font-semibold text-slate-600">
+                      <div className="font-black uppercase tracking-[0.2em] text-slate-500">Latest buyer session activity</div>
+                      <div className="mt-1 text-sm font-medium text-slate-800">{formatDateTime(session.last_active)}</div>
+                      {session.last_assistant_response ? (
+                        <div className="mt-2 text-sm font-medium text-slate-700">
+                          <span className="font-black uppercase tracking-[0.2em] text-slate-500">Last Pravaha reply</span>
+                          <div className="mt-1">{session.last_assistant_response}</div>
+                        </div>
+                      ) : null}
+                    </div>
                     <div className="mt-3 space-y-2">
                       {session.messages?.slice(-3).map((message, messageIndex) => (
                         <div key={`${messageIndex}-${message.role}`} className="rounded-xl border-2 border-black bg-white px-3 py-2 text-xs font-medium text-slate-700">
@@ -680,6 +861,44 @@ export default function ProposalsPage() {
               </div>
 
               <div className="mt-4 space-y-3">
+                {engagement.revision_outcomes?.length ? (
+                  <div className="rounded-2xl border-2 border-black bg-[#EEF2FF] p-4 shadow-[4px_4px_0px_#000]">
+                    <div className="text-sm font-black uppercase tracking-[0.2em] text-slate-500">Revision impact</div>
+                    <div className="mt-3 space-y-3">
+                      {engagement.revision_outcomes.map((outcome) => (
+                        <div
+                          key={`${outcome.suggestion_id || outcome.section_name || "outcome"}`}
+                          className="rounded-xl border-2 border-black bg-white p-3 shadow-[3px_3px_0px_#000]"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-sm font-black text-slate-950">
+                              {outcome.section_name || "general"}
+                            </div>
+                            <span
+                              className={`rounded-full border-2 border-black px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${
+                                outcome.status === "engagement_after_revision" ? "bg-emerald-200" : "bg-amber-200"
+                              }`}
+                            >
+                              {outcome.status === "engagement_after_revision" ? "Buyer activity after apply" : "No follow-on activity yet"}
+                            </span>
+                          </div>
+                          <div className="mt-2 text-xs font-semibold text-slate-500">
+                            Applied: {formatDateTime(outcome.applied_at)}
+                          </div>
+                          <div className="mt-2 text-sm font-medium text-slate-700">
+                            {outcome.event_count ?? 0} tracked engagement event(s) after this revision.
+                          </div>
+                          {outcome.last_event_at ? (
+                            <div className="mt-2 text-xs font-semibold text-slate-500">
+                              Latest event: {formatDateTime(outcome.last_event_at)}{outcome.latest_event_type ? ` • ${outcome.latest_event_type}` : ""}
+                            </div>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
                 {suggestionsLoading && !suggestions.length ? (
                   <div className="rounded-xl border-2 border-dashed border-black bg-white p-4 text-sm font-medium text-slate-500">
                     Loading suggestions...
