@@ -96,6 +96,12 @@ export default function ZapierCard() {
   const [newRuleWebhookId, setNewRuleWebhookId] = useState("");
   const [savingRule, setSavingRule] = useState(false);
 
+  // Test buyer events
+  const [showTestEvents, setShowTestEvents] = useState(false);
+  const [testProposalId, setTestProposalId] = useState("PROP-TEST-" + Date.now());
+  const [testBuyerEmail, setTestBuyerEmail] = useState("test@example.com");
+  const [triggeringEvent, setTriggeringEvent] = useState<string | null>(null);
+
   // ---------------------------------------------------------------------------
   // Data loading
   // ---------------------------------------------------------------------------
@@ -215,6 +221,49 @@ export default function ZapierCard() {
       }
     } catch {
       toast.error("Test failed");
+    }
+  };
+
+  const triggerBuyerEvent = async (eventType: "page_view" | "question" | "cta_click") => {
+    if (!testProposalId || !testBuyerEmail) {
+      toast.error("Fill in proposal ID and email");
+      return;
+    }
+    setTriggeringEvent(eventType);
+    try {
+      let endpoint = "";
+      let payload: Record<string, unknown> = {
+        proposal_id: testProposalId,
+        buyer_email: testBuyerEmail,
+      };
+
+      if (eventType === "page_view") {
+        endpoint = "/events/buyer/page-view";
+        payload = { ...payload, buyer_name: "Test User", is_repeat: false };
+      } else if (eventType === "question") {
+        endpoint = "/events/buyer/question";
+        payload = { ...payload, question: "What is your pricing structure?" };
+      } else if (eventType === "cta_click") {
+        endpoint = "/events/buyer/cta-click";
+        payload = { ...payload, cta_label: "Schedule Demo" };
+      }
+
+      const url = `${API_BASE_URL}${endpoint}`;
+      console.log("Triggering event:", { url, payload });
+
+      const res = await axios.post(url, payload);
+      const score = res.data.score;
+      const tier = res.data.tier;
+
+      let msg = `✅ ${eventType === "page_view" ? "Page view" : eventType === "question" ? "Question" : "CTA click"} recorded`;
+      if (score !== undefined) msg += ` — Score: ${score} (${tier})`;
+      toast.success(msg);
+    } catch (err: unknown) {
+      console.error("Event trigger error:", err);
+      const errMsg = (err as any)?.response?.data?.detail || (err as any)?.message || "Failed to trigger event";
+      toast.error(String(errMsg));
+    } finally {
+      setTriggeringEvent(null);
     }
   };
 
@@ -556,6 +605,69 @@ export default function ZapierCard() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+      </div>
+
+      {/* Test Buyer Events */}
+      <div className="space-y-3 border-t-2 border-black pt-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-sm">Test Buyer Events</h3>
+          <button
+            onClick={() => setShowTestEvents(!showTestEvents)}
+            className="flex items-center gap-1 rounded-xl border-2 border-black bg-purple-300 px-3 py-1.5 text-xs font-bold hover:bg-purple-400"
+          >
+            {showTestEvents ? "Hide" : "Show"}
+          </button>
+        </div>
+
+        {showTestEvents && (
+          <div className="rounded-xl border-2 border-black bg-purple-50 p-4 space-y-3">
+            <p className="text-xs text-gray-600">Trigger buyer interaction events to test your webhook (10 + 25 + 30 = 65 points triggers high_engagement)</p>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold">Proposal ID</label>
+              <input
+                value={testProposalId}
+                onChange={(e) => setTestProposalId(e.target.value)}
+                placeholder="PROP-TEST-001"
+                className="w-full rounded-xl border-2 border-black px-3 py-2 text-xs focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold">Buyer Email</label>
+              <input
+                value={testBuyerEmail}
+                onChange={(e) => setTestBuyerEmail(e.target.value)}
+                placeholder="buyer@example.com"
+                className="w-full rounded-xl border-2 border-black px-3 py-2 text-xs focus:outline-none"
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => triggerBuyerEvent("page_view")}
+                disabled={triggeringEvent === "page_view"}
+                className="flex-1 rounded-xl border-2 border-black bg-green-200 py-2 text-xs font-bold hover:bg-green-300 disabled:opacity-40"
+              >
+                {triggeringEvent === "page_view" ? "Sending…" : "Page View (+10pts)"}
+              </button>
+              <button
+                onClick={() => triggerBuyerEvent("question")}
+                disabled={triggeringEvent === "question"}
+                className="flex-1 rounded-xl border-2 border-black bg-yellow-200 py-2 text-xs font-bold hover:bg-yellow-300 disabled:opacity-40"
+              >
+                {triggeringEvent === "question" ? "Sending…" : "Question (+25pts)"}
+              </button>
+              <button
+                onClick={() => triggerBuyerEvent("cta_click")}
+                disabled={triggeringEvent === "cta_click"}
+                className="flex-1 rounded-xl border-2 border-black bg-blue-200 py-2 text-xs font-bold hover:bg-blue-300 disabled:opacity-40"
+              >
+                {triggeringEvent === "cta_click" ? "Sending…" : "CTA Click (+30pts)"}
+              </button>
+            </div>
           </div>
         )}
       </div>
