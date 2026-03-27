@@ -50,6 +50,10 @@ const ActionlessAreaChart = (props: Props) => {
     },
   } as ApexOptions);
 
+  if (!chartSeries?.length || chartSeries.every((s) => !s.data?.length)) {
+    return <div style={{ height }} />;
+  }
+
   return (
     <Chart
       type="area"

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { LuCopy, LuExternalLink, LuRefreshCw, LuUpload, LuWand2 } from "react-icons/lu";
+import { getAuthHeaders } from "@/lib/api";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -18,9 +19,8 @@ type PreviewState = {
   html: string;
 };
 
-const authHeaders = () => ({
-  Accept: "application/json",
-});
+// Use getAuthHeaders from lib/api so the Bearer token is always included
+const authHeaders = () => getAuthHeaders();
 
 const sanitizeHtml = (html: string) => DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
 

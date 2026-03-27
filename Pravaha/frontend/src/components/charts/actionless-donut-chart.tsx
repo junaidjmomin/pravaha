@@ -30,6 +30,10 @@ const ActionlessDonutChart = (props: Props) => {
     },
   } as ApexOptions;
 
+  if (!chartSeries?.length || chartSeries.every((v) => v === 0)) {
+    return <div style={{ height }} />;
+  }
+
   return (
     <div>
       <Chart
