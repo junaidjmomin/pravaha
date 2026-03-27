@@ -359,13 +359,11 @@ def _run_prepare_crm_note(automation: Dict[str, Any], input_data: Dict[str, Any]
         # Build CRM note using existing logic
         from utils.hubspot import build_crm_note_body
 
-        transcript = call_data.get("transcript", "")
-        objections = _build_objection_summary(transcript)
+        objections = _build_objection_summary(call_data)
 
         note_body = build_crm_note_body(
-            call_summary=call_data.get("summary", ""),
-            objections=objections,
-            next_steps=call_data.get("next_steps", [])
+            call_summary=call_data,
+            objection_summary=objections,
         )
 
         return {
@@ -394,7 +392,8 @@ def _run_trigger_reminder(automation: Dict[str, Any], input_data: Dict[str, Any]
         smtp_username = os.getenv("SMTP_USERNAME", "")
         smtp_password = os.getenv("SMTP_PASSWORD", "")
 
-        sender = BulkEmailSender(smtp_server, smtp_port, smtp_username, smtp_password)
+        from_email = os.getenv("SMTP_FROM_EMAIL", smtp_username)
+        sender = BulkEmailSender(smtp_server, smtp_port, smtp_username, smtp_password, from_email)
         sender.connect()
 
         reminders_sent = 0
@@ -440,9 +439,10 @@ Sales Team"""
                 except Exception as email_error:
                     pass  # Log but continue with other proposals
 
-        connection = getattr(sender, "_connection", None)
-        if connection:
-            connection.quit()
+        try:
+            sender.disconnect()
+        except Exception:
+            pass
 
         return {
             "reminders_sent": reminders_sent,

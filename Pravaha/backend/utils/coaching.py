@@ -13,7 +13,7 @@ from langchain.chains import LLMChain
 
 logger = logging.getLogger(__name__)
 
-llm = ChatGroq(temperature=0, model_name="llama-3.1-8b-instant")
+llm = ChatGroq(temperature=0, model_name="llama-3.1-8b-instant", api_key=os.getenv("GROQ_API_KEY"))
 
 COACHING_PROMPT = ChatPromptTemplate.from_template("""
 You are an expert real-time sales coach. A sales rep is on a live call.

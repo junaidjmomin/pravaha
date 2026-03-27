@@ -12,7 +12,11 @@ import asyncio
 from typing import Dict, Optional
 from dotenv import load_dotenv
 
-load_dotenv()  # Load environment variables
+try:
+    load_dotenv()  # Load environment variables
+except OSError:
+    # macOS: [Errno 89] Operation canceled can occur during uvicorn hot-reload
+    pass
 
 # Custom imports
 from utils.database import APP_DB_NAME, Database, db
