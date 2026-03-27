@@ -60,7 +60,7 @@ Current implementation status is tracked in [IMPLEMENTATION_PLAN.md](IMPLEMENTAT
                             ↓
 ┌────────────────────────────────────────────────────────────────┐
 │                    BACKEND (FastAPI 0.110.2)                   │
-│  /token/  → Auth (JWT + OAuth2)                               │
+│  /token/  → Auth (session cookie + OAuth2 form login)         │
 │  /chat/   → Conversational AI, Buyer Chat                      │
 │  /admin/  → PDF, Proposals, Email, Voice, CRM, Intelligence   │
 │  /ws/     → WebSocket coaching during calls                    │
@@ -271,7 +271,7 @@ pravaha/                                     ← repo root
             │   │   └── page.tsx             ← public buyer proposal view + chat
             │   └── salesteam_chatbot/
             │       ├── layout.tsx
-            │       └── page.tsx             ← chatbot management for sales team
+            │       └── page.tsx             ← dedicated sales-coach route
             │
             ├── components/
             │   ├── AppShell.tsx             ← main app layout wrapper
@@ -365,7 +365,7 @@ Initializes FastAPI app, registers all routers, configures CORS and session midd
 **Routes defined in `main.py`**:
 | Method | Path | Description |
 |---|---|---|
-| POST | `/token` | Login — returns JWT access token |
+| POST | `/token` | Login — returns auth payload and sets the httpOnly auth cookie |
 | POST | `/register` | Create new user account |
 | GET | `/me` | Get current user info (requires auth) |
 | GET | `/` | Health check |
@@ -433,7 +433,7 @@ Manages workflow automation: auto-send proposals on triggers, follow-up sequence
 | Method | Path | Description |
 |---|---|---|
 | GET | `/chat/` | Health check |
-| POST | `/chat/response` | Get chatbot response (requires auth) |
+| POST | `/chat/response` | Get chatbot response using the authenticated session |
 | GET | `/chat/close_session` | Close chat session and clear bot memory |
 
 - Maintains one ChatBot instance per session (stored in-memory)
@@ -482,7 +482,7 @@ Manages workflow automation: auto-send proposals on triggers, follow-up sequence
 | `/signup` | `app/(auth)/signup/page.tsx` | No | Signup (alternate) |
 | `/onboarding` | `app/onboarding/page.tsx` | Yes | Onboarding flow |
 | `/chat` | `app/chat/page.tsx` | Yes | Team sales chat |
-| `/salesteam_chatbot` | `app/salesteam_chatbot/page.tsx` | Yes | Chatbot management |
+| `/salesteam_chatbot` | `app/salesteam_chatbot/page.tsx` | Yes | Dedicated sales-coach route (non-canonical) |
 | `/dashboard` | `app/dashboard/page.tsx` | Yes | Dashboard home + analytics |
 | `/dashboard/email` | `app/dashboard/email/page.tsx` | Yes | Email campaigns |
 | `/dashboard/pdf` | `app/dashboard/pdf/page.tsx` | Yes | PDF upload & management |
@@ -560,7 +560,7 @@ Buyer chat sessions are embedded on proposal documents rather than stored in a s
 
 ### Auth
 ```
-POST   /token                          Login → JWT token
+POST   /token                          Login -> auth payload + httpOnly cookie
 POST   /register                       Register new user
 GET    /me                             Current user info
 ```
@@ -749,7 +749,7 @@ npm run start     # production server
 | `routers/admin/intelligence.py` | ~207 | Sales intelligence endpoints |
 | `routers/admin/automations.py` | ~89 | Workflow automation |
 | `routers/chat/__init__.py` | - | Chat session management |
-| `routers/chat/response.py` | - | Authenticated chat response |
+| `routers/chat/__init__.py` | - | Authenticated chat response, coach route, and session management |
 | `routers/chat/buyer_chat.py` | - | Public buyer chat |
 | `utils/auth.py` | - | JWT + bcrypt auth |
 | `utils/database.py` | - | MongoDB operations |

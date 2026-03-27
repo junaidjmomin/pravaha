@@ -90,7 +90,7 @@ class ChatBot:
             memory_key="chat_history",
             input_key="text",
             return_messages=True,
-            max_token_limit=500,
+            max_token_limit=250,
         )
         self.db = Database("pravaha_app")
 
@@ -132,6 +132,9 @@ class ChatBot:
         document_data: str = "",
         user_id: Optional[str] = None,
         session_id: Optional[str] = None,
+        proposal_context: Optional[str] = None,
+        include_all_proposals: bool = True,
+        persist_session: bool = True,
     ):
         # Check if this is the first message
         is_first_message = len(self.memory.buffer_as_messages) == 0
@@ -140,28 +143,33 @@ class ChatBot:
         if is_first_message:
             greeting = ROLE_PROMPTS_FIRST.get(self.role, ROLE_PROMPTS_FIRST["user"])
             self.memory.save_context({"text": text}, {"text": greeting})
-            self.append_session(
-                {
-                    "user": "AI",
-                    "message": greeting,
-                    "role": self.role,
-                    "created_at": datetime.utcnow(),
-                },
-                user_id=user_id,
-                session_id=session_id,
-            )
+            if persist_session:
+                self.append_session(
+                    {
+                        "user": "AI",
+                        "message": greeting,
+                        "role": self.role,
+                        "created_at": datetime.utcnow(),
+                    },
+                    user_id=user_id,
+                    session_id=session_id,
+                )
             return greeting
 
         # For follow-up messages, generate response
-        proposals = self.get_proposal()
-        proposal_str = ' '.join(proposals)[:300] if isinstance(proposals, list) else str(proposals)[:300]
+        proposal_str = ""
+        if proposal_context is not None:
+            proposal_str = proposal_context
+        elif include_all_proposals:
+            proposal = self.get_proposal()
+            proposal_str = " ".join(proposal) if isinstance(proposal, list) else proposal
         
-        limited_doc_data = document_data[:150] if document_data else ""
-        combined_context = text[:500]
+        limited_doc_data = document_data[:50] if document_data else ""
+        combined_context = text[:200]
         if limited_doc_data:
             combined_context += f"\nDocs: {limited_doc_data}"
         if proposal_str:
-            combined_context += f"\nProposal: {proposal_str}"
+            combined_context += f"\nProposal: {proposal_str[:50]}"
 
         template = ROLE_PROMPTS_FOLLOW_UP.get(self.role, ROLE_PROMPTS_FOLLOW_UP["user"])
         prompt = ChatPromptTemplate.from_template(template=template)
@@ -172,23 +180,24 @@ class ChatBot:
 
         inputs = {
             "text": combined_context,
-            "email_insights": email_ctx[:200],
-            "company_context": company_ctx,
+            "email_insights": email_ctx[:50],
+            "company_context": company_ctx[:50],
         }
         
         ai_response = chain.invoke(inputs)
         ai_text = ai_response["text"]
         
-        self.append_session(
-            {
-                "user": "AI",
-                "message": ai_text,
-                "role": self.role,
-                "created_at": datetime.utcnow(),
-            },
-            user_id=user_id,
-            session_id=session_id,
-        )
+        if persist_session:
+            self.append_session(
+                {
+                    "user": "AI",
+                    "message": ai_text,
+                    "role": self.role,
+                    "created_at": datetime.utcnow(),
+                },
+                user_id=user_id,
+                session_id=session_id,
+            )
         return ai_text
 
     def get_sessions_by_user_id(self, user_id, limit=10):

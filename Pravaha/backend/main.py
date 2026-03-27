@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr
-from datetime import timedelta
+from datetime import datetime, timedelta
 from jose import jwt, JWTError
 import uvicorn
 import bcrypt
@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 load_dotenv()  # Load environment variables
 
 # Custom imports
-from utils.database import Database, db
+from utils.database import APP_DB_NAME, Database, db
 from utils.auth import (
     ALGORITHM,
     ACCESS_TOKEN_COOKIE_NAME,
@@ -335,6 +335,7 @@ async def register_user(user: UserRegister):
 
     # Store the new user in the database
     try:
+        # Self-serve registration intentionally provisions the base assistant role only.
         db.create_user(user.username, user.email, hashed_password, role="user")
     except ValueError as e:
         raise HTTPException(
@@ -446,7 +447,6 @@ async def vapi_webhook(request: Request):
     import hashlib
     import json as _json
     from utils.coaching import analyze_utterance
-    from utils.database import Database
 
     body = await request.body()
 
@@ -469,6 +469,29 @@ async def vapi_webhook(request: Request):
     call_id = payload.get("call_id", "")
     transcript_chunk = payload.get("transcript", "")
     speaker = payload.get("role", payload.get("speaker", ""))
+    app_db = Database(APP_DB_NAME)
+
+    if call_id and transcript_chunk:
+        transcript_event = {
+            "event": "transcript",
+            "transcript": {
+                "call_id": call_id,
+                "role": speaker or "unknown",
+                "text": transcript_chunk,
+                "timestamp": datetime.utcnow().isoformat(),
+            },
+        }
+        try:
+            app_db.append_live_transcript_chunk(call_id, speaker or "unknown", transcript_chunk)
+        except Exception:
+            pass
+
+        if call_id in active_coaching_sessions:
+            ws = active_coaching_sessions[call_id]
+            try:
+                await ws.send_text(_json.dumps(transcript_event))
+            except Exception:
+                active_coaching_sessions.pop(call_id, None)
 
     # Only analyze when the customer (not assistant) speaks
     if speaker not in ("customer", "user", "human"):
@@ -503,8 +526,7 @@ async def vapi_webhook(request: Request):
         if call_id in active_coaching_sessions:
             ws = active_coaching_sessions[call_id]
             try:
-                import json
-                await ws.send_text(json.dumps(tip))
+                await ws.send_text(_json.dumps({"event": "coaching_tip", "tip": tip}))
             except Exception:
                 active_coaching_sessions.pop(call_id, None)
 

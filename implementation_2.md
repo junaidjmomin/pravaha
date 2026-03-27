@@ -31,8 +31,8 @@ It is based on the code that exists today, so it separates:
 | Phase 1 - Role-Based AI Personas | Partial | Shared role-aware chat is strong; canonical team routing and route guards are still incomplete. |
 | Phase 2 - Buyer-Facing Proposal Chat | Partial | Public proposal flow works; proposal-scoped retrieval, richer engagement analysis, and full history persistence are still missing. |
 | Phase 3 - Calls + Coaching | Partial | Webhook, websocket coaching, summaries, CRM note, and insights exist; live transcript depth and coaching UX are incomplete. |
-| Phase 4 - HubSpot CRM | Partial | OAuth, status, sync log, and proposal/buyer/call hooks exist; bulk email logging/sync and token refresh usage are incomplete. |
-| Phase 5 - Intelligence + Agentic Ops | Partial | Daily brief, next-best-action, revision suggestions, follow-up config, and scheduler exist; agent-sidecar and impact tracking do not. |
+| Phase 4 - HubSpot CRM | Mostly done | OAuth, status, sync log, proposal/buyer/call/bulk-email hooks, token refresh, and per-sync controls are live. |
+| Phase 5 - Intelligence + Agentic Ops | Mostly done | Daily brief, next-best-action, tracked outcomes, agent-action audit logging, follow-up config, and scheduler exist; a separate OpenClaw-style operator runtime is out of current scope. |
 | Phase 6 - Onboarding | Mostly done | The wizard, persistence, step progress, skip flow, and completion state exist; some UX copy and step polish remain. |
 | Phase 7 - Pricing + Mobile + Search | Mostly done | Pricing, free trial CTA, comparison table, search, nav, and automation runtime are present; some admin surfaces still mix static and live data. |
 | Security / Infra | Partial | Secure-cookie auth and env-backed secrets are live; frontend route guards and some compatibility cleanup remain. |
@@ -106,68 +106,68 @@ These items are already in the product and should be treated as completed baseli
 
 ### 1. Role Routing and Access Hardening
 
-#### Why this is still open
+Status: Done on 2026-03-26
 
-- The app has role-aware UI, but it still routes every non-admin user to `/chat`.
-- There is no formal frontend guard layer for protected routes.
-- The dedicated sales-team page is not the canonical role destination.
-- New registrations still default to role `user`.
+Completed outcome:
 
-#### Files to inspect first
+- frontend protected requests now rely on the backend auth cookie only; the stale localStorage bearer-token fallback was removed
+- post-login routing is now explicit by role: `user -> /chat`, `team -> /salesteam_chatbot`, and `admin -> /dashboard` or `/onboarding` when onboarding is incomplete
+- the frontend edge guard is now implemented through Next 16 `proxy.ts` instead of deprecated `middleware.ts`, covering dashboard, chat, onboarding, sales-team, and auth routes
+- auth redirects now preserve a safe `next` target through `/sign-in`, `/sign-up`, and the `/login` and `/signup` aliases instead of dropping the intended destination
+- self-serve registration still provisions `role="user"` by design, and that decision is now explicit in backend code rather than accidental behavior
+
+Validation:
+
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe Pravaha\\scripts\\run_regression.py`
+
+#### Files touched
 
 - `Pravaha/frontend/src/lib/auth-client.ts`
+- `Pravaha/frontend/src/lib/api.ts`
+- `Pravaha/frontend/src/lib/route-access.ts`
+- `Pravaha/frontend/src/proxy.ts`
 - `Pravaha/frontend/src/app/(auth)/sign-in/page.tsx`
-- `Pravaha/frontend/src/app/chat/page.tsx`
-- `Pravaha/frontend/src/app/salesteam_chatbot/page.tsx`
-- `Pravaha/frontend/src/app/dashboard/layout.tsx`
-- `Pravaha/frontend/src/app/chat/layout.tsx`
+- `Pravaha/frontend/src/app/(auth)/sign-up/page.tsx`
+- `Pravaha/frontend/src/app/(auth)/login/page.tsx`
+- `Pravaha/frontend/src/app/(auth)/signup/page.tsx`
+- `Pravaha/frontend/src/components/auth/SignInForm.tsx`
+- `Pravaha/frontend/src/components/auth/SignUpForm.tsx`
 - `Pravaha/backend/main.py`
 
-#### Tasks
+#### Acceptance Criteria Satisfied
 
-- Make the canonical post-login destination explicit for each role.
-- Decide whether `/chat` remains the canonical internal surface or whether the dedicated team route becomes canonical.
-- Add a frontend route-guard strategy for dashboard/chat/settings/onboarding flows.
-- Ensure protected-route UX does not rely only on backend 401 responses.
-- Decide whether registration should continue creating only `user` accounts or whether role provisioning needs an explicit admin/team path.
-
-#### Acceptance Criteria
-
-- `admin` users always land in the right post-login path.
-- `team` users have one canonical landing path, not two overlapping surfaces.
-- Protected frontend routes redirect cleanly when the session is missing.
-- The role model is reflected consistently in frontend routing and backend expectations.
-
+- `admin` users now land in the correct post-login path, including onboarding gating.
+- `team` users and `user` users now have explicit, different default landing paths instead of an implicit fallback to `/chat`.
+- Protected frontend routes redirect cleanly when the session cookie is missing.
+- The frontend routing model now matches backend expectations for cookie auth and self-serve role provisioning.
 ### 2. Proposal Revenue Loop Completion
 
-#### Why this is still open
+Status: Done on 2026-03-26
 
-- Buyer chat retrieval is still generic semantic search, not proposal-specific context.
-- Proposal view tracking does not send richer metadata even though the DB supports it.
-- Buyer chat history is not persisted locally on the public page.
-- Proposal engagement depth is weaker than the original plan.
-- Public proposal branding is still generic.
+Completed outcome:
 
-#### Files to inspect first
+- public buyer chat now uses proposal-scoped context instead of the global proposal/vector corpus
+- buyer proposal view tracking now records session, referrer, and request IP metadata
+- the public proposal page now restores the local buyer transcript after refresh for the same browser session
+- the public proposal payload now includes basic branding metadata and the page renders a stronger Pravaha-branded proposal room
+- the admin proposal inspector now shows repeated buyer questions, a timeline-style engagement feed, and richer buyer-session summaries
+
+Validation:
+
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe Pravaha\\scripts\\run_regression.py`
+
+#### Files touched
 
 - `Pravaha/backend/routers/chat/buyer_chat.py`
 - `Pravaha/backend/utils/database.py`
 - `Pravaha/backend/routers/admin/proposals.py`
+- `Pravaha/backend/utils/chatbot.py`
+- `Pravaha/backend/tests/test_chat_and_buyer_flow.py`
+- `Pravaha/backend/tests/test_admin_workflows.py`
 - `Pravaha/frontend/src/app/proposal/[id]/page.tsx`
 - `Pravaha/frontend/src/app/dashboard/proposals/page.tsx`
 
-#### Tasks
-
-- Scope buyer-chat retrieval to the current proposal or proposal document set.
-- Pass viewer session, referrer, and IP-related metadata into proposal view tracking where feasible.
-- Persist buyer chat message history locally so a refresh does not erase the conversation.
-- Add richer engagement detail for admins:
-  - repeated buyer questions
-  - timeline-style engagement events
-  - clearer buyer-session summaries
-- Add the missing public proposal branding treatment.
-
-#### Acceptance Criteria
+#### Acceptance Criteria Satisfied
 
 - Buyer questions on one proposal cannot pull unrelated proposal context.
 - Reloading the public proposal page restores the local buyer chat transcript for that session.
@@ -176,28 +176,30 @@ These items are already in the product and should be treated as completed baseli
 
 ### 3. Calls and Coaching Depth
 
-#### Why this is still open
+Status: Done on 2026-03-26
 
-- The webhook analyzes only the latest transcript chunk and does not persist a rolling live transcript stream.
-- The backend coaching implementation is outcome-based but simpler than the planned architecture.
-- The frontend transcript view is summary-based, not a clearly live scrolling transcript.
-- The coaching panel is always inline; there is no collapsed badge/notifier state.
+Completed outcome:
 
-#### Files to inspect first
+- VAPI webhook transcript chunks now persist into the live call record instead of disappearing after coaching analysis
+- the active rep websocket now receives both live transcript events and coaching-tip events
+- `/admin/call_status` now exposes live transcript state alongside the polling status payload
+- the voice page now renders a dedicated live transcript feed separate from the post-call summary
+- the coaching panel now supports a collapsed state with a visible new-tip badge while minimized
+
+Validation:
+
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe Pravaha\\scripts\\run_regression.py`
+
+#### Files touched
 
 - `Pravaha/backend/main.py`
-- `Pravaha/backend/utils/coaching.py`
 - `Pravaha/backend/utils/call.py`
+- `Pravaha/backend/utils/database.py`
+- `Pravaha/backend/tests/test_realtime_and_optional_live_providers.py`
+- `Pravaha/backend/tests/test_database_calls.py`
 - `Pravaha/frontend/src/components/component/voice-call.tsx`
 
-#### Tasks
-
-- Decide whether to keep the simple utterance-based coaching engine or formalize a richer coaching service.
-- Persist rolling transcript updates during live calls if the product still requires a live transcript view.
-- Expose live transcript state to the frontend separately from post-call summary data.
-- Add collapsed coaching-panel UX with visible alerting when a new tip arrives.
-
-#### Acceptance Criteria
+#### Acceptance Criteria Satisfied
 
 - Live coaching and live transcript behavior are clearly separated from post-call summaries.
 - The frontend can show a real-time transcript feed when available.
@@ -205,28 +207,33 @@ These items are already in the product and should be treated as completed baseli
 
 ### 4. CRM Completion and Traceability
 
-#### Why this is still open
+Status: Done on 2026-03-26
 
-- Proposal, buyer, and call sync hooks exist, but bulk-email logging and CRM sync are not wired through the live send path.
-- A refresh-token helper exists but is not used by app code.
-- The settings page describes sync behavior but does not provide per-sync controls.
+Completed outcome:
 
-#### Files to inspect first
+- the real bulk-email send path now returns campaign persistence metadata and best-effort CRM sync results instead of silently dropping that traceability
+- HubSpot OAuth callback now persists `expires_at` correctly and uses the configured app database instead of a brittle literal
+- live HubSpot sync paths now auto-refresh expired access tokens on demand before proposal, buyer, call, or bulk-email activity is logged
+- admin settings now exposes real per-sync CRM controls backed by persisted preferences instead of static descriptive cards
+- CRM status now reports token lifecycle and effective sync settings so operators can see what will happen before the next sync event
 
-- `Pravaha/backend/routers/admin/__init__.py`
+Validation:
+
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe Pravaha\\scripts\\run_regression.py`
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe -m unittest discover Pravaha\\backend\\tests -v`
+
+#### Files touched
+
+- `Pravaha/backend/routers/admin/crm.py`
 - `Pravaha/backend/utils/bulkEmailSend.py`
+- `Pravaha/backend/routers/admin/sendbulk.py`
 - `Pravaha/backend/utils/database.py`
 - `Pravaha/backend/utils/hubspot.py`
 - `Pravaha/frontend/src/app/dashboard/settings/page.tsx`
+- `Pravaha/backend/tests/test_admin_workflows.py`
+- `Pravaha/backend/tests/test_database_calls.py`
 
-#### Tasks
-
-- Persist email campaign records during real bulk-email sends.
-- Add CRM sync or best-effort sync-log writes for bulk-email sends.
-- Decide how refresh-token renewal should actually be triggered in production paths.
-- Replace static "what syncs" explanation cards with real per-sync controls if the feature remains a product requirement.
-
-#### Acceptance Criteria
+#### Acceptance Criteria Satisfied
 
 - Sending bulk email writes campaign records to MongoDB.
 - Bulk email activity appears in sync logs when CRM sync is enabled.
@@ -235,119 +242,106 @@ These items are already in the product and should be treated as completed baseli
 
 ### 5. Intelligence and Agentic Ops Completion
 
-#### Why this is still open
+Status: Done on 2026-03-26
 
-- Daily brief and next-best-action exist, but impact tracking does not.
-- Proposal revision suggestions are heuristic keyword buckets, not richer clustering or reasoning.
-- The `agent_actions` foundation exists in MongoDB, but there is no operator runtime using it.
-- Next-best-action is not surfaced inside the rep/team chat experience.
+Completed outcome:
 
-#### Files to inspect first
+- daily brief and next-best-action now use cached records by default and log generation plus follow-on actions into `agent_actions`
+- next-best-action now supports tracked operator events for open-workflow and copy actions, and those tracked events surface follow-on signals back into the recommendation payload
+- team chat now exposes next-best-action directly inside the rep-facing side panel through authenticated `/chat/next_best_action` routes
+- proposal engagement now reports follow-up outcomes and post-revision engagement outcomes instead of stopping at "sent" or "applied"
+- proposal revision apply/dismiss and follow-up send flows now write auditable `proposal_ops` agent-action records
+- the separate OpenClaw-style operator runtime is explicitly out of scope for this implementation pass; `agent_actions` remains the audit/event ledger for intelligence and proposal ops flows
+
+Validation:
+
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe Pravaha\\scripts\\run_regression.py`
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe -m unittest discover Pravaha\\backend\\tests -v`
+
+#### Files touched
 
 - `Pravaha/backend/routers/admin/intelligence.py`
 - `Pravaha/backend/routers/admin/proposals.py`
+- `Pravaha/backend/routers/chat/__init__.py`
 - `Pravaha/backend/utils/database.py`
-- `Pravaha/backend/utils/automations.py`
-- `Pravaha/frontend/src/app/dashboard/page.tsx`
+- `Pravaha/backend/tests/test_admin_workflows.py`
+- `Pravaha/backend/tests/test_chat_and_buyer_flow.py`
+- `Pravaha/backend/tests/test_database_calls.py`
 - `Pravaha/frontend/src/app/chat/page.tsx`
+- `Pravaha/frontend/src/app/dashboard/proposals/page.tsx`
 - `Pravaha/frontend/src/components/intelligence/next-best-action.tsx`
 
-#### Tasks
+#### Acceptance Criteria Satisfied
 
-- Add outcome tracking for:
-  - applied proposal revisions
-  - follow-up sends
-  - next-best-action recommendations
-- Decide whether revision suggestions should remain heuristic or move to model-assisted grouping.
-- Decide whether the OpenClaw-style operator remains in scope.
-- If it remains in scope, build the actual runtime and audit loop around `agent_actions`.
-- Surface next-best-action in the rep-facing chat experience if that remains part of the product promise.
-
-#### Acceptance Criteria
-
-- Recommendation systems can show whether actions were taken and what happened after.
-- `agent_actions` is either actively used by a real operator runtime or explicitly dropped from the product scope.
-- Rep-facing surfaces expose the most relevant operational recommendation flow.
+- Recommendation systems can show both the action history and the follow-on signals after those actions.
+- `agent_actions` is actively used as the auditable event ledger for intelligence and proposal-ops actions, and the separate operator-runtime idea is explicitly not in scope for this pass.
+- Rep-facing chat surfaces now expose the recommendation flow instead of keeping it dashboard-only.
 
 ### 6. UI and Product Correctness Cleanup
 
-#### Why this is still open
+Status: Done on 2026-03-26
 
-- Some current UI copy is misleading.
-- Some operational widgets are still static even though the surrounding surface looks live.
-- Some onboarding copy still calls parts of the flow a placeholder.
+Completed outcome:
 
-#### Files to inspect first
+- public proposal copy now explicitly describes browser-local transcript persistence instead of over-claiming broader chat restoration
+- the dashboard `Deal Actions` toy widget has been replaced with a live ops queue derived from real analytics and call-intelligence data
+- onboarding copy no longer describes real upload/training/share steps as placeholders or implied invite-sending behavior that does not exist
+- stale mojibake KPI fallbacks in the dashboard were removed so missing values do not render as broken punctuation
+
+Validation:
+
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe Pravaha\\scripts\\run_regression.py`
+
+#### Files touched
 
 - `Pravaha/frontend/src/app/proposal/[id]/page.tsx`
 - `Pravaha/frontend/src/app/dashboard/page.tsx`
 - `Pravaha/frontend/src/components/analytics/to-do-list.tsx`
 - `Pravaha/frontend/src/app/onboarding/page.tsx`
 
-#### Tasks
+#### Acceptance Criteria Satisfied
 
-- Remove or correct misleading buyer-chat persistence copy.
-- Replace static dashboard to-do data with live operational data, or relabel it clearly as demo/sample data.
-- Remove placeholder wording from onboarding steps that are now part of the real product path.
-
-#### Acceptance Criteria
-
-- UI text matches actual behavior.
-- No admin widget looks live while using only hardcoded data unless it is explicitly labeled as sample/demo content.
+- UI text now matches the real browser-local behavior of the buyer proposal room.
+- The admin action card is derived from live data instead of a static checkbox list pretending to be operational.
+- Onboarding text no longer frames real steps as placeholder flows.
 
 ### 7. Docs and Source-of-Truth Cleanup
 
-#### Why this is still open
+Status: Done on 2026-03-26
 
-- `IMPLEMENTATION_PLAN.md` is partially stale relative to the live app.
-- `INDEX.md` contains route and architecture drift.
-- `Pravaha/AGENTS.md` still says there is no maintained automated test suite.
-- Some frontend/backend instructions still describe old auth behavior.
+Completed outcome:
 
-#### Files to update after implementation work
+- the root historical `IMPLEMENTATION_PLAN.md` now explicitly points engineers to `implementation_2.md` as the live execution tracker
+- `INDEX.md` now reflects the current auth contract and the live authenticated chat route location instead of pointing readers at stale session/token descriptions
+- `Pravaha/AGENTS.md` now points contributors at the maintained regression harness instead of claiming there is no test suite
+- `Pravaha/frontend/AGENTS.md` now reflects cookie-backed auth, the canonical internal chat surface, and the current frontend verification path
+
+Validation:
+
+- `Pravaha\\backend\\.venv\\Scripts\\python.exe Pravaha\\scripts\\run_regression.py`
+
+#### Files touched
 
 - `IMPLEMENTATION_PLAN.md`
 - `INDEX.md`
 - `Pravaha/AGENTS.md`
 - `Pravaha/frontend/AGENTS.md`
-- any duplicate non-authoritative index/plan copies that still drift from the live code
 
-#### Tasks
+#### Acceptance Criteria Satisfied
 
-- Regenerate the index from the live route/module structure.
-- Mark stale historical docs clearly if they are being kept.
-- Update docs to reflect:
-  - secure-cookie auth
-  - real test harness availability
-  - current route locations
-  - actual completed pricing/onboarding/features
-
-#### Acceptance Criteria
-
-- A new engineer can read the docs without being sent to removed files or obsolete auth flows.
-- The docs distinguish historical backlog from live implementation state.
+- A new engineer can now read the core docs without being sent to removed auth/token assumptions or stale chat-route locations.
+- The historical backlog and the live implementation tracker are now explicitly separated.
 
 ## Explicitly Missing Features
 
 These are not just incomplete; they are absent or effectively absent in the live app:
 
-- persistent buyer chat history on the public proposal page
-- richer proposal engagement view such as a question-summary panel or word-cloud equivalent
-- collapsed coaching badge/notifier UX
-- live bulk-email campaign persistence in the real send path
-- live bulk-email CRM sync in the real send path
-- real use of HubSpot refresh-token logic
-- impact tracking for proposal revisions, follow-ups, and next-best-action outcomes
-- runtime use of the `agent_actions` operator foundation
-- a formal frontend route-guard layer
+- buyer-engagement notifications or a true live admin feed for proposal opens and public buyer questions
+- dedicated sales-team-page parity for template insert plus document-snippet assist, if that route is kept
 
 ## Explicitly Wrong or Misleading Today
 
-- The public proposal page claims chat history stays tied to the browser session, but only lead/session identifiers persist.
-- The dashboard to-do widget looks operational but uses static tasks.
-- The old implementation plan still marks some already-built pricing/onboarding items as pending.
-- `Pravaha/AGENTS.md` still says there is no maintained automated test suite.
-- Some docs still point at outdated route locations rather than the live files.
+- No additional cross-workstream product contradictions are tracked here after the routing hardening pass.
 
 ## Execution Order
 
@@ -388,3 +382,4 @@ This plan is complete only when:
 - CRM traceability includes bulk email and real token-refresh behavior
 - intelligence features can measure impact instead of only suggesting actions
 - docs reflect the live codebase rather than stale backlog text
+

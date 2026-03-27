@@ -1,6 +1,8 @@
-# Pravaha — Implementation Plan
+# Pravaha - Implementation Plan
+> **Status note**: This file is historical backlog, not the live execution tracker. Use [`implementation_2.md`](./implementation_2.md) for the current audited implementation status and remaining work.
+
 **Goal**: Elevate Pravaha from prototype to a differentiated AI sales platform
-**Duration**: 6–7 weeks
+**Duration**: 6-7 weeks
 **Stack**: FastAPI + Next.js + MongoDB + Pinecone + VAPI + Twilio
 
 ## Current Status Snapshot (2026-03-26)

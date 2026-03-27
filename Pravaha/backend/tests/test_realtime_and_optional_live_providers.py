@@ -7,7 +7,7 @@ import os
 import unittest
 from uuid import uuid4
 
-from backend.tests.support import IntegrationTestCase, client_context, main_module
+from backend.tests.support import IntegrationTestCase, TEST_APP_DB, client_context, main_module
 
 
 def _signed_request(payload: dict) -> tuple[bytes, dict]:
@@ -31,9 +31,18 @@ class RealtimeWebhookTestCase(IntegrationTestCase):
                 body, headers = _signed_request(payload)
                 response = client.post("/webhook/vapi", content=body, headers=headers)
                 self.assertEqual(response.status_code, 200, response.text)
-                tip = json.loads(websocket.receive_text())
-                self.assertIn("type", tip)
-                self.assertNotEqual(tip["type"], "none")
+                transcript_event = json.loads(websocket.receive_text())
+                self.assertEqual(transcript_event["event"], "transcript")
+                self.assertEqual(transcript_event["transcript"]["text"], payload["transcript"])
+
+                tip_event = json.loads(websocket.receive_text())
+                self.assertEqual(tip_event["event"], "coaching_tip")
+                self.assertIn("type", tip_event["tip"])
+                self.assertNotEqual(tip_event["tip"]["type"], "none")
+
+        call_doc = TEST_APP_DB.get_call_by_id("live-call-1")
+        self.assertIsNotNone(call_doc)
+        self.assertEqual(call_doc["live_transcript"][0]["text"], payload["transcript"])
 
     def test_webhook_signature_validation(self):
         secret = "integration-secret"

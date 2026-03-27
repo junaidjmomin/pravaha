@@ -43,6 +43,15 @@ type CallStatus = {
   recommended_next_step?: string;
   transcript?: string;
   recording_url?: string;
+  live_transcript?: Array<{ role?: string; text?: string; timestamp?: string }>;
+  last_transcript_at?: string;
+  coaching_tip_count?: number;
+};
+
+type LiveTranscriptEntry = {
+  role: string;
+  text: string;
+  timestamp: string;
 };
 
 type CallHistoryItem = {
@@ -73,6 +82,11 @@ interface CoachingTip {
   timestamp: string;
 }
 
+type CoachingSocketPayload =
+  | { event?: "transcript"; transcript?: { role?: string; text?: string; timestamp?: string } }
+  | { event?: "coaching_tip"; tip?: CoachingTip }
+  | CoachingTip;
+
 const DEFAULT_SCRIPT = `You are a sales assistant whose primary purpose is to increase the company sales using the proposal context.
 Ask concise discovery questions, handle objections naturally, and keep responses to 2-3 lines.
 Use a friendly call style with light acknowledgement words like "hmmm" and "I understand" when appropriate.`;
@@ -95,9 +109,13 @@ export function VoiceCall() {
   const [refreshingSummary, setRefreshingSummary] = useState(false);
   const [copiedCrmNote, setCopiedCrmNote] = useState(false);
   const [coachingTips, setCoachingTips] = useState<CoachingTip[]>([]);
+  const [liveTranscript, setLiveTranscript] = useState<LiveTranscriptEntry[]>([]);
+  const [coachingPanelOpen, setCoachingPanelOpen] = useState(true);
+  const [pendingCoachingTips, setPendingCoachingTips] = useState(0);
   const [wsConnected, setWsConnected] = useState(false);
   const [callInsights, setCallInsights] = useState<CallInsights | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const coachingPanelOpenRef = useRef(true);
 
   const isTerminal = useMemo(
     () => ["completed", "ended", "done", "failed", "canceled"].includes((status?.status || "").toLowerCase()),
@@ -112,6 +130,52 @@ export function VoiceCall() {
     summary?.automation_followups ||
     summary?.follow_up_actions ||
     [];
+
+  useEffect(() => {
+    coachingPanelOpenRef.current = coachingPanelOpen;
+    if (coachingPanelOpen) {
+      setPendingCoachingTips(0);
+    }
+  }, [coachingPanelOpen]);
+
+  const normalizeTranscriptEntry = useCallback(
+    (entry: { role?: string; text?: string; timestamp?: string }): LiveTranscriptEntry | null => {
+      const text = (entry?.text || "").trim();
+      if (!text) return null;
+      return {
+        role: entry?.role || "unknown",
+        text,
+        timestamp: entry?.timestamp || new Date().toISOString(),
+      };
+    },
+    []
+  );
+
+  const syncLiveTranscript = useCallback(
+    (entries: Array<{ role?: string; text?: string; timestamp?: string }> | undefined) => {
+      if (!Array.isArray(entries)) return;
+      const normalized = entries
+        .map((entry) => normalizeTranscriptEntry(entry))
+        .filter((entry): entry is LiveTranscriptEntry => Boolean(entry));
+      setLiveTranscript(normalized);
+    },
+    [normalizeTranscriptEntry]
+  );
+
+  const appendLiveTranscript = useCallback(
+    (entry: { role?: string; text?: string; timestamp?: string }) => {
+      const normalized = normalizeTranscriptEntry(entry);
+      if (!normalized) return;
+      setLiveTranscript((current) => {
+        const last = current[current.length - 1];
+        if (last && last.role === normalized.role && last.text === normalized.text) {
+          return [...current.slice(0, -1), normalized];
+        }
+        return [...current, normalized].slice(-40);
+      });
+    },
+    [normalizeTranscriptEntry]
+  );
 
   const loadCallInsights = useCallback(async () => {
     try {
@@ -178,6 +242,7 @@ export function VoiceCall() {
         });
         if (!active) return;
         setStatus(response.data);
+        syncLiveTranscript(response.data?.live_transcript);
 
         const normalized = (response.data?.status || "").toLowerCase();
         if (["completed", "ended", "done", "failed", "canceled"].includes(normalized)) {
@@ -197,7 +262,7 @@ export function VoiceCall() {
       active = false;
       window.clearInterval(interval);
     };
-  }, [callId, fetchSummary]);
+  }, [callId, fetchSummary, syncLiveTranscript]);
 
   const copyCrmNote = async () => {
     if (!crmNote.trim()) {
@@ -228,9 +293,18 @@ export function VoiceCall() {
     ws.onopen = () => setWsConnected(true);
     ws.onmessage = (event) => {
       try {
-        const tip: CoachingTip = JSON.parse(event.data);
-        if (tip.type !== "none") {
+        const payload: CoachingSocketPayload = JSON.parse(event.data);
+        if ("event" in payload && payload.event === "transcript" && payload.transcript) {
+          appendLiveTranscript(payload.transcript);
+          return;
+        }
+
+        const tip = "event" in payload && payload.event === "coaching_tip" ? payload.tip : payload;
+        if (tip && "type" in tip && tip.type !== "none") {
           setCoachingTips((prev) => [{ ...tip, timestamp: new Date().toISOString() }, ...prev]);
+          if (!coachingPanelOpenRef.current) {
+            setPendingCoachingTips((current) => current + 1);
+          }
         }
       } catch { /* ignore malformed messages */ }
     };
@@ -253,6 +327,9 @@ export function VoiceCall() {
     setStatus(null);
     setSummary(null);
     setCoachingTips([]);
+    setLiveTranscript([]);
+    setCoachingPanelOpen(true);
+    setPendingCoachingTips(0);
 
     try {
       const response = await axios.post(
@@ -406,11 +483,49 @@ export function VoiceCall() {
               </div>
             </div>
           )}
+
+          <section className="rounded-[28px] border-2 border-black bg-[#E0F2FE] p-5 shadow-[8px_8px_0_#000]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-black uppercase tracking-[0.2em] text-sky-900">Live transcript</p>
+                <p className="mt-1 text-sm font-medium text-slate-700">
+                  This feed is driven by live webhook transcript chunks. The post-call summary remains separate.
+                </p>
+              </div>
+              <span className="rounded-full border-2 border-black bg-white px-3 py-1 text-xs font-black uppercase tracking-[0.2em] shadow-[3px_3px_0_#000]">
+                {liveTranscript.length} event{liveTranscript.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <div className="mt-4 max-h-[340px] space-y-3 overflow-y-auto">
+              {liveTranscript.length ? (
+                liveTranscript.slice(-12).map((entry, index) => (
+                  <div
+                    key={`${entry.timestamp}-${entry.role}-${index}`}
+                    className={`rounded-2xl border-2 border-black px-4 py-3 shadow-[4px_4px_0_#000] ${
+                      entry.role === "customer" || entry.role === "user" || entry.role === "human"
+                        ? "bg-white"
+                        : "bg-[#F5F3FF]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{entry.role}</span>
+                      <span className="text-xs font-semibold text-slate-500">{formatTime(entry.timestamp)}</span>
+                    </div>
+                    <p className="mt-2 text-sm font-medium leading-6 text-slate-800">{entry.text}</p>
+                  </div>
+                ))
+              ) : (
+                <div className="rounded-2xl border-2 border-dashed border-black bg-white p-4 text-sm font-medium text-slate-500">
+                  No live transcript yet. Start a call and wait for transcript chunks to arrive.
+                </div>
+              )}
+            </div>
+          </section>
         </section>
 
         <aside className="space-y-6">
           <section className="rounded-[28px] border-2 border-black bg-[#DCFCE7] p-5 shadow-[8px_8px_0_#000]">
-            <p className="text-sm font-black uppercase tracking-[0.2em] text-emerald-900">Summary</p>
+            <p className="text-sm font-black uppercase tracking-[0.2em] text-emerald-900">Post-call summary</p>
             <div className="mt-4 rounded-2xl border-2 border-black bg-white p-4 shadow-[4px_4px_0_#000]">
               {summary ? (
                 <>
@@ -530,7 +645,7 @@ export function VoiceCall() {
 
                   {!!summary.transcript && (
                     <>
-                      <p className="mt-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">Transcript</p>
+                      <p className="mt-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">Final transcript</p>
                       <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{summary.transcript}</p>
                     </>
                   )}
@@ -548,8 +663,8 @@ export function VoiceCall() {
                 </>
               ) : (
                 <p className="text-sm font-medium text-slate-700">
-                  The latest call summary appears here after a call completes. Use the refresh button once the backend has
-                  a finished call.
+                  The final call summary appears here after the call completes. Use the refresh button once the backend has
+                  a finished result.
                 </p>
               )}
             </div>
@@ -609,17 +724,40 @@ export function VoiceCall() {
 
         {callId && (
           <div className="w-full xl:w-80 rounded-[28px] border-2 border-black bg-white p-5 shadow-[8px_8px_0_#000] xl:col-span-1 xl:row-start-1 xl:row-end-3">
-            <div className="flex items-center gap-2 mb-4">
-              <p className="text-sm font-black uppercase tracking-[0.2em] text-slate-900">Live Coaching</p>
-              <span className={`w-2 h-2 rounded-full ${wsConnected ? "bg-green-500" : "bg-gray-400"}`} />
-              <span className="text-xs text-slate-500">{wsConnected ? "connected" : "idle"}</span>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-black uppercase tracking-[0.2em] text-slate-900">Live Coaching</p>
+                <span className={`h-2 w-2 rounded-full ${wsConnected ? "bg-green-500" : "bg-gray-400"}`} />
+                <span className="text-xs text-slate-500">{wsConnected ? "connected" : "idle"}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {pendingCoachingTips > 0 ? (
+                  <span className="rounded-full border-2 border-black bg-amber-200 px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em]">
+                    {pendingCoachingTips} new
+                  </span>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCoachingPanelOpen((current) => !current)}
+                  className="border-2 border-black bg-white px-3 py-1 text-xs font-black uppercase tracking-[0.15em] shadow-[3px_3px_0_#000]"
+                >
+                  {coachingPanelOpen ? "Collapse" : "Open"}
+                </Button>
+              </div>
             </div>
+            {!coachingPanelOpen ? (
+              <div className="rounded-2xl border-2 border-dashed border-black bg-[#FFFDF7] p-4 text-sm font-medium text-slate-700">
+                Coaching is minimized. Keep the panel collapsed while you focus on the conversation.
+                {pendingCoachingTips > 0 ? ` ${pendingCoachingTips} new tip${pendingCoachingTips === 1 ? "" : "s"} waiting.` : " New tips will badge here."}
+              </div>
+            ) : null}
 
-            {coachingTips.length === 0 && (
+            {coachingPanelOpen && coachingTips.length === 0 && (
               <p className="text-sm font-medium text-slate-500">Listening for coaching opportunities…</p>
             )}
 
-            <div className="space-y-3 overflow-y-auto max-h-[600px]">
+            <div className={`${coachingPanelOpen ? "space-y-3 overflow-y-auto max-h-[600px]" : "hidden"}`}>
               {coachingTips.map((tip, i) => (
                 <div
                   key={i}

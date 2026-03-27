@@ -1,14 +1,12 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+export default async function LoginRedirect({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const params = await searchParams;
+  const nextPath = params?.next;
 
-export default function LoginRedirect() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace("/sign-in");
-  }, [router]);
-
-  return null;
+  redirect(nextPath ? `/sign-in?next=${encodeURIComponent(nextPath)}` : "/sign-in");
 }

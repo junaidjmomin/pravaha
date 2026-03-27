@@ -20,7 +20,13 @@ type CrmStatus = {
   connected?: boolean;
   portal_id?: string;
   connected_at?: string;
+  expires_at?: string;
+  token_status?: string;
+  refresh_strategy?: string;
+  sync_preferences?: Record<string, boolean>;
 };
+
+type CrmSyncPreferenceKey = "buyer_engagement" | "proposal_generated" | "call_summary" | "bulk_email";
 
 type SyncLogEntry = {
   event?: string;
@@ -77,22 +83,30 @@ type AutomationRun = {
   created_at?: string;
 };
 
-const crmActions = [
+const crmSyncControls: Array<{
+  key: CrmSyncPreferenceKey;
+  title: string;
+  description: string;
+}> = [
   {
-    title: "Auto-create contact",
-    description: "When a buyer submits the proposal chat lead form.",
+    key: "buyer_engagement",
+    title: "Buyer engagement",
+    description: "Create or update CRM records when a buyer engages from a public proposal.",
   },
   {
-    title: "Auto-create deal",
-    description: "When a proposal is generated from uploaded documents.",
+    key: "proposal_generated",
+    title: "Proposal generation",
+    description: "Log proposal-generation activity when a new shareable proposal is created.",
   },
   {
-    title: "Log call summary",
-    description: "When a sales call finishes and the summary is available.",
+    key: "call_summary",
+    title: "Call summary",
+    description: "Log call outcomes and CRM-ready notes after the summary pipeline completes.",
   },
   {
-    title: "Log bulk email activity",
-    description: "When a mail campaign is sent from the dashboard.",
+    key: "bulk_email",
+    title: "Bulk email",
+    description: "Track outbound email campaigns and contact notes from the dashboard mailer.",
   },
 ];
 
@@ -289,6 +303,27 @@ export default function SettingsPage() {
     }
   };
 
+  const updateCrmPreference = async (event: CrmSyncPreferenceKey, enabled: boolean) => {
+    setBusyAction(`crm-pref-${event}`);
+    try {
+      const response = await axios.put(
+        `${API_BASE_URL}/admin/crm/preferences`,
+        { event, enabled },
+        { headers: getAuthHeaders() }
+      );
+      setCrmStatus((current) => ({
+        ...(current || {}),
+        sync_preferences: response.data?.sync_preferences || {},
+      }));
+      toast.success(enabled ? "CRM sync enabled." : "CRM sync paused.");
+    } catch (error: any) {
+      const message = error?.response?.data?.detail || "Could not update CRM sync preference.";
+      toast.error(message);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const toggleAutomation = async (automationId: string, enabled: boolean) => {
     setBusyAction(`toggle-${automationId}`);
     try {
@@ -377,6 +412,14 @@ export default function SettingsPage() {
               <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Connected at</div>
               <div className="mt-2 text-sm font-semibold">{formatDate(crmStatus?.connected_at)}</div>
             </div>
+            <div className="rounded-2xl border-2 border-black bg-[#FFFDF7] p-4 shadow-[4px_4px_0_#000]">
+              <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Token status</div>
+              <div className="mt-2 text-sm font-semibold capitalize">{crmStatus?.token_status || "disconnected"}</div>
+            </div>
+            <div className="rounded-2xl border-2 border-black bg-[#FFFDF7] p-4 shadow-[4px_4px_0_#000]">
+              <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Access token expires</div>
+              <div className="mt-2 text-sm font-semibold">{formatDate(crmStatus?.expires_at)}</div>
+            </div>
           </div>
 
           <div className="mt-6 flex flex-wrap gap-3">
@@ -401,14 +444,36 @@ export default function SettingsPage() {
           </div>
 
           <div className="mt-6 rounded-2xl border-2 border-black bg-[#E0F2FE] p-4 shadow-[4px_4px_0_#000]">
-            <p className="text-xs font-black uppercase tracking-[0.2em] text-sky-800">What syncs</p>
+            <p className="text-xs font-black uppercase tracking-[0.2em] text-sky-800">CRM sync controls</p>
+            <p className="mt-3 text-sm font-medium leading-6 text-slate-700">
+              Pravaha refreshes HubSpot access tokens automatically on the next live sync path. Toggle each sync source
+              independently to control what reaches the connected workspace.
+            </p>
             <div className="mt-3 grid gap-3">
-              {crmActions.map((action) => (
-                <div key={action.title} className="rounded-xl border-2 border-black bg-white px-3 py-3">
-                  <div className="text-sm font-black">{action.title}</div>
-                  <div className="mt-1 text-sm font-medium text-slate-600">{action.description}</div>
+              {crmSyncControls.map((action) => {
+                const enabled = Boolean(crmStatus?.sync_preferences?.[action.key]);
+                return (
+                <div key={action.key} className="rounded-xl border-2 border-black bg-white px-3 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-black">{action.title}</div>
+                      <div className="mt-1 text-sm font-medium text-slate-600">{action.description}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateCrmPreference(action.key, !enabled)}
+                      disabled={busyAction === `crm-pref-${action.key}`}
+                      className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-[#FFF7ED] px-3 py-2 text-xs font-black uppercase tracking-[0.18em] shadow-[3px_3px_0_#000] disabled:cursor-not-allowed disabled:opacity-70"
+                    >
+                      {enabled ? <LuToggleRight size={16} /> : <LuToggleLeft size={16} />}
+                      {enabled ? "Enabled" : "Paused"}
+                    </button>
+                  </div>
+                  <div className="mt-3 inline-flex rounded-full border-2 border-black bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-slate-600">
+                    {crmStatus?.connected ? "Effective on next sync" : "Saved until HubSpot is connected"}
+                  </div>
                 </div>
-              ))}
+              );})}
             </div>
           </div>
         </div>

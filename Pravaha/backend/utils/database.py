@@ -12,6 +12,20 @@ load_dotenv()
 
 LEGACY_DB_NAME = os.getenv("LEGACY_DB_NAME", "pravaha")
 APP_DB_NAME = os.getenv("APP_DB_NAME", "pravaha_app")
+DEFAULT_CRM_SYNC_PREFERENCES = {
+    "proposal_generated": True,
+    "buyer_engagement": True,
+    "call_summary": True,
+    "bulk_email": True,
+}
+
+
+def normalize_crm_sync_preferences(preferences: Optional[Dict[str, Any]] = None) -> Dict[str, bool]:
+    normalized = dict(DEFAULT_CRM_SYNC_PREFERENCES)
+    for key, value in (preferences or {}).items():
+        if key in normalized:
+            normalized[key] = bool(value)
+    return normalized
 
 # Singleton MongoClient — created once, reused across all requests
 _mongo_client: Optional[MongoClient] = None
@@ -64,8 +78,28 @@ class Database:
     def _question_count(self, messages: List[Dict[str, Any]]) -> int:
         return len([message for message in messages if message.get("role") == "user"])
 
+    def _normalize_question_text(self, content: Any) -> str:
+        if not content:
+            return ""
+        normalized = " ".join(str(content).strip().lower().split())
+        return normalized.rstrip("?.! ")
+
+    def _latest_buyer_activity(self, sessions: List[Dict[str, Any]]) -> Optional[datetime]:
+        activity_points = [
+            session.get("last_active") or session.get("started_at")
+            for session in sessions
+            if session.get("last_active") or session.get("started_at")
+        ]
+        datetimes = [point for point in activity_points if isinstance(point, datetime)]
+        return max(datetimes, default=None)
+
     def _buyer_session_summary(self, session: Dict[str, Any]) -> Dict[str, Any]:
         messages = session.get("messages", [])
+        buyer_messages = [message for message in messages if message.get("role") == "user"]
+        assistant_messages = [message for message in messages if message.get("role") == "assistant"]
+        first_question = buyer_messages[0] if buyer_messages else None
+        last_question = buyer_messages[-1] if buyer_messages else None
+        last_assistant_response = assistant_messages[-1] if assistant_messages else None
         return {
             "session_id": session.get("session_id"),
             "buyer_name": session.get("buyer_name"),
@@ -73,8 +107,169 @@ class Database:
             "questions_asked": self._question_count(messages),
             "started_at": session.get("started_at"),
             "last_active": session.get("last_active") or session.get("started_at"),
+            "message_count": len(messages),
+            "assistant_responses": len(assistant_messages),
+            "first_question": first_question.get("content") if first_question else None,
+            "last_question": last_question.get("content") if last_question else None,
+            "last_assistant_response": last_assistant_response.get("content") if last_assistant_response else None,
             "messages": messages,
         }
+
+    def _question_summary(self, sessions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        grouped: Dict[str, Dict[str, Any]] = {}
+        for session in sessions:
+            for message in session.get("messages", []):
+                if message.get("role") != "user" or not message.get("content"):
+                    continue
+                normalized = self._normalize_question_text(message.get("content"))
+                if not normalized:
+                    continue
+                bucket = grouped.setdefault(
+                    normalized,
+                    {
+                        "question": str(message.get("content")).strip(),
+                        "count": 0,
+                        "session_ids": set(),
+                        "buyer_names": set(),
+                        "buyer_emails": set(),
+                        "last_asked_at": None,
+                    },
+                )
+                bucket["count"] += 1
+                if session.get("session_id"):
+                    bucket["session_ids"].add(session.get("session_id"))
+                if session.get("buyer_name"):
+                    bucket["buyer_names"].add(session.get("buyer_name"))
+                if session.get("buyer_email"):
+                    bucket["buyer_emails"].add(session.get("buyer_email"))
+                asked_at = message.get("timestamp")
+                if isinstance(asked_at, datetime) and (
+                    not isinstance(bucket["last_asked_at"], datetime) or asked_at > bucket["last_asked_at"]
+                ):
+                    bucket["last_asked_at"] = asked_at
+
+        summaries = []
+        for bucket in grouped.values():
+            summaries.append(
+                {
+                    "question": bucket["question"],
+                    "count": bucket["count"],
+                    "session_count": len(bucket["session_ids"]),
+                    "buyer_names": sorted(bucket["buyer_names"]),
+                    "buyer_emails": sorted(bucket["buyer_emails"]),
+                    "last_asked_at": bucket["last_asked_at"],
+                }
+            )
+        summaries.sort(
+            key=lambda item: (
+                -int(item.get("count") or 0),
+                -(item.get("last_asked_at").timestamp() if isinstance(item.get("last_asked_at"), datetime) else 0),
+                item.get("question") or "",
+            )
+        )
+        return summaries
+
+    def _engagement_timeline(
+        self,
+        sessions: List[Dict[str, Any]],
+        view_log: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        events: List[Dict[str, Any]] = []
+
+        for view in view_log:
+            viewed_at = view.get("viewed_at")
+            events.append(
+                {
+                    "event_type": "view",
+                    "occurred_at": viewed_at,
+                    "viewer_session": view.get("viewer_session"),
+                    "viewer_ip": view.get("viewer_ip"),
+                    "referrer": view.get("referrer"),
+                    "label": "Proposal viewed",
+                }
+            )
+
+        for session in sessions:
+            for message in session.get("messages", []):
+                role = message.get("role")
+                content = str(message.get("content") or "").strip()
+                occurred_at = message.get("timestamp")
+                if role == "user":
+                    label = "Buyer asked a question"
+                elif role == "assistant":
+                    label = "Pravaha answered"
+                else:
+                    label = "Proposal activity"
+                events.append(
+                    {
+                        "event_type": f"{role or 'unknown'}_message",
+                        "occurred_at": occurred_at,
+                        "session_id": session.get("session_id"),
+                        "buyer_name": session.get("buyer_name"),
+                        "buyer_email": session.get("buyer_email"),
+                        "content": content,
+                        "label": label,
+                    }
+                )
+
+        events.sort(
+            key=lambda item: item.get("occurred_at") if isinstance(item.get("occurred_at"), datetime) else datetime.min,
+            reverse=True,
+        )
+        return events[:50]
+
+    def _events_after(self, events: List[Dict[str, Any]], after: Any) -> List[Dict[str, Any]]:
+        after_dt = self._parse_dt(after)
+        if not after_dt:
+            return []
+        return [
+            event
+            for event in events
+            if isinstance(event.get("occurred_at"), datetime) and event.get("occurred_at") > after_dt
+        ]
+
+    def _followup_outcome(self, proposal: Dict[str, Any], events: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        sent_at = self._parse_dt(proposal.get("followup_sent_at"))
+        if not sent_at:
+            return None
+        follow_on_events = self._events_after(events, sent_at)
+        if not follow_on_events:
+            return {
+                "status": "pending",
+                "sent_at": sent_at,
+                "event_count": 0,
+            }
+        first_event = follow_on_events[-1]
+        last_event = follow_on_events[0]
+        return {
+            "status": "buyer_reengaged",
+            "sent_at": sent_at,
+            "first_reengaged_at": first_event.get("occurred_at"),
+            "last_reengaged_at": last_event.get("occurred_at"),
+            "event_count": len(follow_on_events),
+            "latest_event_type": last_event.get("event_type"),
+        }
+
+    def _revision_outcomes(self, proposal: Dict[str, Any], events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        outcomes: List[Dict[str, Any]] = []
+        for suggestion in proposal.get("revision_suggestions", []) or []:
+            applied_at = self._parse_dt(suggestion.get("applied_at"))
+            if suggestion.get("status") != "applied" or not applied_at:
+                continue
+            follow_on_events = self._events_after(events, applied_at)
+            outcome = {
+                "suggestion_id": suggestion.get("suggestion_id"),
+                "section_name": suggestion.get("section_name"),
+                "applied_at": applied_at,
+                "status": "engagement_after_revision" if follow_on_events else "pending",
+                "event_count": len(follow_on_events),
+            }
+            if follow_on_events:
+                outcome["first_event_at"] = follow_on_events[-1].get("occurred_at")
+                outcome["last_event_at"] = follow_on_events[0].get("occurred_at")
+                outcome["latest_event_type"] = follow_on_events[0].get("event_type")
+            outcomes.append(outcome)
+        return outcomes
 
     def _proposal_metrics(self, proposal: Dict[str, Any]) -> Dict[str, Any]:
         sessions = proposal.get("buyer_sessions", [])
@@ -86,6 +281,7 @@ class Database:
             "buyer_message_count": buyer_messages,
             "buyer_question_count": questions,
             "last_view_at": proposal.get("last_view_at"),
+            "latest_buyer_activity": proposal.get("latest_buyer_activity") or self._latest_buyer_activity(sessions),
         }
 
     def _merge_proposal_projection(self, proposal: Dict[str, Any], include_html: bool = False) -> Dict[str, Any]:
@@ -216,13 +412,17 @@ class Database:
         content: str,
     ):
         message = {"role": role, "content": content, "timestamp": self._now()}
+        message_time = message["timestamp"]
         existing = self.proposals_col.find_one({"proposal_id": proposal_id, "buyer_sessions.session_id": session_id})
         if existing:
             self.proposals_col.update_one(
                 {"proposal_id": proposal_id, "buyer_sessions.session_id": session_id},
                 {
                     "$push": {"buyer_sessions.$.messages": message},
-                    "$set": {"buyer_sessions.$.last_active": self._now()},
+                    "$set": {
+                        "buyer_sessions.$.last_active": message_time,
+                        "latest_buyer_activity": message_time,
+                    },
                 },
             )
             return
@@ -235,11 +435,12 @@ class Database:
                         "session_id": session_id,
                         "buyer_name": buyer_name,
                         "buyer_email": buyer_email,
-                        "started_at": self._now(),
-                        "last_active": self._now(),
+                        "started_at": message_time,
+                        "last_active": message_time,
                         "messages": [message],
                     }
-                }
+                },
+                "$set": {"latest_buyer_activity": message_time},
             },
         )
 
@@ -251,22 +452,27 @@ class Database:
             return None
 
         sessions = doc.get("buyer_sessions", [])
-        flattened_questions = []
-        for session in sessions:
-            for message in session.get("messages", []):
-                if message.get("role") == "user":
-                    flattened_questions.append(message.get("content"))
+        view_log = doc.get("view_log", [])
+        question_summary = self._question_summary(sessions)
+        flattened_questions = [item["question"] for item in question_summary for _ in range(item.get("count", 0))]
+        engagement_timeline = self._engagement_timeline(sessions, view_log)
 
         return {
             "proposal_id": proposal_id,
             "title": doc.get("title"),
             "status": doc.get("status", "active"),
             "views": doc.get("views", 0),
-            "view_log": doc.get("view_log", []),
+            "view_log": view_log,
+            "last_view_at": doc.get("last_view_at"),
+            "latest_buyer_activity": doc.get("latest_buyer_activity") or self._latest_buyer_activity(sessions),
             "unique_buyers": len(sessions),
             "buyer_message_count": sum(len(session.get("messages", [])) for session in sessions),
             "buyer_question_count": len(flattened_questions),
-            "most_asked_questions": flattened_questions[-10:],
+            "most_asked_questions": [item["question"] for item in question_summary[:10]],
+            "question_summary": question_summary[:10],
+            "engagement_timeline": engagement_timeline,
+            "followup_outcome": self._followup_outcome(doc, engagement_timeline),
+            "revision_outcomes": self._revision_outcomes(doc, engagement_timeline),
             "buyer_sessions": [self._buyer_session_summary(session) for session in sessions],
         }
 
@@ -383,6 +589,7 @@ class Database:
         crm_note: Optional[str] = None,
         metadata: Optional[Dict[str, Any]] = None,
     ):
+        now = self._now()
         document = {
             "call_id": call_id,
             "phone_number": phone,
@@ -394,10 +601,49 @@ class Database:
             "objection_summary": objection_summary or {},
             "crm_note": crm_note,
             "metadata": metadata or {},
-            "created_at": self._now(),
-            "updated_at": self._now(),
+            "updated_at": now,
         }
-        self.calls_col.insert_one(document)
+        self.calls_col.update_one(
+            {"call_id": call_id},
+            {"$set": document, "$setOnInsert": {"created_at": now}},
+            upsert=True,
+        )
+
+    def append_live_transcript_chunk(self, call_id: str, role: str, text: str) -> None:
+        cleaned_text = str(text or "").strip()
+        if not call_id or not cleaned_text:
+            return
+
+        now = self._now()
+        chunk = {
+            "role": role or "unknown",
+            "text": cleaned_text,
+            "timestamp": now,
+        }
+
+        existing = self.calls_col.find_one({"call_id": call_id}, {"_id": 0, "live_transcript": {"$slice": -1}})
+        last_chunk = ((existing or {}).get("live_transcript") or [None])[-1]
+        if (
+            isinstance(last_chunk, dict)
+            and last_chunk.get("role") == chunk["role"]
+            and last_chunk.get("text") == chunk["text"]
+        ):
+            self.calls_col.update_one(
+                {"call_id": call_id},
+                {"$set": {"last_transcript_at": now, "updated_at": now}},
+                upsert=True,
+            )
+            return
+
+        self.calls_col.update_one(
+            {"call_id": call_id},
+            {
+                "$setOnInsert": {"call_id": call_id, "created_at": now},
+                "$set": {"last_transcript_at": now, "updated_at": now},
+                "$push": {"live_transcript": chunk},
+            },
+            upsert=True,
+        )
 
     def get_call_by_id(self, call_id: str):
         return self.calls_col.find_one({"call_id": call_id}, {"_id": 0})
@@ -706,6 +952,7 @@ class Database:
     ) -> str:
         action_id = str(uuid.uuid4())
         now = self._now()
+        existing = self.next_best_actions.find_one({"rep_id": rep_id}, {"_id": 0}) or {}
         document = {
             "action_id": action_id,
             "rep_id": rep_id,
@@ -714,6 +961,7 @@ class Database:
             "created_at": now,
             "updated_at": now,
             "expires_at": now + timedelta(seconds=expires_in_seconds),
+            "events": existing.get("events", []),
         }
         self.next_best_actions.update_one({"rep_id": rep_id}, {"$set": document}, upsert=True)
         return action_id
@@ -727,6 +975,31 @@ class Database:
             self.next_best_actions.delete_one({"rep_id": rep_id})
             return None
         return action
+
+    def track_next_best_action_event(
+        self,
+        rep_id: str,
+        event: str,
+        notes: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        existing = self.get_next_best_action(rep_id)
+        if not existing:
+            return None
+        event_payload = {
+            "event": event,
+            "notes": notes,
+            "metadata": metadata or {},
+            "created_at": self._now(),
+        }
+        self.next_best_actions.update_one(
+            {"rep_id": rep_id},
+            {
+                "$push": {"events": event_payload},
+                "$set": {"updated_at": self._now(), "last_event_at": event_payload["created_at"]},
+            },
+        )
+        return self.get_next_best_action(rep_id)
 
     # Metrics helpers for manager briefs / rep dashboards
     def get_manager_daily_metrics(self, manager_id: str, lookback_days: int = 7):
@@ -894,10 +1167,29 @@ class Database:
                 stale.append(p)
         return stale
 
-    def mark_followup_sent(self, proposal_id: str):
+    def mark_followup_sent(
+        self,
+        proposal_id: str,
+        recipients: Optional[List[str]] = None,
+        subject: Optional[str] = None,
+        top_topic: Optional[str] = None,
+    ):
+        event = {
+            "sent_at": self._now(),
+            "recipients": recipients or [],
+            "subject": subject,
+            "top_topic": top_topic,
+        }
         self.proposals_col.update_one(
             {"proposal_id": proposal_id},
-            {"$set": {"followup_sent": True, "followup_sent_at": self._now()}},
+            {
+                "$set": {
+                    "followup_sent": True,
+                    "followup_sent_at": event["sent_at"],
+                    "last_followup": event,
+                },
+                "$push": {"followup_history": event},
+            },
         )
 
     def get_cross_channel_insights(self, lookback_days: int = 7):
@@ -920,7 +1212,7 @@ class Database:
 
     # --- CRM Token Management ---
     def save_crm_tokens(self, user_id: str, provider: str, access_token: str,
-                        refresh_token: str, expires_at: datetime, portal_id: str) -> None:
+                        refresh_token: str, expires_at: Optional[datetime], portal_id: str) -> None:
         """Save CRM OAuth tokens for a user."""
         integrations = self.db["integrations"]
         integrations.update_one(
@@ -934,7 +1226,11 @@ class Database:
                     "expires_at": expires_at,
                     "portal_id": portal_id,
                     "connected_at": self._now(),
-                }
+                },
+                "$setOnInsert": {
+                    "sync_preferences": normalize_crm_sync_preferences(),
+                    "created_at": self._now(),
+                },
             },
             upsert=True,
         )
@@ -943,7 +1239,34 @@ class Database:
         """Retrieve CRM OAuth tokens for a user."""
         integrations = self.db["integrations"]
         doc = integrations.find_one({"user_id": user_id, "provider": provider}, {"_id": 0})
+        if doc:
+            doc["sync_preferences"] = normalize_crm_sync_preferences(doc.get("sync_preferences"))
         return doc
+
+    def update_crm_sync_preferences(
+        self,
+        user_id: str,
+        provider: str = "hubspot",
+        preferences: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, bool]:
+        normalized = normalize_crm_sync_preferences(preferences)
+        integrations = self.db["integrations"]
+        integrations.update_one(
+            {"user_id": user_id, "provider": provider},
+            {
+                "$set": {
+                    "user_id": user_id,
+                    "provider": provider,
+                    "sync_preferences": normalized,
+                    "updated_at": self._now(),
+                },
+                "$setOnInsert": {
+                    "created_at": self._now(),
+                },
+            },
+            upsert=True,
+        )
+        return normalized
 
     def delete_crm_tokens(self, user_id: str, provider: str = "hubspot") -> None:
         """Delete CRM OAuth tokens for a user."""
