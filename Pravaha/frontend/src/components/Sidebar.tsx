@@ -158,6 +158,7 @@ export const Sidebar = () => {
               key={item.href}
               href={item.href}
               title={collapsed ? item.label : undefined}
+              suppressHydrationWarning
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -245,6 +246,7 @@ export const Sidebar = () => {
         <button
           onClick={handleLogout}
           title={collapsed ? "Logout" : undefined}
+          suppressHydrationWarning
           style={{
             display: "flex",
             alignItems: "center",

@@ -164,10 +164,16 @@ function ChatPage() {
   const speak = (text: string) => {
     try {
       const synth = window.speechSynthesis;
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1;
-      utterance.pitch = 1;
-      synth.speak(utterance);
+      synth.cancel();
+      setTimeout(() => {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 1;
+        utterance.pitch = 1;
+        utterance.onerror = (event) => {
+          if (event.error !== "interrupted") console.error("Speech error:", event.error);
+        };
+        synth.speak(utterance);
+      }, 100);
     } catch {
       // Ignore speech failures.
     }
@@ -179,6 +185,9 @@ function ChatPage() {
       toast.error("Message cannot be empty");
       return;
     }
+
+    // Cancel any playing audio when sending new message
+    window.speechSynthesis.cancel();
 
     setMessages((current) => [...current, { isUser: true, text: trimmed }]);
     setInput("");
@@ -228,6 +237,8 @@ function ChatPage() {
     );
   }
 
+
+
   return (
     <div className="flex min-h-screen flex-col bg-[linear-gradient(#E5E5DD_1px,transparent_1px),linear-gradient(90deg,#E5E5DD_1px,transparent_1px)] bg-[size:24px_24px] bg-[#FAFAF5] text-slate-950">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-black bg-white px-4 py-3 shadow-[0_4px_0_#000] md:px-6">
@@ -255,7 +266,15 @@ function ChatPage() {
           )}
           <button
             type="button"
-            onClick={() => setTtsEnabled((current) => !current)}
+            onClick={() => {
+              setTtsEnabled((current) => {
+                const newState = !current;
+                if (!newState) {
+                  window.speechSynthesis.cancel();
+                }
+                return newState;
+              });
+            }}
             className="flex items-center justify-center rounded-2xl border-2 border-black bg-white px-3 py-2 shadow-[3px_3px_0_#000]"
             aria-label="Toggle text to speech"
           >
@@ -301,24 +320,36 @@ function ChatPage() {
             )}
 
             <div className="mx-auto flex max-w-4xl flex-col gap-4">
-              <AnimatePresence>
-                {messages.map((message, index) => (
-                  <motion.div
-                    key={`${message.isUser ? "user" : "ai"}-${index}`}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className={`max-w-[90%] rounded-[22px] border-2 border-black px-4 py-3 shadow-[4px_4px_0_#000] md:max-w-[75%] ${
-                      message.isUser ? "ml-auto text-white" : "bg-white"
-                    }`}
-                    style={{ backgroundColor: message.isUser ? config.color : "#fff" }}
+              {messages.map((message, index) => (
+                <div
+                  key={`msg-${index}`}
+                  style={{ display: "flex", flexDirection: "column", alignItems: message.isUser ? "flex-end" : "flex-start", maxWidth: "80%", alignSelf: message.isUser ? "flex-end" : "flex-start" }}
+                >
+                  <div
+                    style={message.isUser ? {
+                      backgroundColor: config.color,
+                      color: "#FFFFFF",
+                      border: "2px solid #1A1A1A",
+                      borderRadius: "14px 14px 4px 14px",
+                      boxShadow: "3px 3px 0px #1A1A1A",
+                      padding: "10px 16px",
+                      fontSize: "0.9rem",
+                      lineHeight: "1.5",
+                    } : {
+                      backgroundColor: "#FFFFFF",
+                      color: "#1A1A1A",
+                      border: "2px solid #1A1A1A",
+                      borderRadius: "14px 14px 14px 4px",
+                      boxShadow: "3px 3px 0px #1A1A1A",
+                      padding: "10px 16px",
+                      fontSize: "0.9rem",
+                      lineHeight: "1.5",
+                    }}
                   >
-                    <div className="prose prose-sm max-w-none prose-slate">
-                      {message.isUser ? <p className="m-0 font-medium">{message.text}</p> : <Markdown>{message.text}</Markdown>}
-                    </div>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
+                    {message.isUser ? message.text : <Markdown>{message.text}</Markdown>}
+                  </div>
+                </div>
+              ))}
 
               {loading && (
                 <div className="flex max-w-[75%] items-center gap-2 rounded-[22px] border-2 border-black bg-white px-4 py-3 shadow-[4px_4px_0_#000]">
@@ -476,4 +507,4 @@ function ChatPage() {
   );
 }
 
-export default ChatPage;
+export default ChatPage; 
