@@ -61,6 +61,7 @@ class Database:
         self.next_best_actions = self.db["next_best_actions"]
         self.email_campaigns = self.db["email_campaigns"]
         self.followup_config = self.db["followup_config"]
+        self.notifications = self.db["notifications"]
 
     def _now(self) -> datetime:
         return datetime.utcnow()
@@ -1645,6 +1646,57 @@ class Database:
             },
             upsert=True,
         )
+
+
+    # ── Notifications ──────────────────────────────────────────────────────
+
+    def create_notification(
+        self,
+        notification_type: str,
+        title: str,
+        message: str,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        import uuid
+        doc = {
+            "notification_id": str(uuid.uuid4()),
+            "type": notification_type,
+            "title": title,
+            "message": message,
+            "metadata": metadata or {},
+            "read": False,
+            "created_at": self._now(),
+        }
+        self.notifications.insert_one(doc)
+        return self._clean_doc(doc) or doc
+
+    def get_notifications(self, limit: int = 30, unread_only: bool = False) -> List[Dict[str, Any]]:
+        query: Dict[str, Any] = {}
+        if unread_only:
+            query["read"] = False
+        results = list(
+            self.notifications.find(query, {"_id": 0})
+            .sort("created_at", -1)
+            .limit(limit)
+        )
+        return results
+
+    def get_unread_notification_count(self) -> int:
+        return self.notifications.count_documents({"read": False})
+
+    def mark_notification_read(self, notification_id: str) -> bool:
+        result = self.notifications.update_one(
+            {"notification_id": notification_id},
+            {"$set": {"read": True}},
+        )
+        return result.modified_count > 0
+
+    def mark_all_notifications_read(self) -> int:
+        result = self.notifications.update_many(
+            {"read": False},
+            {"$set": {"read": True}},
+        )
+        return result.modified_count
 
 
 # Global database instance — single shared connection across the app

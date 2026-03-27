@@ -2,7 +2,7 @@
 import { useState, useRef } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { LuSend, LuBrain, LuLightbulb, LuChevronRight } from "react-icons/lu";
+import { LuSend, LuBrain, LuLightbulb, LuChevronRight, LuFileText } from "react-icons/lu";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 import Markdown from "react-markdown";
 
@@ -142,12 +142,26 @@ function SalesTeamChatbot() {
               <div style={{ width: "32px", height: "32px", backgroundColor: msg.isUser ? "#6366F1" : "#22C55E", border: "2px solid #1A1A1A", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "2px 2px 0px #1A1A1A" }}>
                 {msg.isUser ? "U" : <LuBrain size={14} color="white" />}
               </div>
-              <div style={msg.isUser ? {
-                backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "14px 14px 4px 14px", boxShadow: "3px 3px 0px #1A1A1A", padding: "10px 14px", fontSize: "0.875rem", maxWidth: "70%",
-              } : {
-                backgroundColor: "#FFFFFF", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "14px 14px 14px 4px", boxShadow: "3px 3px 0px #1A1A1A", padding: "10px 14px", fontSize: "0.875rem", maxWidth: "70%",
-              }}>
-                {msg.isUser ? msg.text : <Markdown>{String(msg.text)}</Markdown>}
+              <div style={{ maxWidth: "70%" }}>
+                <div style={msg.isUser ? {
+                  backgroundColor: "#6366F1", color: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "14px 14px 4px 14px", boxShadow: "3px 3px 0px #1A1A1A", padding: "10px 14px", fontSize: "0.875rem",
+                } : {
+                  backgroundColor: "#FFFFFF", color: "#1A1A1A", border: "2px solid #1A1A1A", borderRadius: "14px 14px 14px 4px", boxShadow: "3px 3px 0px #1A1A1A", padding: "10px 14px", fontSize: "0.875rem",
+                }}>
+                  {msg.isUser ? msg.text : <Markdown>{String(msg.text)}</Markdown>}
+                </div>
+                {!msg.isUser && msg.sources && msg.sources.length > 0 && (
+                  <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "6px" }}>
+                    <div style={{ fontSize: "0.68rem", fontWeight: 800, color: "#6366F1", letterSpacing: "0.06em", display: "flex", alignItems: "center", gap: "4px" }}>
+                      <LuFileText size={11} /> RELEVANT DOCS
+                    </div>
+                    {msg.sources.map((src, j) => (
+                      <div key={j} style={{ padding: "8px 10px", backgroundColor: "#EEF2FF", border: "1.5px solid #C7D2FE", borderRadius: "8px", fontSize: "0.75rem", color: "#374151", lineHeight: 1.4 }}>
+                        {src.length > 200 ? src.slice(0, 200) + "..." : src}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           ))}

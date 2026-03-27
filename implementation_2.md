@@ -47,8 +47,8 @@ Status: Partial
 |---|---|---|
 | Build full chat interface | Done | The dedicated team page is implemented at `Pravaha/frontend/src/app/salesteam_chatbot/page.tsx`. |
 | Add quick objection templates sidebar | Done | The page includes the planned objections plus extra templates. |
-| One-click insert template into chat input | Not done | Template buttons currently send immediately instead of inserting into the input. |
-| Display relevant document snippets alongside AI response | Not done | There is no document-snippet panel on the dedicated team page. |
+| One-click insert template into chat input | Done | Template buttons call `setInput(prompt)` to insert into the input field for review before sending. |
+| Display relevant document snippets alongside AI response | Done | RAG source chunks are rendered as styled cards below each AI coach response. |
 
 ### Phase 2 Overall: Buyer-Facing Chat in Proposals
 
@@ -60,7 +60,7 @@ Status: Partial
 | Buyer opens the URL and sees an embedded chat widget | Done | The public proposal page includes the buyer chat widget. |
 | Buyer provides name and email, then chats freely | Done | Lead capture and public buyer chat are live. |
 | Admin sees a live feed of buyer questions and answers | Partial | Admin can inspect engagement and buyer sessions, but there is no true live feed/streaming admin view. |
-| Admin gets notified when a buyer engages | Not done | No real engagement-notification layer exists. |
+| Admin gets notified when a buyer engages | Done | Notifications fire on first buyer chat session and proposal views; admin sidebar shows bell with unread count. |
 
 ### 2.1 Backend - Proposal ID and Public Storage
 
@@ -332,16 +332,46 @@ Validation:
 - A new engineer can now read the core docs without being sent to removed auth/token assumptions or stale chat-route locations.
 - The historical backlog and the live implementation tracker are now explicitly separated.
 
-## Explicitly Missing Features
+## Previously Missing Features — Now Implemented
 
-These are not just incomplete; they are absent or effectively absent in the live app:
+### 8. Buyer Engagement Notifications
 
-- buyer-engagement notifications or a true live admin feed for proposal opens and public buyer questions
-- dedicated sales-team-page parity for template insert plus document-snippet assist, if that route is kept
+Status: Done on 2026-03-27
+
+Completed outcome:
+
+- MongoDB `notifications` collection with create, list, unread-count, mark-read, and mark-all-read methods
+- Admin REST endpoints at `/admin/notifications/` for listing, reading, and bulk-read-all
+- Buyer chat creates a notification on first session engagement (buyer name, email, proposal title)
+- Proposal view tracking creates a notification when someone opens a proposal link
+- Sidebar notification bell with unread badge, 30-second polling, and a flyout panel showing recent notifications
+- Clicking a notification navigates to the proposals dashboard
+
+#### Files touched
+
+- `Pravaha/backend/utils/database.py`
+- `Pravaha/backend/routers/admin/notifications.py` (NEW)
+- `Pravaha/backend/routers/admin/__init__.py`
+- `Pravaha/backend/routers/chat/buyer_chat.py`
+- `Pravaha/frontend/src/components/Sidebar.tsx`
+
+### 9. Sales Team Document Snippet Assist
+
+Status: Done on 2026-03-27
+
+Completed outcome:
+
+- AI coach responses on `/salesteam_chatbot` now display relevant document snippets below the response bubble
+- Sources from the RAG pipeline (already returned by the `/chat/coach` endpoint) are rendered as styled cards
+- Long source texts are truncated to 200 characters with ellipsis
+
+#### Files touched
+
+- `Pravaha/frontend/src/app/salesteam_chatbot/page.tsx`
 
 ## Explicitly Wrong or Misleading Today
 
-- No additional cross-workstream product contradictions are tracked here after the routing hardening pass.
+- No open product contradictions remain after the routing, notification, and sales-team completion passes.
 
 ## Execution Order
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { clearAuthSession } from "@/lib/auth-client";
 import {
   LuBarChart4,
@@ -14,9 +14,12 @@ import {
   LuLogOut,
   LuBrain,
   LuSettings2,
+  LuBell,
 } from "react-icons/lu";
 import { FaFilePdf } from "react-icons/fa6";
 import { PravahaLogo, PravahaLogoIcon } from "@/components/PravahaLogo";
+import axios from "axios";
+import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 
 type NavItem = {
   label: string;
@@ -48,6 +51,9 @@ const MOBILE_NAV: NavItem[] = [
 
 export const Sidebar = () => {
   const [collapsed, setCollapsed] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showNotifPanel, setShowNotifPanel] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -55,6 +61,35 @@ export const Sidebar = () => {
     if (href === "/dashboard") return pathname === "/dashboard";
     return pathname === href || pathname.startsWith(`${href}/`);
   };
+
+  const fetchUnreadCount = useCallback(async () => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/admin/notifications/unread_count`, { headers: getAuthHeaders(), withCredentials: true });
+      setUnreadCount(res.data.unread_count || 0);
+    } catch { /* admin-only, silently fail for non-admins */ }
+  }, []);
+
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/admin/notifications/?limit=15`, { headers: getAuthHeaders(), withCredentials: true });
+      setNotifications(res.data.notifications || []);
+      setUnreadCount(res.data.unread_count || 0);
+    } catch { /* silently fail */ }
+  }, []);
+
+  const markAllRead = useCallback(async () => {
+    try {
+      await axios.post(`${API_BASE_URL}/admin/notifications/read_all`, {}, { headers: getAuthHeaders(), withCredentials: true });
+      setUnreadCount(0);
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    } catch { /* silently fail */ }
+  }, []);
+
+  useEffect(() => {
+    fetchUnreadCount();
+    const interval = setInterval(fetchUnreadCount, 30000);
+    return () => clearInterval(interval);
+  }, [fetchUnreadCount]);
 
   const handleLogout = async () => {
     await clearAuthSession();
@@ -216,6 +251,94 @@ export const Sidebar = () => {
           );
         })}
       </nav>
+
+      {/* Notification Bell */}
+      <div style={{ padding: "0 10px", marginBottom: "8px", position: "relative" }}>
+        <button
+          onClick={() => { setShowNotifPanel((v) => !v); if (!showNotifPanel) fetchNotifications(); }}
+          title="Notifications"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            width: "100%",
+            padding: collapsed ? "10px 12px" : "9px 12px",
+            borderRadius: "10px",
+            border: "2px solid transparent",
+            backgroundColor: showNotifPanel ? "#FEF3C7" : "transparent",
+            color: "#1A1A1A",
+            fontWeight: 600,
+            fontSize: "0.8375rem",
+            cursor: "pointer",
+            justifyContent: collapsed ? "center" : "flex-start",
+            position: "relative",
+            transition: "background 0.1s",
+          }}
+          onMouseEnter={(e) => { if (!showNotifPanel) (e.currentTarget as HTMLElement).style.backgroundColor = "#F0F0E8"; }}
+          onMouseLeave={(e) => { if (!showNotifPanel) (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
+        >
+          <span style={{ position: "relative", flexShrink: 0 }}>
+            <LuBell size={16} />
+            {unreadCount > 0 && (
+              <span style={{
+                position: "absolute", top: "-4px", right: "-6px",
+                width: "16px", height: "16px", borderRadius: "50%",
+                backgroundColor: "#EF4444", border: "2px solid #FFFFFF",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                fontSize: "0.55rem", fontWeight: 800, color: "#FFFFFF",
+              }}>
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </span>
+          {!collapsed && <span>Notifications</span>}
+        </button>
+        {showNotifPanel && !collapsed && (
+          <div style={{
+            position: "absolute", left: "100%", bottom: 0,
+            marginLeft: "8px", width: "320px", maxHeight: "400px",
+            backgroundColor: "#FFFFFF", border: "2px solid #1A1A1A", borderRadius: "12px",
+            boxShadow: "6px 6px 0px #1A1A1A", zIndex: 50, overflow: "hidden",
+            display: "flex", flexDirection: "column",
+          }}>
+            <div style={{ padding: "12px 14px", borderBottom: "2px solid #1A1A1A", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontWeight: 800, fontSize: "0.85rem" }}>Notifications</span>
+              {unreadCount > 0 && (
+                <button onClick={markAllRead} style={{ fontSize: "0.7rem", fontWeight: 700, color: "#6366F1", background: "none", border: "none", cursor: "pointer" }}>
+                  Mark all read
+                </button>
+              )}
+            </div>
+            <div style={{ flex: 1, overflowY: "auto", padding: "8px" }}>
+              {notifications.length === 0 ? (
+                <div style={{ padding: "20px 12px", textAlign: "center", color: "#9CA3AF", fontSize: "0.8rem" }}>No notifications yet</div>
+              ) : notifications.map((n) => (
+                <div
+                  key={n.notification_id}
+                  style={{
+                    padding: "10px 12px", marginBottom: "4px", borderRadius: "8px",
+                    backgroundColor: n.read ? "#FAFAF5" : "#EEF2FF",
+                    border: n.read ? "1px solid #E5E5DD" : "1.5px solid #C7D2FE",
+                    cursor: n.metadata?.proposal_id ? "pointer" : "default",
+                  }}
+                  onClick={() => {
+                    if (n.metadata?.proposal_id) {
+                      router.push("/dashboard/proposals");
+                      setShowNotifPanel(false);
+                    }
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: "0.78rem", color: "#1A1A1A" }}>{n.title}</div>
+                  <div style={{ fontSize: "0.72rem", color: "#6B7280", marginTop: "2px" }}>{n.message}</div>
+                  <div style={{ fontSize: "0.62rem", color: "#9CA3AF", marginTop: "4px" }}>
+                    {n.created_at ? new Date(n.created_at).toLocaleString() : ""}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* AI Badge Strip */}
       {!collapsed && (

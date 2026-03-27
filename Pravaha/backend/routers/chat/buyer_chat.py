@@ -88,6 +88,24 @@ async def buyer_chat(proposal_id: str, body: BuyerChatRequest):
     buyer_sessions = proposal.get("buyer_sessions") or []
     is_first_session = not any(session.get("session_id") == body.session_id for session in buyer_sessions)
 
+    # Fire notification for admin on first buyer engagement
+    if is_first_session:
+        try:
+            title_text = proposal.get("title") or proposal_id[:12]
+            db.create_notification(
+                notification_type="buyer_engagement",
+                title=f"New buyer on \"{title_text}\"",
+                message=f"{body.buyer_name} ({body.buyer_email}) started chatting about your proposal.",
+                metadata={
+                    "proposal_id": proposal_id,
+                    "buyer_name": body.buyer_name,
+                    "buyer_email": body.buyer_email,
+                    "session_id": body.session_id,
+                },
+            )
+        except Exception:
+            pass  # never block the buyer flow
+
     # Retrieve or create a buyer bot for this session
     bot_key = f"{proposal_id}:{body.session_id}"
     if bot_key not in buyer_bots:
@@ -163,6 +181,21 @@ async def record_view(proposal_id: str, request: Request, body: ProposalViewRequ
         viewer_ip=_viewer_ip(request),
         referrer=(body.referrer if body and body.referrer else request.headers.get("referer")),
     )
+    # Fire notification on proposal view
+    try:
+        proposal = db.get_proposal_by_id(proposal_id)
+        title_text = (proposal.get("title") if proposal else None) or proposal_id[:12]
+        db.create_notification(
+            notification_type="proposal_view",
+            title=f"Proposal viewed: \"{title_text}\"",
+            message=f"Someone opened your proposal link.",
+            metadata={
+                "proposal_id": proposal_id,
+                "referrer": body.referrer if body else request.headers.get("referer"),
+            },
+        )
+    except Exception:
+        pass
     return {"status": "recorded"}
 
 

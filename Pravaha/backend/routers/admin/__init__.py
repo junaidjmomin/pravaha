@@ -27,6 +27,7 @@ from .intelligence import router as intelligence_router
 from .automations import router as automations_router
 from .coaching import router as coaching_router
 from .zapier import router as zapier_router
+from .notifications import router as notifications_router
 
 router = APIRouter(
     prefix="/admin",
@@ -195,6 +196,7 @@ router.include_router(coaching_router)
 
 # ─── Zapier + MCP event layer ───────────────────────────────────────────────
 router.include_router(zapier_router)
+router.include_router(notifications_router)
 
 
 @router.get("/search")
