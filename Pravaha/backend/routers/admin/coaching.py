@@ -9,7 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from utils.auth import is_admin
-from utils.database import db
+from utils.database import APP_DB_NAME, Database
+
+db = Database(APP_DB_NAME)
 
 router = APIRouter(prefix="/coaching", tags=["coaching"])
 
