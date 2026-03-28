@@ -136,26 +136,6 @@ class ChatBot:
         include_all_proposals: bool = True,
         persist_session: bool = True,
     ):
-        # Check if this is the first message
-        is_first_message = len(self.memory.buffer_as_messages) == 0
-        
-        # For first message, return greeting
-        if is_first_message:
-            greeting = ROLE_PROMPTS_FIRST.get(self.role, ROLE_PROMPTS_FIRST["user"])
-            self.memory.save_context({"text": text}, {"text": greeting})
-            if persist_session:
-                self.append_session(
-                    {
-                        "user": "AI",
-                        "message": greeting,
-                        "role": self.role,
-                        "created_at": datetime.utcnow(),
-                    },
-                    user_id=user_id,
-                    session_id=session_id,
-                )
-            return greeting
-
         # For follow-up messages, generate response
         proposal_str = ""
         if proposal_context is not None:
@@ -164,12 +144,11 @@ class ChatBot:
             proposal = self.get_proposal()
             proposal_str = " ".join(proposal) if isinstance(proposal, list) else proposal
         
-        limited_doc_data = document_data[:50] if document_data else ""
-        combined_context = text[:200]
-        if limited_doc_data:
-            combined_context += f"\nDocs: {limited_doc_data}"
+        combined_context = text
+        if document_data:
+            combined_context += f"\n\nDocument context:\n{document_data[:3000]}"
         if proposal_str:
-            combined_context += f"\nProposal: {proposal_str[:50]}"
+            combined_context += f"\n\nProposal context:\n{proposal_str[:3000]}"
 
         template = ROLE_PROMPTS_FOLLOW_UP.get(self.role, ROLE_PROMPTS_FOLLOW_UP["user"])
         prompt = ChatPromptTemplate.from_template(template=template)
@@ -180,8 +159,8 @@ class ChatBot:
 
         inputs = {
             "text": combined_context,
-            "email_insights": email_ctx[:50],
-            "company_context": company_ctx[:50],
+            "email_insights": email_ctx,
+            "company_context": company_ctx,
         }
         
         ai_response = chain.invoke(inputs)
