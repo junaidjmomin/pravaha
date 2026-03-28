@@ -5,7 +5,7 @@ Returns data in the exact shape each frontend component expects.
 """
 
 from datetime import datetime, timedelta
-from utils.database import db
+from utils.database import APP_DB_NAME, Database
 
 
 def get_analytics_summary() -> dict:
@@ -18,7 +18,8 @@ def get_analytics_summary() -> dict:
     sixty_days_ago = now - timedelta(days=60)
     seven_days_ago = now - timedelta(days=7)
 
-    proposals_col = db.db["proposals"]
+    db = Database(APP_DB_NAME)
+    proposals_col = db.proposals_col
     chats_col = db.db["chats"]
     email_campaigns_col = db.db["email_campaigns"]
     calls_col = db.db["calls"]
