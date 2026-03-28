@@ -78,6 +78,39 @@ async def hubspot_callback(code: str, request: Request, state: str = ""):
         raise HTTPException(status_code=400, detail=f"OAuth failed: {e}")
 
 
+class ExchangeRequest(BaseModel):
+    code: str
+
+
+@router.post("/exchange")
+async def hubspot_exchange(
+    body: ExchangeRequest,
+    current_user: dict = Depends(get_current_user),
+    _: str = Depends(is_admin),
+):
+    """
+    Frontend sends the OAuth code here directly (no redirect chain).
+    The frontend callback page reads ?code= from the URL, then POSTs it here.
+    """
+    try:
+        token_data = exchange_code_for_tokens(body.code)
+        access_token = token_data["access_token"]
+        refresh_token = token_data.get("refresh_token", "")
+        expires_in = int(token_data.get("expires_in") or 1800)
+        expires_at = datetime.utcnow() + timedelta(seconds=expires_in)
+
+        portal = get_portal_info(access_token)
+        portal_id = str(portal.get("hub_id", ""))
+        user_id = current_user.get("email", portal.get("user_id", "unknown"))
+
+        db = Database(APP_DB_NAME)
+        db.save_crm_tokens(user_id, "hubspot", access_token, refresh_token, expires_at, portal_id)
+
+        return {"status": "connected", "portal_id": portal_id}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"OAuth failed: {e}")
+
+
 @router.delete("/disconnect")
 async def hubspot_disconnect(current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
     """Remove stored HubSpot tokens for the current user."""
