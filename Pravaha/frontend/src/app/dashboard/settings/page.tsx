@@ -281,11 +281,13 @@ export default function SettingsPage() {
   const connectHubSpot = async () => {
     setBusyAction("connect");
     try {
-      window.location.assign(`${API_BASE_URL}/admin/crm/connect`);
+      const { data } = await axios.get(`${API_BASE_URL}/admin/crm/connect_url`, {
+        headers: getAuthHeaders(),
+      });
+      window.location.assign(data.url);
     } catch (error: any) {
       const message = error?.response?.data?.detail || "Could not start HubSpot connection.";
       toast.error(message);
-    } finally {
       setBusyAction(null);
     }
   };

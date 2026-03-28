@@ -45,6 +45,13 @@ async def hubspot_connect(current_user: dict = Depends(get_current_user), _: str
     return RedirectResponse(url)
 
 
+@router.get("/connect_url")
+async def hubspot_connect_url(current_user: dict = Depends(get_current_user), _: str = Depends(is_admin)):
+    """Return the HubSpot OAuth URL as JSON so the frontend can redirect the browser itself."""
+    url = get_oauth_url(state=current_user.get("email", ""))
+    return {"url": url}
+
+
 @router.get("/callback")
 async def hubspot_callback(code: str, request: Request, state: str = ""):
     """
