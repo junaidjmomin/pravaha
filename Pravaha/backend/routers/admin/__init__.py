@@ -141,21 +141,44 @@ async def call_context(_: str = Depends(is_admin)):
 
 @router.post("/clear_seed_data")
 async def clear_seed_data(_: str = Depends(is_admin)):
-    """Remove seeded buyer_sessions, coaching_tips, and call_summaries from proposals."""
+    """Replace seeded buyer questions with laptop-relevant ones inside existing sessions."""
     from utils.database import APP_DB_NAME, Database
     from seed import BUYER_QUESTIONS
+    import random
+
+    LAPTOP_QUESTIONS = [
+        "What's the battery life on the Dell XPS 15?",
+        "Can I upgrade the RAM on the ThinkPad X1 Carbon?",
+        "Which laptop is best for video editing under $1500?",
+        "Do you have any gaming laptops with RTX 4060?",
+        "What's the warranty policy on refurbished laptops?",
+        "Is the MacBook Air M3 good for programming?",
+        "What's the difference between the i7 and i9 models?",
+        "Do these laptops come with Windows 11 Pro?",
+        "Can I get a bulk discount for 20 units for our office?",
+        "Which laptop has the best display for graphic design?",
+    ]
+
     db = Database(APP_DB_NAME)
-    # Clear all buyer_sessions whose messages contain seed questions
-    result = db.proposals_col.update_many(
-        {},
-        {"$set": {"buyer_sessions": []}}
-    )
-    # Clear seeded coaching tips
-    tips_deleted = db.db["coaching_tips"].delete_many({"source": "seed"}).deleted_count
-    return {
-        "proposals_cleared": result.modified_count,
-        "coaching_tips_deleted": tips_deleted,
-    }
+    seed_set = set(BUYER_QUESTIONS)
+    replaced = 0
+
+    proposals = list(db.proposals_col.find({"buyer_sessions": {"$exists": True, "$ne": []}}))
+    for proposal in proposals:
+        modified = False
+        for session in proposal.get("buyer_sessions", []):
+            for msg in session.get("messages", []):
+                if msg.get("role") == "user" and msg.get("content") in seed_set:
+                    msg["content"] = random.choice(LAPTOP_QUESTIONS)
+                    modified = True
+                    replaced += 1
+        if modified:
+            db.proposals_col.update_one(
+                {"_id": proposal["_id"]},
+                {"$set": {"buyer_sessions": proposal["buyer_sessions"]}}
+            )
+
+    return {"questions_replaced": replaced}
 
 
 @router.get("/call_status")
