@@ -1,4 +1,4 @@
-# Pravaha — Implementation Plan v2 (Codex-Ready)
+# Pravaha — Implementation Plan v2 (Codex-Ready...)
 
 > **Generated**: 2026-03-24
 > **Last Updated**: 2026-03-26
