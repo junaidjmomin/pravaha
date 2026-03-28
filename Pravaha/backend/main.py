@@ -240,7 +240,7 @@ allowed_origins = [
     origin.strip()
     for origin in os.getenv(
         "ALLOWED_ORIGINS",
-        "http://localhost:3000,https://pravaha.vercel.app",
+        "http://localhost:3000,https://pravaha.vercel.app,https://pravaha-ieee.vercel.app",
     ).split(",")
     if origin.strip()
 ]
