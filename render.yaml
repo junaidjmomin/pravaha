@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: pravaha
+    runtime: docker
+    dockerfilePath: ./Pravaha/backend/Dockerfile
+    dockerContext: ./Pravaha/backend
+    branch: main
+    envVars:
+      - key: PORT
+        value: 8000
