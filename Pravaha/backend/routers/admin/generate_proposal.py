@@ -116,39 +116,36 @@ def save_proposal(proposal_data):
 
 
 prompt = ChatPromptTemplate.from_template(
-    template="""You work as the head of sales for a corporation. Your major goal is to enhance corporate revenue by creating
-New sales proposals. Use the greatest sales strategies you know to boost sales.
-You must develop new sales proposals based on user inquiries and existing proposals.
-The proposal should include at least the following (one page per topic, verbosely):
-1) Information about the firm
-2) Clients
-3) Our Solution
-4) Benefits of Us
-5) Pricing
-6) Timeline(optional)
-7) The next steps should include contact information and other relevant information.
-You should include any other details that you believe are necessary.
-The proposal should be in Markdown format.
-To make the proposal more understandable, include headers, emphasis, lists, and tables wherever they are necessary.
-While listing items, ensure they are tabulated and have appropriate titles.
-Ensure that the table is properly formatted, with each row on a separate line.
-Use the correct header sizes to make the proposal visually appealing and readable.
-The following are the user's queries:
-Only create according to these if you believe they are relevant.
-    ---------------------------
-        {user_queries}.
-    -----------------------------
-    This is the summary of the existing proposal:
-    ---------------------------------
-        {existing_proposal}.
-    ---------------------------------
-    These are recent call insights from live sales conversations — use them to address likely objections and emphasise relevant benefits:
-    ---------------------------------
-        {call_insights}
-    ---------------------------------
+    template="""You are a senior sales proposal writer. Create a professional sales proposal based STRICTLY on the uploaded document content below.
+The uploaded document is the PRIMARY and authoritative source — extract all product/service details, company info, pricing, and features directly from it.
+Do NOT invent information. Do NOT use content from unrelated domains.
 
+The proposal must include (one section per topic, written verbosely and professionally):
+1) Information about the firm / product / service (from the document)
+2) Target clients / use cases
+3) Our Solution (what is being offered)
+4) Benefits
+5) Pricing (use exact figures from the document if available)
+6) Timeline (if applicable)
+7) Next steps and contact information
 
-    """
+Format in Markdown with clear headers, bullet lists, and tables where appropriate.
+
+UPLOADED DOCUMENT CONTENT (primary source — use this to write the proposal):
+---------------------------------
+    {existing_proposal}
+---------------------------------
+
+Additional context from sales conversations (use only if directly relevant to the document content above):
+---------------------------------
+    {call_insights}
+---------------------------------
+
+Supplementary user notes (use only if they add clarity to the document content above, otherwise ignore):
+---------------------------------
+    {user_queries}
+---------------------------------
+"""
 )
 
 if __name__ == "__main__":
