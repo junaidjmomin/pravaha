@@ -4,7 +4,6 @@ uvicorn==0.29.0
 starlette==0.37.2
 python-multipart==0.0.9
 pydantic==2.6.4
-pydantic_core==2.16.3
 email_validator==2.1.1
 
 # ── Auth & Security ──────────────────────────────────────────────────
