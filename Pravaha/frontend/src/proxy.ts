@@ -16,7 +16,11 @@ export function proxy(request: NextRequest) {
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE_NAME)?.value;
   const role = normalizeRole(request.cookies.get(AUTH_ROLE_COOKIE_NAME)?.value);
 
-  if (isProtectedPath(pathname) && !accessToken) {
+  // Use userRole cookie for auth check — accessToken is set on the backend domain
+  // and is not visible to Vercel's middleware. userRole is set on the frontend domain.
+  const isAuthenticated = !!(accessToken || role);
+
+  if (isProtectedPath(pathname) && !isAuthenticated) {
     const signInUrl = new URL("/sign-in", request.url);
     if (pathname !== "/") {
       signInUrl.searchParams.set("next", `${pathname}${search}`);
@@ -24,15 +28,15 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(signInUrl);
   }
 
-  if (accessToken && role && isAdminOnlyPath(pathname) && role !== "admin") {
+  if (isAuthenticated && role && isAdminOnlyPath(pathname) && role !== "admin") {
     return NextResponse.redirect(new URL(getDefaultHomeRoute(role), request.url));
   }
 
-  if (accessToken && role === "user" && isSalesTeamPath(pathname)) {
+  if (isAuthenticated && role === "user" && isSalesTeamPath(pathname)) {
     return NextResponse.redirect(new URL(getDefaultHomeRoute(role), request.url));
   }
 
-  if (accessToken && isAuthPage(pathname)) {
+  if (isAuthenticated && isAuthPage(pathname)) {
     return NextResponse.redirect(new URL(getDefaultHomeRoute(role), request.url));
   }
 
