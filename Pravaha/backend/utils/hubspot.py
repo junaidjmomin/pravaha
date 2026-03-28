@@ -163,8 +163,8 @@ def _resolve_sync_context(
 # ─── OAuth helpers ──────────────────────────────────────────────────────────
 
 def get_oauth_url(state: str = "") -> str:
-    client_id = os.getenv("HUBSPOT_CLIENT_ID", "")
-    redirect_uri = os.getenv("HUBSPOT_REDIRECT_URI", "")
+    client_id = os.getenv("HUBSPOT_CLIENT_ID", "").strip()
+    redirect_uri = os.getenv("HUBSPOT_REDIRECT_URI", "").strip()
     scopes = "crm.objects.contacts.write crm.objects.deals.write crm.objects.contacts.read"
     url = (
         f"https://app.hubspot.com/oauth/authorize"
@@ -179,7 +179,7 @@ def get_oauth_url(state: str = "") -> str:
 
 def exchange_code_for_tokens(code: str) -> dict:
     """Exchange OAuth code for access + refresh tokens."""
-    redirect_uri = os.getenv("HUBSPOT_REDIRECT_URI", "")
+    redirect_uri = os.getenv("HUBSPOT_REDIRECT_URI", "").strip()
     resp = requests.post(
         "https://api.hubapi.com/oauth/v1/token",
         data={
