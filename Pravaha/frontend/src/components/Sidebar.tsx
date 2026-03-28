@@ -21,41 +21,62 @@ import { PravahaLogo, PravahaLogoIcon } from "@/components/PravahaLogo";
 import axios from "axios";
 import { API_BASE_URL, getAuthHeaders } from "@/lib/api";
 
+import { AUTH_ROLE_KEY, type AuthRole } from "@/lib/route-access";
+
 type NavItem = {
   label: string;
   href: string;
   icon: React.ReactNode;
   badge?: string;
   badgeColor?: string;
+  /** Roles that can see this item. Omit to show to everyone. */
+  roles?: AuthRole[];
 };
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: <LuBarChart4 size={16} /> },
+  { label: "Dashboard", href: "/dashboard", icon: <LuBarChart4 size={16} />, roles: ["admin"] },
   { label: "AI Chat", href: "/chat", icon: <LuBrain size={16} />, badge: "AI", badgeColor: "#6366F1" },
-  { label: "PDF Ingestion", href: "/dashboard/pdf", icon: <FaFilePdf size={15} /> },
-  { label: "Agent Calls", href: "/dashboard/voice", icon: <LuVoicemail size={16} />, badge: "LIVE", badgeColor: "#22C55E" },
-  { label: "Mass Mail", href: "/dashboard/email", icon: <LuMailSearch size={16} /> },
-  { label: "Proposals", href: "/dashboard/proposals", icon: <LuFileText size={16} />, badge: "NEW", badgeColor: "#FF6B9D" },
-  { label: "Sales Coach", href: "/salesteam_chatbot", icon: <LuBrain size={16} /> },
-  { label: "Coaching Hub", href: "/dashboard/coaching", icon: <LuZap size={16} />, badge: "NEW", badgeColor: "#6366F1" },
-  { label: "Settings", href: "/dashboard/settings", icon: <LuSettings2 size={16} /> },
+  { label: "PDF Ingestion", href: "/dashboard/pdf", icon: <FaFilePdf size={15} />, roles: ["admin"] },
+  { label: "Agent Calls", href: "/dashboard/voice", icon: <LuVoicemail size={16} />, badge: "LIVE", badgeColor: "#22C55E", roles: ["admin"] },
+  { label: "Mass Mail", href: "/dashboard/email", icon: <LuMailSearch size={16} />, roles: ["admin"] },
+  { label: "Proposals", href: "/dashboard/proposals", icon: <LuFileText size={16} />, badge: "NEW", badgeColor: "#FF6B9D", roles: ["admin"] },
+  { label: "Sales Coach", href: "/salesteam_chatbot", icon: <LuBrain size={16} />, roles: ["admin", "team"] },
+  { label: "Coaching Hub", href: "/dashboard/coaching", icon: <LuZap size={16} />, badge: "NEW", badgeColor: "#6366F1", roles: ["admin"] },
+  { label: "Settings", href: "/dashboard/settings", icon: <LuSettings2 size={16} />, roles: ["admin"] },
 ];
 
 const MOBILE_NAV: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: <LuBarChart4 size={20} /> },
+  { label: "Dashboard", href: "/dashboard", icon: <LuBarChart4 size={20} />, roles: ["admin"] },
   { label: "Chat", href: "/chat", icon: <LuBrain size={20} /> },
-  { label: "Proposals", href: "/dashboard/proposals", icon: <LuFileText size={20} /> },
-  { label: "Email", href: "/dashboard/email", icon: <LuMailSearch size={20} /> },
-  { label: "Voice", href: "/dashboard/voice", icon: <LuVoicemail size={20} /> },
+  { label: "Proposals", href: "/dashboard/proposals", icon: <LuFileText size={20} />, roles: ["admin"] },
+  { label: "Coach", href: "/salesteam_chatbot", icon: <LuZap size={20} />, roles: ["admin", "team"] },
+  { label: "Email", href: "/dashboard/email", icon: <LuMailSearch size={20} />, roles: ["admin"] },
+  { label: "Voice", href: "/dashboard/voice", icon: <LuVoicemail size={20} />, roles: ["admin"] },
 ];
+
+const filterByRole = (items: NavItem[], role: AuthRole): NavItem[] =>
+  items.filter((item) => !item.roles || item.roles.includes(role));
 
 export const Sidebar = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [role, setRole] = useState<AuthRole>("user");
   const pathname = usePathname();
   const router = useRouter();
+
+  // Read role from localStorage on mount
+  useEffect(() => {
+    const stored = localStorage.getItem(AUTH_ROLE_KEY);
+    if (stored === "admin" || stored === "team" || stored === "user") {
+      setRole(stored);
+    }
+  }, []);
+
+  const isAdmin = role === "admin";
+  const visibleNav = filterByRole(NAV_ITEMS, role);
+  const visibleMobileNav = filterByRole(MOBILE_NAV, role);
 
   const isActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
@@ -86,10 +107,11 @@ export const Sidebar = () => {
   }, []);
 
   useEffect(() => {
+    if (!isAdmin) return;
     fetchUnreadCount();
     const interval = setInterval(fetchUnreadCount, 30000);
     return () => clearInterval(interval);
-  }, [fetchUnreadCount]);
+  }, [fetchUnreadCount, isAdmin]);
 
   const handleLogout = async () => {
     await clearAuthSession();
@@ -100,7 +122,7 @@ export const Sidebar = () => {
     <>
     {/* Mobile bottom tab bar */}
     <nav className="fixed bottom-0 left-0 right-0 z-50 flex md:hidden items-center justify-around bg-white border-t-2 border-black py-2">
-      {MOBILE_NAV.map((item) => {
+      {visibleMobileNav.map((item) => {
         const active = isActive(item.href);
         return (
           <Link
@@ -186,7 +208,7 @@ export const Sidebar = () => {
 
       {/* Nav Items */}
       <nav style={{ flex: 1, padding: "12px 10px", display: "flex", flexDirection: "column", gap: "4px", overflowY: "auto" }}>
-        {NAV_ITEMS.map((item) => {
+        {visibleNav.map((item) => {
           const active = isActive(item.href);
           return (
             <Link
@@ -252,8 +274,8 @@ export const Sidebar = () => {
         })}
       </nav>
 
-      {/* Notification Bell */}
-      <div style={{ padding: "0 10px", marginBottom: "8px", position: "relative" }}>
+      {/* Notification Bell — admin only */}
+      {isAdmin && <div style={{ padding: "0 10px", marginBottom: "8px", position: "relative" }}>
         <button
           onClick={() => { setShowNotifPanel((v) => !v); if (!showNotifPanel) fetchNotifications(); }}
           title="Notifications"
@@ -338,7 +360,7 @@ export const Sidebar = () => {
             </div>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* AI Badge Strip */}
       {!collapsed && (
