@@ -4,7 +4,7 @@
 
 Pravaha is an AI-powered sales automation platform with a **FastAPI** backend and **Next.js** frontend. It provides role-based AI chat, proposal generation, voice call coaching, CRM integration, email campaigns, and analytics dashboards.
 
-## Repository Structur
+## Repository Structure
 
 
 ```
