@@ -233,4 +233,4 @@ After re-login:
 If still failing:
 - Check DevTools Console for errors
 - Check DevTools Network tab for the actual HTTP status code
-- Check backend terminal for Python tracebacks
+- Check backend terminal for python trace-back
