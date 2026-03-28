@@ -155,10 +155,9 @@ async def buyer_chat(proposal_id: str, body: BuyerChatRequest):
 
     document_data = _proposal_context(proposal, body.session_id)
 
-    # Get AI response
+    # Get AI response — pass proposal content only via proposal_context to avoid duplication
     ai_response = bot.invoke(
         text=body.message,
-        document_data=document_data[:5000],
         proposal_context=document_data[:5000],
         include_all_proposals=False,
         persist_session=False,

@@ -12,14 +12,7 @@ from utils.database import Database
 
 dotenv.load_dotenv()
 
-# Role-based system prompt templates - FIRST MESSAGE
-ROLE_PROMPTS_FIRST = {
-    "user": """Hello again. I'm Pravaha, your product assistant. How can I help you?""",
-    "team": """Hello! I'm Pravaha, your sales coach. What objection or question do we need to tackle?""",
-    "admin": """Hello! I'm Pravaha, your sales intelligence expert. What insights do you need?""",
-}
-
-# Role-based system prompt templates - FOLLOW UP MESSAGES
+# Role-based system prompt templates
 ROLE_PROMPTS_FOLLOW_UP = {
     "user": """You are a helpful product assistant. Follow this simple universal flow:
 
