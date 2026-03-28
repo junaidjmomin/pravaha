@@ -242,6 +242,13 @@ async def proposal_engagement(proposal_id: str, _: str = Depends(is_admin)):
     return data
 
 
+@router.get("/{proposal_id}/section-dwell")
+async def section_dwell_summary(proposal_id: str, _: str = Depends(is_admin)):
+    """Aggregated per-section dwell time across all viewers for a proposal."""
+    db = Database(APP_DB_NAME)
+    return {"proposal_id": proposal_id, "sections": db.get_section_dwell_summary(proposal_id)}
+
+
 @router.delete("/{proposal_id}")
 async def archive_proposal(proposal_id: str, _: str = Depends(is_admin)):
     """Archive (soft-delete) a proposal."""

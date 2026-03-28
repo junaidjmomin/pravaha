@@ -1648,6 +1648,83 @@ class Database:
         )
 
 
+    # ── Section Dwell Tracking ──────────────────────────────────────────────
+
+    def upsert_section_dwell(
+        self,
+        proposal_id: str,
+        viewer_session: str,
+        sections: Dict[str, int],
+        page_total_seconds: int = 0,
+    ) -> Dict[str, Any]:
+        """Atomically increment per-section dwell seconds for a viewer session."""
+        now = self._now()
+        inc_fields: Dict[str, Any] = {"page_total_seconds": page_total_seconds, "beacons_received": 1}
+        set_fields: Dict[str, Any] = {"last_updated": now}
+
+        for section_id, seconds in sections.items():
+            safe_key = section_id.replace(".", "_")  # mongo doesn't allow dots in keys
+            inc_fields[f"sections.{safe_key}.total_seconds"] = seconds
+            set_fields[f"sections.{safe_key}.last_updated"] = now
+
+        self.db["section_dwell"].update_one(
+            {"proposal_id": proposal_id, "viewer_session": viewer_session},
+            {
+                "$inc": inc_fields,
+                "$set": set_fields,
+                "$setOnInsert": {"first_seen": now},
+            },
+            upsert=True,
+        )
+        return self._clean_doc(
+            self.db["section_dwell"].find_one(
+                {"proposal_id": proposal_id, "viewer_session": viewer_session},
+                {"_id": 0},
+            )
+        ) or {}
+
+    def get_section_dwell_summary(self, proposal_id: str) -> List[Dict[str, Any]]:
+        """Aggregate section dwell data across all viewer sessions for a proposal."""
+        docs = list(
+            self.db["section_dwell"].find(
+                {"proposal_id": proposal_id}, {"_id": 0, "sections": 1, "viewer_session": 1}
+            )
+        )
+        if not docs:
+            return []
+
+        # Aggregate: section_id -> {total_seconds, unique_viewers set}
+        agg: Dict[str, Dict[str, Any]] = {}
+        for doc in docs:
+            viewer = doc.get("viewer_session", "")
+            for section_id, data in (doc.get("sections") or {}).items():
+                seconds = data.get("total_seconds", 0) if isinstance(data, dict) else 0
+                if section_id not in agg:
+                    agg[section_id] = {"total_seconds": 0, "viewers": set()}
+                agg[section_id]["total_seconds"] += seconds
+                agg[section_id]["viewers"].add(viewer)
+
+        result = [
+            {
+                "section_id": section_id,
+                "total_seconds": info["total_seconds"],
+                "unique_viewers": len(info["viewers"]),
+            }
+            for section_id, info in agg.items()
+        ]
+        result.sort(key=lambda x: x["total_seconds"], reverse=True)
+        return result
+
+    def get_section_dwell_by_session(
+        self, proposal_id: str, viewer_session: str
+    ) -> Optional[Dict[str, Any]]:
+        return self._clean_doc(
+            self.db["section_dwell"].find_one(
+                {"proposal_id": proposal_id, "viewer_session": viewer_session},
+                {"_id": 0},
+            )
+        )
+
     # ── Notifications ──────────────────────────────────────────────────────
 
     def create_notification(

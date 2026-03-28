@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import DOMPurify from "dompurify";
 import { useParams } from "next/navigation";
@@ -73,6 +73,7 @@ export default function ProposalPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const setLocalTranscript = useCallback(
     (activeSessionId: string, nextMessages: ChatMessage[]) => {
@@ -149,6 +150,121 @@ export default function ProposalPage() {
     void loadProposal();
     void recordView(activeSession);
   }, [loadProposal, proposalId, recordView]);
+
+  // ─── Section Dwell Tracking ──────────────────────────────────────────
+  useEffect(() => {
+    if (loading || !html || !proposalId || !sessionId) return;
+
+    const container = contentRef.current;
+    if (!container) return;
+
+    // Discover sections from h2/h3 headings inside the rendered proposal HTML
+    const headings = container.querySelectorAll("h2, h3");
+    if (headings.length === 0) {
+      // No headings → track the whole page as one section
+      headings.length === 0; // no-op; we'll track "full-page" below
+    }
+
+    const slugify = (text: string) =>
+      text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "untitled";
+
+    // Map each heading to a section ID
+    const sectionIds: string[] = [];
+    const elements: Element[] = [];
+
+    if (headings.length === 0) {
+      // Treat the entire container as one section
+      sectionIds.push("full-page");
+      elements.push(container);
+    } else {
+      headings.forEach((el) => {
+        const id = el.id || slugify(el.textContent || "");
+        sectionIds.push(id);
+        elements.push(el);
+      });
+    }
+
+    // Track which sections are currently visible
+    const visibleSections = new Set<string>();
+    // Accumulate seconds per section since last beacon
+    const dwellAccum: Record<string, number> = {};
+    let pageTotalAccum = 0;
+    sectionIds.forEach((id) => (dwellAccum[id] = 0));
+
+    // IntersectionObserver watches headings within the scrollable container
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const idx = elements.indexOf(entry.target);
+          if (idx === -1) return;
+          const sId = sectionIds[idx];
+          if (entry.isIntersecting) {
+            visibleSections.add(sId);
+          } else {
+            visibleSections.delete(sId);
+          }
+        });
+      },
+      { root: container, threshold: 0 }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+
+    // Every second, increment visible sections
+    const tickInterval = setInterval(() => {
+      if (document.hidden) return; // don't count if tab is backgrounded
+      pageTotalAccum += 1;
+      visibleSections.forEach((sId) => {
+        dwellAccum[sId] = (dwellAccum[sId] || 0) + 1;
+      });
+    }, 1000);
+
+    // Beacon sender: every 30s, send accumulated data
+    const sendBeacon = () => {
+      const hasData = pageTotalAccum > 0 || Object.values(dwellAccum).some((v) => v > 0);
+      if (!hasData) return;
+
+      const payload = JSON.stringify({
+        viewer_session: sessionId,
+        sections: { ...dwellAccum },
+        page_total_seconds: pageTotalAccum,
+      });
+
+      // Reset accumulators BEFORE sending (so we don't lose data if send is slow)
+      sectionIds.forEach((id) => (dwellAccum[id] = 0));
+      pageTotalAccum = 0;
+
+      // Use sendBeacon for reliability (fires even on page close)
+      const blob = new Blob([payload], { type: "application/json" });
+      const sent = navigator.sendBeacon?.(`${API_BASE_URL}/proposal/${proposalId}/section_dwell`, blob);
+      if (!sent) {
+        // Fallback to fetch fire-and-forget
+        fetch(`${API_BASE_URL}/proposal/${proposalId}/section_dwell`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          keepalive: true,
+        }).catch(() => {});
+      }
+    };
+
+    const beaconInterval = setInterval(sendBeacon, 30000);
+
+    // Final beacon on page unload
+    const handleUnload = () => sendBeacon();
+    window.addEventListener("beforeunload", handleUnload);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") sendBeacon();
+    });
+
+    return () => {
+      observer.disconnect();
+      clearInterval(tickInterval);
+      clearInterval(beaconInterval);
+      window.removeEventListener("beforeunload", handleUnload);
+      sendBeacon(); // flush remaining data on cleanup
+    };
+  }, [loading, html, proposalId, sessionId]);
 
   const saveLead = () => {
     const trimmedName = buyerName.trim();
@@ -277,7 +393,7 @@ export default function ProposalPage() {
                   <span>{title}</span>
                   <span>{createdAt ? new Date(createdAt).toLocaleString() : proposalId}</span>
                 </div>
-                <div className="relative max-h-[calc(100vh-240px)] overflow-auto bg-white p-4 prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
+                <div ref={contentRef} className="relative max-h-[calc(100vh-240px)] overflow-auto bg-white p-4 prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
               </div>
             )}
           </section>

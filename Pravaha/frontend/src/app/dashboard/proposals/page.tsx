@@ -99,6 +99,12 @@ type Engagement = {
   }>;
 };
 
+type SectionDwell = {
+  section_id: string;
+  total_seconds: number;
+  unique_viewers: number;
+};
+
 type RevisionSuggestion = {
   suggestion_id: string;
   section_name?: string;
@@ -139,6 +145,7 @@ export default function ProposalsPage() {
   const [mutatingSuggestionId, setMutatingSuggestionId] = useState<string | null>(null);
   const [generatingSuggestions, setGeneratingSuggestions] = useState(false);
   const [regeneratingSection, setRegeneratingSection] = useState("");
+  const [sectionDwell, setSectionDwell] = useState<SectionDwell[]>([]);
   const router = useRouter();
   const refreshRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -196,6 +203,15 @@ export default function ProposalsPage() {
     }
   };
 
+  const loadSectionDwell = async (proposalId: string) => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/admin/proposals/${proposalId}/section-dwell`, { headers: headers() });
+      setSectionDwell(Array.isArray(response.data?.sections) ? response.data.sections : []);
+    } catch {
+      setSectionDwell([]);
+    }
+  };
+
   const loadEngagement = async (proposalId: string) => {
     setSelectedProposalId(proposalId);
     try {
@@ -205,6 +221,7 @@ export default function ProposalsPage() {
       setEngagement(null);
       toast.error("Could not load engagement details.");
     }
+    await loadSectionDwell(proposalId);
   };
 
   const loadSuggestions = async (proposalId: string) => {
@@ -762,6 +779,59 @@ export default function ProposalsPage() {
                 </div>
               </div>
             </div>
+
+            {/* ── Section Dwell Heatmap ─────────────────── */}
+            {sectionDwell.length > 0 && (
+              <div className="rounded-2xl border-2 border-black bg-white p-5 shadow-[4px_4px_0px_#000]">
+                <div className="text-xs font-black uppercase tracking-[0.35em] text-slate-500">Section Dwell Time</div>
+                <h3 className="mt-1 text-lg font-black text-slate-950">Where buyers spend time</h3>
+                <div className="mt-4 space-y-2">
+                  {(() => {
+                    const maxSeconds = Math.max(...sectionDwell.map((s) => s.total_seconds), 1);
+                    const fmtTime = (s: number) => {
+                      if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+                      if (s >= 60) return `${Math.floor(s / 60)}m ${s % 60}s`;
+                      return `${s}s`;
+                    };
+                    const heatColor = (ratio: number) => {
+                      if (ratio > 0.66) return { bg: "bg-rose-100", bar: "bg-rose-400", border: "border-rose-300" };
+                      if (ratio > 0.33) return { bg: "bg-amber-50", bar: "bg-amber-400", border: "border-amber-300" };
+                      return { bg: "bg-slate-50", bar: "bg-slate-400", border: "border-slate-300" };
+                    };
+                    return sectionDwell.map((section) => {
+                      const ratio = section.total_seconds / maxSeconds;
+                      const colors = heatColor(ratio);
+                      return (
+                        <div
+                          key={section.section_id}
+                          className={`rounded-xl border-2 border-black ${colors.bg} p-3`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-black text-slate-950 capitalize">
+                              {section.section_id.replace(/-/g, " ")}
+                            </span>
+                            <div className="flex gap-2 text-[10px] font-black uppercase tracking-[0.15em]">
+                              <span className={`rounded-full border-2 ${colors.border} px-2 py-0.5`}>
+                                {fmtTime(section.total_seconds)}
+                              </span>
+                              <span className="rounded-full border-2 border-black bg-cyan-200 px-2 py-0.5">
+                                {section.unique_viewers} viewer{section.unique_viewers !== 1 ? "s" : ""}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="mt-2 h-2 w-full rounded-full border border-black bg-white overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${colors.bar} transition-all`}
+                              style={{ width: `${Math.max(ratio * 100, 2)}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-3">
               {engagement.buyer_sessions.length ? (

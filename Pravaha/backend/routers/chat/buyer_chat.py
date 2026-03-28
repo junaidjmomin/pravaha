@@ -34,6 +34,12 @@ class ProposalViewRequest(BaseModel):
     referrer: str | None = None
 
 
+class SectionDwellRequest(BaseModel):
+    viewer_session: str
+    sections: dict[str, int]  # section_id -> seconds since last beacon
+    page_total_seconds: int = 0
+
+
 def _strip_html(html_content: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", unescape(html_content or ""))).strip()
 
@@ -197,6 +203,53 @@ async def record_view(proposal_id: str, request: Request, body: ProposalViewRequ
     except Exception:
         pass
     return {"status": "recorded"}
+
+
+@router.post("/{proposal_id}/section_dwell")
+async def record_section_dwell(proposal_id: str, body: SectionDwellRequest):
+    """
+    No-auth endpoint. The buyer's browser sends periodic beacons with
+    per-section dwell times (seconds). These are accumulated in MongoDB
+    and feed the engagement scoring engine.
+    """
+    db = Database(APP_DB_NAME)
+
+    # Verify proposal exists
+    proposal = db.get_proposal_by_id(proposal_id)
+    if not proposal:
+        raise HTTPException(status_code=404, detail="Proposal not found")
+
+    if not body.sections and body.page_total_seconds <= 0:
+        return {"status": "skipped"}
+
+    # Read previous cumulative page seconds for this session (for minute-boundary check)
+    prev_doc = db.get_section_dwell_by_session(proposal_id, body.viewer_session)
+    prev_total = (prev_doc or {}).get("page_total_seconds", 0)
+
+    # Store the dwell data (atomic increment)
+    db.upsert_section_dwell(
+        proposal_id=proposal_id,
+        viewer_session=body.viewer_session,
+        sections=body.sections,
+        page_total_seconds=body.page_total_seconds,
+    )
+
+    # Feed engagement scoring: emit one event per new full minute on page
+    new_total = prev_total + body.page_total_seconds
+    prev_minutes = prev_total // 60
+    new_minutes = new_total // 60
+
+    if new_minutes > prev_minutes:
+        from utils.engagement import record_buyer_event
+
+        for _ in range(new_minutes - prev_minutes):
+            record_buyer_event(
+                proposal_id,
+                "time_on_page_minute",
+                extra={"viewer_session": body.viewer_session},
+            )
+
+    return {"status": "recorded", "page_total_seconds": new_total}
 
 
 @router.get("/{proposal_id}")
