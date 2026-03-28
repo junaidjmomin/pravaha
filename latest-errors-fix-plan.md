@@ -6,7 +6,7 @@
 
 ---
 
-## Issue 1: Wrong bcrypt version
+## Issue 1: Wrong bcrypt versions
 
 ### Files
 - `AGENTS.md` (root, line 85)
@@ -74,7 +74,7 @@ The codebase has **40+ direct `Database()` instantiations** across routers and u
 - The `Database` class in `utils/database.py` is a singleton — import `db` from there, do not instantiate new `Database()` objects in routers.
 ```
 
-### Fixed text
+### Fixed text...
 ```
 - `utils/database.py` exports two singletons: `db` (legacy `pravaha` DB) and `app_db` (`pravaha_app` DB). Many routers also instantiate `Database(APP_DB_NAME)` directly — this is the established pattern. See `Pravaha/AGENTS.md` for dual-database compatibility notes.
 ```
@@ -132,7 +132,7 @@ Next.js 14.2.3   (ABSTRACT.md, Pravaha/INDEX.md)
 
 ### Fixed text
 ```
-Next.js 16.2
+Next.js 16.2.
 ```
 
 ---
