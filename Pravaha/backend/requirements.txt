@@ -4,7 +4,7 @@ uvicorn==0.29.0
 starlette==0.37.2
 python-multipart==0.0.9
 pydantic==2.6.4
-email_validator==2.1.1
+email-validator==2.1.1
 
 # ── Auth & Security ──────────────────────────────────────────────────
 python-jose[cryptography]==3.3.0
@@ -15,7 +15,6 @@ itsdangerous==2.1.2
 # ── Database ─────────────────────────────────────────────────────────
 pymongo==4.7.0
 dnspython==2.6.1
-bson>=0.5.10
 
 # ── LLM / AI ────────────────────────────────────────────────────────
 langchain==0.1.13
