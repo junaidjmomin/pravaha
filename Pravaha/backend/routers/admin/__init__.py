@@ -1,6 +1,5 @@
 # routers/admin.py
 import base64
-import inspect
 import os
 import re
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
@@ -82,7 +81,8 @@ async def upload_pdf(pdf_file: UploadFile, _: str = Depends(is_admin)):
 
 @router.post("/update_selected_docs")
 async def selected_document_list(filenames: List[str], _: str = Depends(is_admin)):
-    copy_files_if_exist(filenames)
+    result = copy_files_if_exist(filenames)
+    return result or {"status": "ok", "filenames": filenames}
 
 
 # ingest the pdfs
@@ -217,8 +217,6 @@ async def search(
         try:
             from utils.vectorbase import query_index
             docs = query_index(q)
-            if inspect.isawaitable(docs):
-                docs = await docs
             if docs:
                 results.append(
                     {

@@ -314,7 +314,8 @@ Provide a clear, concise summary."""
         )
 
         chain = LLMChain(llm=llm, prompt=prompt)
-        summary = chain.run(transcript=transcript)
+        summary = chain.invoke({"transcript": transcript})
+        summary = summary.get("text", str(summary)) if isinstance(summary, dict) else str(summary)
 
         return {
             "summary": summary,

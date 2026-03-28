@@ -53,7 +53,8 @@ def analyze_utterance(utterance: str) -> dict:
         return {"type": "none"}
 
     try:
-        result = coaching_chain.run({"utterance": utterance})
+        result = coaching_chain.invoke({"utterance": utterance})
+        result = result.get("text", str(result)) if isinstance(result, dict) else str(result)
         result = result.strip()
         # Extract JSON object regardless of surrounding markdown or text
         match = re.search(r'\{.*\}', result, re.DOTALL)
