@@ -379,7 +379,7 @@ Initializes FastAPI app, registers all routers, configures CORS and session midd
 All endpoints require JWT authentication. Prefix: `/admin`
 
 #### Core Admin (`__init__.py`)
-| Method | Path | Description |
+| Method | Path | Description |...
 |---|---|---|
 | GET | `/admin/` | Health check |
 | POST | `/admin/upload_pdf` | Upload PDF file |
@@ -423,7 +423,7 @@ All endpoints require JWT authentication. Prefix: `/admin`
 Provides AI-driven sales insights: daily briefs, next-best-action recommendations, deal health scoring, objection pattern analysis.
 
 #### Automations (`automations.py`)
-Manages workflow automation: auto-send proposals on triggers, follow-up sequences, lead routing rules.
+Manages workflow automation: auto-send proposals on triggers, follow-up sequences, lead routing rules....
 
 ---
 
