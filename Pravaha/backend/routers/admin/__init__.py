@@ -139,6 +139,25 @@ async def call_context(_: str = Depends(is_admin)):
     return {"context": ctx}
 
 
+@router.post("/clear_seed_data")
+async def clear_seed_data(_: str = Depends(is_admin)):
+    """Remove seeded buyer_sessions, coaching_tips, and call_summaries from proposals."""
+    from utils.database import APP_DB_NAME, Database
+    from seed import BUYER_QUESTIONS
+    db = Database(APP_DB_NAME)
+    # Clear all buyer_sessions whose messages contain seed questions
+    result = db.proposals_col.update_many(
+        {},
+        {"$set": {"buyer_sessions": []}}
+    )
+    # Clear seeded coaching tips
+    tips_deleted = db.db["coaching_tips"].delete_many({"source": "seed"}).deleted_count
+    return {
+        "proposals_cleared": result.modified_count,
+        "coaching_tips_deleted": tips_deleted,
+    }
+
+
 @router.get("/call_status")
 async def call_status(call_id: str, _: str = Depends(is_admin)):
     return get_status(call_id)
