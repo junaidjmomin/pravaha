@@ -179,19 +179,31 @@ def get_oauth_url(state: str = "") -> str:
 
 def exchange_code_for_tokens(code: str) -> dict:
     """Exchange OAuth code for access + refresh tokens."""
+    redirect_uri = os.getenv("HUBSPOT_REDIRECT_URI", "")
     resp = requests.post(
         "https://api.hubapi.com/oauth/v1/token",
         data={
             "grant_type": "authorization_code",
             "client_id": os.getenv("HUBSPOT_CLIENT_ID", ""),
             "client_secret": os.getenv("HUBSPOT_CLIENT_SECRET", ""),
-            "redirect_uri": os.getenv("HUBSPOT_REDIRECT_URI", ""),
+            "redirect_uri": redirect_uri,
             "code": code,
         },
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         timeout=10,
     )
-    resp.raise_for_status()
+    if not resp.ok:
+        try:
+            detail = resp.json()
+            msg = detail.get("message") or detail.get("error_description") or resp.text
+            error = detail.get("error") or detail.get("status") or ""
+        except Exception:
+            msg = resp.text
+            error = ""
+        raise ValueError(
+            f"HubSpot token exchange failed [{resp.status_code}] {error}: {msg} "
+            f"(redirect_uri used: {redirect_uri})"
+        )
     return resp.json()
 
 
