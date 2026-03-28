@@ -100,7 +100,7 @@ function formatTime(value?: string) {
 export function VoiceCall() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [script, setScript] = useState(DEFAULT_SCRIPT);
-  const [context, setContext] = useState("Use the active proposal and document context.");
+  const [context, setContext] = useState("Loading proposal context...");
   const [loading, setLoading] = useState(false);
   const [callId, setCallId] = useState<string | null>(null);
   const [status, setStatus] = useState<CallStatus | null>(null);
@@ -229,6 +229,19 @@ export function VoiceCall() {
   useEffect(() => {
     void loadCallInsights();
   }, [loadCallInsights]);
+
+  // Auto-load proposal + company context for the call agent
+  useEffect(() => {
+    (async () => {
+      try {
+        const response = await axios.get(`${API_BASE_URL}/admin/call_context`, { headers: getAuthHeaders() });
+        const ctx = response.data?.context || "";
+        setContext(ctx || "No proposal context available. Upload and generate a proposal first.");
+      } catch {
+        setContext("Could not load proposal context.");
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     if (!callId) return;

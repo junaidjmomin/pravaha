@@ -131,6 +131,14 @@ async def call_user(request: CallRequest, _: str = Depends(is_admin)):
     return call(request.phone_number, "User", request.script, request.context)
 
 
+@router.get("/call_context")
+async def call_context(_: str = Depends(is_admin)):
+    """Return auto-generated proposal + company context for the call agent."""
+    from utils.call import get_proposal_context_for_call
+    ctx = get_proposal_context_for_call()
+    return {"context": ctx}
+
+
 @router.get("/call_status")
 async def call_status(call_id: str, _: str = Depends(is_admin)):
     return get_status(call_id)

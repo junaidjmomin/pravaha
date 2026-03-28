@@ -245,6 +245,48 @@ def _normalise_summary(call: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def get_proposal_context_for_call() -> str:
+    """Build proposal + company context for the call agent."""
+    db = Database(APP_DB_NAME)
+    parts: list[str] = []
+
+    # Latest proposal content
+    proposals = list(
+        db.proposals_col.find({}, {"_id": 0, "markdown_content": 1, "html_content": 1, "title": 1, "documents_used": 1})
+        .sort("created_at", -1)
+        .limit(1)
+    )
+    if proposals:
+        p = proposals[0]
+        title = p.get("title") or "Untitled"
+        content = p.get("markdown_content") or ""
+        if not content:
+            from html import unescape
+            content = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", unescape(p.get("html_content", "")))).strip()
+        docs = p.get("documents_used") or []
+        parts.append(f"PROPOSAL: {title}")
+        if docs:
+            parts.append(f"Source documents: {', '.join(docs)}")
+        if content:
+            parts.append(f"Proposal content:\n{content[:4000]}")
+
+    # Company profile
+    onboarding = db.get_onboarding("admin") or {}
+    company_parts = []
+    if onboarding.get("company_name"):
+        company_parts.append(f"Company: {onboarding['company_name']}")
+    if onboarding.get("company_description"):
+        company_parts.append(f"Description: {onboarding['company_description']}")
+    if onboarding.get("industry"):
+        company_parts.append(f"Industry: {onboarding['industry']}")
+    if onboarding.get("website"):
+        company_parts.append(f"Website: {onboarding['website']}")
+    if company_parts:
+        parts.append("COMPANY INFO: " + " | ".join(company_parts))
+
+    return "\n\n".join(parts) if parts else ""
+
+
 def handle_call(phone_number: str, name: str, system_prompt: str, context: str = "") -> Dict[str, Any]:
     # ── Validate Twilio credentials ──────────────────────────────────────────
     twilio_sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
@@ -278,6 +320,11 @@ def handle_call(phone_number: str, name: str, system_prompt: str, context: str =
                 "Use E.164 format, e.g. +918269336982 for India or +12125551234 for US."
             ),
         )
+
+    # Auto-enrich context with proposal and company data
+    proposal_ctx = get_proposal_context_for_call()
+    if proposal_ctx:
+        context = f"{context}\n\n{proposal_ctx}".strip() if context else proposal_ctx
 
     api_base_url = os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/")
     webhook_url = f"{api_base_url}/webhook/vapi"
