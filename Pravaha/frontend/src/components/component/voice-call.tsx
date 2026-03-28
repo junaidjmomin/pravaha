@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import axios from "axios";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
 type CallStatus = {
@@ -73,6 +73,20 @@ type CallInsights = {
   recent_calls?: CallStatus[];
 };
 
+interface CoachingTip {
+  type: "objection" | "question" | "signal" | "info_request" | "none";
+  detected?: string;
+  suggested_response?: string;
+  relevant_document?: string;
+  urgency?: "high" | "medium" | "low";
+  timestamp?: string;
+}
+
+type CoachingSocketPayload =
+  | { event?: "transcript"; transcript?: { role?: string; text?: string; timestamp?: string } }
+  | { event?: "coaching_tip"; tip?: CoachingTip }
+  | CoachingTip;
+
 const DEFAULT_SCRIPT = `You are a sales assistant whose primary purpose is to increase the company sales using the proposal context.
 Ask concise discovery questions, handle objections naturally, and keep responses to 2-3 lines.
 Use a friendly call style with light acknowledgement words like "hmmm" and "I understand" when appropriate.`;
@@ -94,8 +108,14 @@ export function VoiceCall() {
   const [history, setHistory] = useState<CallHistoryItem[]>([]);
   const [refreshingSummary, setRefreshingSummary] = useState(false);
   const [copiedCrmNote, setCopiedCrmNote] = useState(false);
+  const [coachingTips, setCoachingTips] = useState<CoachingTip[]>([]);
   const [liveTranscript, setLiveTranscript] = useState<LiveTranscriptEntry[]>([]);
+  const [coachingPanelOpen, setCoachingPanelOpen] = useState(true);
+  const [pendingCoachingTips, setPendingCoachingTips] = useState(0);
+  const [wsConnected, setWsConnected] = useState(false);
   const [callInsights, setCallInsights] = useState<CallInsights | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const coachingPanelOpenRef = useRef(true);
 
   const isTerminal = useMemo(
     () => ["completed", "ended", "done", "failed", "canceled"].includes((status?.status || "").toLowerCase()),
@@ -110,6 +130,13 @@ export function VoiceCall() {
     summary?.automation_followups ||
     summary?.follow_up_actions ||
     [];
+
+  useEffect(() => {
+    coachingPanelOpenRef.current = coachingPanelOpen;
+    if (coachingPanelOpen) {
+      setPendingCoachingTips(0);
+    }
+  }, [coachingPanelOpen]);
 
   const normalizeTranscriptEntry = useCallback(
     (entry: { role?: string; text?: string; timestamp?: string }): LiveTranscriptEntry | null => {
@@ -131,6 +158,21 @@ export function VoiceCall() {
         .map((entry) => normalizeTranscriptEntry(entry))
         .filter((entry): entry is LiveTranscriptEntry => Boolean(entry));
       setLiveTranscript(normalized);
+    },
+    [normalizeTranscriptEntry]
+  );
+
+  const appendLiveTranscript = useCallback(
+    (entry: { role?: string; text?: string; timestamp?: string }) => {
+      const normalized = normalizeTranscriptEntry(entry);
+      if (!normalized) return;
+      setLiveTranscript((current) => {
+        const last = current[current.length - 1];
+        if (last && last.role === normalized.role && last.text === normalized.text) {
+          return [...current.slice(0, -1), normalized];
+        }
+        return [...current, normalized].slice(-40);
+      });
     },
     [normalizeTranscriptEntry]
   );
@@ -251,6 +293,39 @@ export function VoiceCall() {
     }
   };
 
+  useEffect(() => {
+    return () => {
+      wsRef.current?.close();
+    };
+  }, []);
+
+  const startCoaching = (nextCallId: string) => {
+    wsRef.current?.close();
+    const wsUrl = `${API_BASE_URL.replace("http", "ws")}/ws/coaching/${nextCallId}`;
+    const ws = new WebSocket(wsUrl);
+    ws.onopen = () => setWsConnected(true);
+    ws.onmessage = (event) => {
+      try {
+        const payload: CoachingSocketPayload = JSON.parse(event.data);
+        if ("event" in payload && payload.event === "transcript" && payload.transcript) {
+          appendLiveTranscript(payload.transcript);
+          return;
+        }
+
+        const tip = "event" in payload && payload.event === "coaching_tip" ? payload.tip : payload;
+        if (tip && "type" in tip && tip.type !== "none") {
+          setCoachingTips((prev) => [{ ...tip, timestamp: new Date().toISOString() }, ...prev]);
+          if (!coachingPanelOpenRef.current) {
+            setPendingCoachingTips((current) => current + 1);
+          }
+        }
+      } catch { /* ignore malformed messages */ }
+    };
+    ws.onclose = () => setWsConnected(false);
+    ws.onerror = () => setWsConnected(false);
+    wsRef.current = ws;
+  };
+
   const callUser = async () => {
     const raw = phoneNumber.trim();
     if (!raw) {
@@ -264,7 +339,10 @@ export function VoiceCall() {
     setLoading(true);
     setStatus(null);
     setSummary(null);
+    setCoachingTips([]);
     setLiveTranscript([]);
+    setCoachingPanelOpen(true);
+    setPendingCoachingTips(0);
 
     try {
       const response = await axios.post(
@@ -281,7 +359,9 @@ export function VoiceCall() {
       setCallId(nextCallId);
       setStatus(response.data);
       toast.success(nextCallId ? `Call initiated: ${nextCallId}` : "Call initiated");
-      if (!nextCallId) {
+      if (nextCallId) {
+        startCoaching(nextCallId);
+      } else {
         await fetchSummary();
       }
     } catch (error: any) {
@@ -422,7 +502,7 @@ export function VoiceCall() {
               <div>
                 <p className="text-sm font-black uppercase tracking-[0.2em] text-sky-900">Live transcript</p>
                 <p className="mt-1 text-sm font-medium text-slate-700">
-                  Transcript updates every few seconds via polling. The post-call summary remains separate.
+                  This feed is driven by live webhook transcript chunks. The post-call summary remains separate.
                 </p>
               </div>
               <span className="rounded-full border-2 border-black bg-white px-3 py-1 text-xs font-black uppercase tracking-[0.2em] shadow-[3px_3px_0_#000]">
@@ -654,6 +734,82 @@ export function VoiceCall() {
             </div>
           </section>
         </aside>
+
+        {callId && (
+          <div className="w-full xl:w-80 rounded-[28px] border-2 border-black bg-white p-5 shadow-[8px_8px_0_#000] xl:col-span-1 xl:row-start-1 xl:row-end-3">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-black uppercase tracking-[0.2em] text-slate-900">Live Coaching</p>
+                <span className={`h-2 w-2 rounded-full ${wsConnected ? "bg-green-500" : "bg-gray-400"}`} />
+                <span className="text-xs text-slate-500">{wsConnected ? "connected" : "idle"}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {pendingCoachingTips > 0 ? (
+                  <span className="rounded-full border-2 border-black bg-amber-200 px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em]">
+                    {pendingCoachingTips} new
+                  </span>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCoachingPanelOpen((current) => !current)}
+                  className="border-2 border-black bg-white px-3 py-1 text-xs font-black uppercase tracking-[0.15em] shadow-[3px_3px_0_#000]"
+                >
+                  {coachingPanelOpen ? "Collapse" : "Open"}
+                </Button>
+              </div>
+            </div>
+            {!coachingPanelOpen ? (
+              <div className="rounded-2xl border-2 border-dashed border-black bg-[#FFFDF7] p-4 text-sm font-medium text-slate-700">
+                Coaching is minimized. Keep the panel collapsed while you focus on the conversation.
+                {pendingCoachingTips > 0 ? ` ${pendingCoachingTips} new tip${pendingCoachingTips === 1 ? "" : "s"} waiting.` : " New tips will badge here."}
+              </div>
+            ) : null}
+
+            {coachingPanelOpen && coachingTips.length === 0 && (
+              <p className="text-sm font-medium text-slate-500">Listening for coaching opportunities…</p>
+            )}
+
+            <div className={`${coachingPanelOpen ? "space-y-3 overflow-y-auto max-h-[600px]" : "hidden"}`}>
+              {coachingTips.map((tip, i) => (
+                <div
+                  key={i}
+                  className={`p-3 rounded-xl border-2 border-black shadow-[3px_3px_0_#000] border-l-4 ${
+                    tip.type === "objection"
+                      ? "border-l-red-500 bg-red-50"
+                      : tip.type === "signal"
+                      ? "border-l-green-500 bg-green-50"
+                      : tip.type === "question"
+                      ? "border-l-blue-500 bg-blue-50"
+                      : "border-l-yellow-500 bg-yellow-50"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-xs font-black uppercase">{tip.type}</span>
+                    <span className={`text-xs px-1.5 py-0.5 rounded font-bold ${
+                      tip.urgency === "high"
+                        ? "bg-red-200 text-red-800"
+                        : tip.urgency === "medium"
+                        ? "bg-yellow-200 text-yellow-800"
+                        : "bg-gray-200 text-gray-800"
+                    }`}>{tip.urgency ?? "low"}</span>
+                  </div>
+                  <p className="text-sm font-medium">{tip.detected ?? "Detection pending"}</p>
+                  <p className="text-sm text-slate-600 mt-1">{tip.suggested_response ?? ""}</p>
+                  {tip.relevant_document && (
+                    <p className="text-xs text-slate-500 mt-1">Ref: {tip.relevant_document}</p>
+                  )}
+                  <button
+                    onClick={() => navigator.clipboard.writeText(tip.suggested_response ?? "")}
+                    className="text-xs text-indigo-600 mt-1 hover:underline"
+                  >
+                    Copy tip
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );
