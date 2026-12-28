@@ -146,7 +146,6 @@ async def chat_track_next_best_action(
 
 @router.get("/close_session")
 async def close_session(request: Request, current_user: dict = Depends(get_current_user)):
-    current_chatbot = get_chatbot(request, current_user)
     session_id = request.session.get("session_id")
     role = current_user.get("role") or get_role_from_request(request)
     owner = current_user.get("email") or current_user.get("username") or "unknown"
@@ -155,7 +154,7 @@ async def close_session(request: Request, current_user: dict = Depends(get_curre
     if key in chatbots:
         del chatbots[key]
 
-    if current_chatbot is not None:
-        await current_chatbot.append_session(session_id)
+    # Chat turns are persisted when sent; closing only releases session state.
+    request.session.pop("session_id", None)
 
     return {"message": "Session closed"}

@@ -4,6 +4,8 @@ This repo now has a layered regression harness so routine changes can be checked
 
 ## What Exists
 
+- Isolated backend runner: `scripts/run_offline_tests.py` uses a disposable local MongoDB server, fixed AI/retrieval responses, dummy signing keys and disabled external network connections. No populated `.env` is loaded.
+- Repository hygiene checks: `scripts/check_repository.py` checks tracked local files and common token formats.
 - Smoke checks:
   - [auth_smoke.py](scripts/auth_smoke.py)
   - [automation_smoke.py](scripts/automation_smoke.py)
@@ -26,6 +28,17 @@ This repo now has a layered regression harness so routine changes can be checked
 - Destructive provider tests are opt-in and skipped by default.
 
 ## Default Commands
+
+For repeatable checks without provider credentials, start a dedicated local MongoDB instance. From `Pravaha/`, using Python 3.11:
+
+```powershell
+python -m pip install -r backend/requirements-test.txt
+python scripts/run_offline_tests.py --mongo-uri mongodb://127.0.0.1:27017
+```
+
+The isolated runner rejects non-local MongoDB URLs and credentials. It uses temporary test database names. It tests routes, persistence and service integration against deterministic provider fixtures, not actual model output or provider connectivity. Two live email/call tests remain skipped. `.github/workflows/verify.yml` runs this mode with its own MongoDB service.
+
+The commands below are the existing provider-backed smoke/integration mode and require separate test credentials:
 
 Run the full suite:
 

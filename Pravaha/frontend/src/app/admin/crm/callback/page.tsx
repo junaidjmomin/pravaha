@@ -8,7 +8,7 @@
  * (with the auth token from localStorage) — no redirect chain, no code expiry.
  */
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import axios from "axios";
 
@@ -21,6 +21,14 @@ function getAuthHeaders() {
 }
 
 export default function HubSpotCallbackPage() {
+  return (
+    <Suspense fallback={<p role="status">Loading CRM connection...</p>}>
+      <HubSpotCallbackContent />
+    </Suspense>
+  );
+}
+
+function HubSpotCallbackContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [status, setStatus] = useState<"exchanging" | "success" | "error">("exchanging");

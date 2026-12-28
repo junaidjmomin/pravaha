@@ -176,7 +176,7 @@ def get_analytics_summary() -> dict:
         {"$project": {"msgCount": {"$size": {"$ifNull": ["$buyer_sessions.messages", []]}}}},
         {"$group": {"_id": None, "avgMsg": {"$avg": "$msgCount"}}},
     ]))
-    avg_questions = round(questions_result[0]["avgMsg"], 1) if questions_result else 0
+    avg_questions = round((questions_result[0].get("avgMsg") or 0), 1) if questions_result else 0
 
     proposal_engagement = {
         "sent": total_proposals,

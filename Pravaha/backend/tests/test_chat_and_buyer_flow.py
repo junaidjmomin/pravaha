@@ -14,6 +14,15 @@ from backend.tests.support import (
 
 
 class ChatAndBuyerFlowTestCase(IntegrationTestCase):
+    def test_closing_unused_session_is_idempotent(self):
+        self.create_user("idle-user", "idle-pass", role="team")
+        with client_context() as client:
+            self.login(client, "idle-user", "idle-pass")
+            for _ in range(2):
+                response = client.get("/chat/close_session")
+                self.assertEqual(response.status_code, 200, response.text)
+            self.assertFalse(chat_module.chatbots)
+
     def test_authenticated_chat_response_and_close_session(self):
         self.create_user("team-user", "team-pass", role="team", email="team-user@example.com")
 
@@ -33,6 +42,10 @@ class ChatAndBuyerFlowTestCase(IntegrationTestCase):
             self.assertEqual(closed.status_code, 200, closed.text)
             self.assertEqual(closed.json()["message"], "Session closed")
             self.assertFalse(chat_module.chatbots)
+
+            reopened = client.post("/chat/response", params={"query": "Start a new conversation."})
+            self.assertEqual(reopened.status_code, 200, reopened.text)
+            self.assertEqual(len(chat_module.chatbots), 1)
 
     def test_public_proposal_view_and_buyer_chat_round_trip(self):
         proposal_id = f"proposal-{uuid4().hex[:8]}"

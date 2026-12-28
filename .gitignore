@@ -1,0 +1,37 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.local.example
+*.pem
+credentials.json
+account_key.json
+token.json
+secrets.json
+
+# Dependencies, build output and caches
+node_modules/
+.next/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+.pytest_cache/
+.coverage
+coverage/
+.vercel/
+*.log
+
+# Local assistant/editor state
+.claude/
+.codex/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Mutable uploads and generated proposals
+/Pravaha/backend/all_documents/*
+/Pravaha/backend/input_documents/*
+/Pravaha/backend/selected_documents/

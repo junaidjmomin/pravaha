@@ -76,7 +76,7 @@
 
 ## Verification
 
-- There is no reliable backend test suite checked into this repo.
+- The backend regression and integration suite is documented in `../TESTING.md`.
 - Prefer targeted verification:
   - import sanity for touched modules
   - one endpoint smoke call

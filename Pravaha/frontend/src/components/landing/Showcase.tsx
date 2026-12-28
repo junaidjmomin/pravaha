@@ -32,7 +32,7 @@ const SHOWCASES = [
 
 export function Showcase() {
   return (
-    <section className="px-4 py-20 md:px-6 md:py-28">
+    <section id="product-showcase" className="px-4 py-20 md:px-6 md:py-28">
       <div className="mx-auto max-w-6xl">
         <div className="mb-16 text-center">
           <div className="nb-badge nb-badge-pink mx-auto mb-4">

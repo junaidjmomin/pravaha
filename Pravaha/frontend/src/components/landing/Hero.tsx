@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { LuArrowRight, LuPlay, LuSparkles, LuPhone, LuFileText } from "react-icons/lu";
 
 export function Hero() {
@@ -18,7 +17,7 @@ export function Hero() {
         <div className="mb-8 flex justify-center animate-fade-in">
           <div className="nb-badge nb-badge-primary nb-glow">
             <span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-nb-primary" />
-            Now with AI Voice Coaching
+            Full-stack AI sales prototype
           </div>
         </div>
 
@@ -41,15 +40,15 @@ export function Hero() {
             href="/sign-up"
             className="nb-btn nb-btn-primary px-10 py-4 text-lg nb-glow"
           >
-            Start for Free
+            Explore the Workspace
             <LuArrowRight size={20} />
           </Link>
           <Link
-            href="#demo"
+            href="#product-showcase"
             className="nb-btn nb-btn-yellow px-10 py-4 text-lg"
           >
             <LuPlay size={20} />
-            Watch Demo
+            Product Tour
           </Link>
         </div>
 
@@ -69,28 +68,11 @@ export function Hero() {
           </div>
         </div>
 
-        {/* Social proof with company logos */}
+        {/* Project context */}
         <div className="mt-12 flex flex-col items-center justify-center gap-6 md:flex-row">
-          <div className="flex -space-x-2">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div
-                key={i}
-                className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-nb-border bg-nb-surface shadow-nb-sm transition-transform hover:scale-110 hover:z-10"
-                style={{ zIndex: 6 - i }}
-              >
-                <Image
-                  src={`/images/company-logo-${i}.jpg`}
-                  alt={`Company ${i}`}
-                  fill
-                  sizes="40px"
-                  className="object-cover"
-                />
-              </div>
-            ))}
-          </div>
-          <div className="text-center md:text-left">
-            <p className="text-sm font-bold text-nb-fg">Trusted by 2,000+ sales teams</p>
-            <p className="text-sm text-nb-fg-muted">4.9/5 rating from 500+ reviews</p>
+          <div className="text-center">
+            <p className="text-sm font-bold text-nb-fg">Built with Next.js, FastAPI and Groq</p>
+            <p className="text-sm text-nb-fg-muted">A working prototype connecting documents, conversations and follow-ups</p>
           </div>
         </div>
       </div>

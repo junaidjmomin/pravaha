@@ -140,6 +140,7 @@ class AnalyticsDbFixTest(IntegrationTestCase):
         self.assertEqual(resp.status_code, 200, resp.text)
         total = resp.json()["averagePos"]["avgCount"]
         self.assertEqual(total, 0, f"Expected 0 proposals on empty DB, got {total}")
+        self.assertEqual(resp.json()["proposalEngagement"]["avgQuestions"], 0)
 
 
 # ── 4. Coaching stats reads from APP_DB ───────────────────────────────────────

@@ -1,10 +1,10 @@
 "use client";
 
 const STATS = [
-  { value: "3x", label: "Faster deal cycles", sublabel: "on average" },
-  { value: "47%", label: "More meetings booked", sublabel: "with AI outreach" },
-  { value: "2.5h", label: "Saved per rep daily", sublabel: "on admin tasks" },
-  { value: "89%", label: "Proposal open rate", sublabel: "industry-leading" },
+  { value: "3", label: "User roles", sublabel: "buyer, representative and manager" },
+  { value: "4", label: "Connected workflows", sublabel: "chat, proposals, calls and email" },
+  { value: "PDF", label: "Product knowledge", sublabel: "document-backed retrieval" },
+  { value: "Live", label: "Call coaching", sublabel: "webhooks and WebSockets" },
 ];
 
 export function Stats() {
