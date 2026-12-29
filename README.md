@@ -129,3 +129,9 @@ This is a portfolio prototype, not a production service. It uses one backend pro
 Some dashboard content can come from seed data. Provider-backed functionality, deployment configuration and dependency compatibility need verification in the target environment. Proposal PDF export also uses an external conversion service.
 
 Created by [Junaid](https://github.com/junaidjmomin). Built as part of the 100x Buildathon project; see Git history for contributor attribution.
+
+## License
+
+Original project code is licensed under the [MIT License](LICENSE), unless a
+file or component states otherwise. Existing contributor copyrights, bundled
+asset notices and third-party licenses remain in effect.
